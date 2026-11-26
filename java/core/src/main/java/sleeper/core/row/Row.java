@@ -23,6 +23,7 @@ import sleeper.core.schema.type.ByteArrayType;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -31,12 +32,15 @@ import java.util.Objects;
  * The fundamental data item. A {@link Row} consists of a {@link Map} from
  * {@link String} to {@link Object} where the object will be one of the supported
  * types.
+ * <p>
+ * The fields are held in the order they were first set. That order is used when the row is printed without a schema,
+ * and has no effect on whether two rows are equal.
  */
 public class Row {
     private final Map<String, Object> values;
 
     public Row() {
-        values = new HashMap<>();
+        values = new LinkedHashMap<>();
     }
 
     public Row(Map<String, Object> map) {
@@ -149,9 +153,14 @@ public class Row {
         return Objects.equals(cloneWithWrappedByteArray, otherClonedWithWrappedByteArray);
     }
 
+    /**
+     * Returns a string representation of this row. This shows all the fields, in the order they were first set.
+     *
+     * @return a string representation of this row
+     */
     @Override
     public String toString() {
-        Map<String, Object> cloneWithWrappedByteArray = new HashMap<>();
+        Map<String, Object> cloneWithWrappedByteArray = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             if (entry.getValue() instanceof byte[]) {
                 cloneWithWrappedByteArray.put(entry.getKey(), ByteArray.wrap((byte[]) entry.getValue()));
