@@ -1,9 +1,4 @@
 chunks:
-  api:
-    name: API
-    workflow: chunk-api.yaml
-    modules:
-      - api/api-auth
   clients-cdk:
     name: Clients & CDK
     workflow: chunk-clients-cdk.yaml
@@ -17,6 +12,7 @@ chunks:
       - deployment/build-uptime-lambda
       - deployment/container-images
       - rest-api
+      - api/api-auth
       - system-test/system-test-cdk
       - system-test/system-test-configuration
       - system-test/system-test-data-generation
