@@ -1,0 +1,5 @@
+Steps:
+  Wait for 1 file reference(s) after compaction: broken
+    | Timed out after 2 retries waiting for 0s until file references are compacted
+Test broken
+  | Timed out after 2 retries waiting for 0s until file references are compacted

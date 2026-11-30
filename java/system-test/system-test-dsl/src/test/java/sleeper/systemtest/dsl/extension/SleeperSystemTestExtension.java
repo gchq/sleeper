@@ -95,6 +95,7 @@ public class SleeperSystemTestExtension implements ParameterResolver, BeforeAllC
 
     @Override
     public void beforeAll(ExtensionContext context) throws Exception {
+        DslWeavingCheck.checkDslIsWoven();
         deployedResources.deployIfMissing();
     }
 
