@@ -27,10 +27,13 @@ import sleeper.core.tracker.ingest.job.IngestJobTracker;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+
+import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_EMR_EXECUTOR_MARKET_TYPE;
 
 public class BulkImportExecutor {
     private static final Logger LOGGER = LoggerFactory.getLogger(BulkImportExecutor.class);
@@ -114,6 +117,15 @@ public class BulkImportExecutor {
 
         if (null == bulkImportJob.getFiles() || bulkImportJob.getFiles().isEmpty()) {
             failedChecks.add("The input files must be set to a non-null and non-empty value.");
+        }
+
+        Map<String, String> platformSpec = bulkImportJob.getPlatformSpec();
+        if (null != platformSpec) {
+            String marketType = platformSpec.get(BULK_IMPORT_EMR_EXECUTOR_MARKET_TYPE.getPropertyName());
+            if (null != marketType && !BULK_IMPORT_EMR_EXECUTOR_MARKET_TYPE.getValidationPredicate().test(marketType)) {
+                failedChecks.add("Property " + BULK_IMPORT_EMR_EXECUTOR_MARKET_TYPE.getPropertyName()
+                        + " was invalid. It was \"" + marketType + "\".");
+            }
         }
 
         if (!failedChecks.isEmpty()) {

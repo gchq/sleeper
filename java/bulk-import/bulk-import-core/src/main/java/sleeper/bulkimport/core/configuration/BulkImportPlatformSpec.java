@@ -15,6 +15,8 @@
  */
 package sleeper.bulkimport.core.configuration;
 
+import org.apache.commons.lang3.EnumUtils;
+
 import sleeper.bulkimport.core.job.BulkImportJob;
 import sleeper.core.properties.model.SleeperPropertyValueUtils;
 import sleeper.core.properties.table.TableProperties;
@@ -52,13 +54,21 @@ public class BulkImportPlatformSpec {
         return SleeperPropertyValueUtils.readList(get(property));
     }
 
-    public String getOrDefault(TableProperty property, String defaultValue) {
+    /**
+     * Retrieves the value of a property of an enum type, ignoring case.
+     *
+     * @param  <E>       the enum type representing valid values of the property
+     * @param  property  the property
+     * @param  enumClass the class of the enum representing valid values of the property
+     * @return           the value of the property
+     */
+    public <E extends Enum<E>> E getEnumValue(TableProperty property, Class<E> enumClass) {
         String value = get(property);
-        if (value == null) {
-            return defaultValue;
-        } else {
-            return value;
+        E enumValue = EnumUtils.getEnumIgnoreCase(enumClass, value);
+        if (enumValue == null) {
+            throw new IllegalArgumentException("Unrecognised value for " + property + ": " + value);
         }
+        return enumValue;
     }
 
     public TableProperties getTableProperties() {
