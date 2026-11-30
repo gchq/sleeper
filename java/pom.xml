@@ -141,7 +141,7 @@
         Spark and Hadoop disagree on the version of Dropwizard Metrics to use.
         -->
         <dropwizard-metrics-4.version>4.2.40</dropwizard-metrics-4.version>
-        <aws-java-sdk-v2.version>2.59.8</aws-java-sdk-v2.version>
+        <aws-java-sdk-v2.version>2.59.10</aws-java-sdk-v2.version>
         <!--
         EMR Serverless has a version of the AWS SDK built into it that we can't easily change.
         It's not compatible with the latest version, so we match the version that it provides.
@@ -155,7 +155,7 @@
         Verify with EmrServerlessBulkImportST.
         -->
         <aws-java-sdk-v2.bulk-import.version>2.44.5</aws-java-sdk-v2.bulk-import.version>
-        <aws-crt.version>0.50.1</aws-crt.version>
+        <aws-crt.version>0.50.2</aws-crt.version>
         <aws-lambda-java-events.version>3.16.1</aws-lambda-java-events.version>
         <aws-lambda-java-core.version>1.4.0</aws-lambda-java-core.version>
         <aws-lambda-java-runtime-interface-client.version>2.12.2</aws-lambda-java-runtime-interface-client.version>
@@ -175,10 +175,10 @@
         <httpclient5.version>5.6.5</httpclient5.version>
         <httpcore5.version>5.5</httpcore5.version>
         <jaxb.version>2.3.1</jaxb.version>
-        <jline.version>4.7.0</jline.version>
+        <jline.version>4.7.1</jline.version>
         <jetbrains-annotations.version>26.1.0</jetbrains-annotations.version>
         <paranamer.version>2.8.3</paranamer.version>
-        <zstd-jni.version>1.5.7-29</zstd-jni.version>
+        <zstd-jni.version>1.6.0-1</zstd-jni.version>
         <airlift.units.version>1.10</airlift.units.version>
         <airlift.slice.version>2.3</airlift.slice.version>
         <!-- Trino and its dependencies declare different versions of Airlift. -->
@@ -196,7 +196,7 @@
         <guava.version>33.8.0-jre</guava.version>
         <google.errorprone.version>2.53.0</google.errorprone.version>
         <google.http-client.version>2.2.0</google.http-client.version>
-        <google.grpc.version>1.85.1</google.grpc.version>
+        <google.grpc.version>1.86.0</google.grpc.version>
         <google.j2objc.version>3.1</google.j2objc.version>
         <cdk.version>2.278.0</cdk.version>
         <constructs.version>10.8.1</constructs.version>
@@ -241,7 +241,7 @@
         <!-- Testing -->
         <junit.version>5.14.4</junit.version>
         <junit.platform.version>1.14.4</junit.platform.version>
-        <mockito.version>5.24.0</mockito.version>
+        <mockito.version>5.25.0</mockito.version>
         <testcontainers.version>2.0.5</testcontainers.version>
         <floci.version>2.17.0</floci.version>
         <wiremock.version>3.13.2</wiremock.version>
