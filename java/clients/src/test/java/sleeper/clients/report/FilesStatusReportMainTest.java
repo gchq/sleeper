@@ -16,7 +16,6 @@
 package sleeper.clients.report;
 
 import org.approvaltests.Approvals;
-import org.approvaltests.core.Options;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -33,6 +32,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static sleeper.core.testutils.ApprovalTestsHelper.namedApprovalFile;
 
 public class FilesStatusReportMainTest {
 
@@ -100,7 +100,7 @@ public class FilesStatusReportMainTest {
         @Test
         void shouldOutputHelpText() {
             Approvals.verify(FilesStatusReport.USAGE.createHelpText(),
-                    new Options().forFile().withBaseName("FilesStatusReportHelpText"));
+                    namedApprovalFile("FilesStatusReportHelpText"));
         }
 
         @Test

@@ -16,7 +16,6 @@
 package sleeper.clients.report.filestatus;
 
 import org.approvaltests.Approvals;
-import org.approvaltests.core.Options;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.compaction.core.job.CompactionJobAssignmentFromJobTestHelper.assignJobFiles;
 import static sleeper.compaction.core.job.CompactionJobStatusFromJobTestData.compactionJobCreated;
 import static sleeper.core.statestore.testutils.StateStoreUpdatesWrapper.update;
+import static sleeper.core.testutils.ApprovalTestsHelper.namedApprovalFile;
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.compactionCommittedStatus;
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.compactionFinishedStatus;
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.compactionStartedStatus;
@@ -92,28 +92,28 @@ public class FilesStatusReportDetailLevelTest extends FilesStatusReportTestBase 
     void shouldShowStatsOnly() {
         // When / Then
         Approvals.verify(standardReportString(FileStatusDetailLevel.STATS_ONLY),
-                new Options().forFile().withBaseName("detailLevelStatsOnly"));
+                namedApprovalFile("detailLevelStatsOnly"));
     }
 
     @Test
     void shouldShowReferences() {
         // When / Then
         Approvals.verify(standardReportString(FileStatusDetailLevel.REFERENCES),
-                new Options().forFile().withBaseName("detailLevelReferences"));
+                namedApprovalFile("detailLevelReferences"));
     }
 
     @Test
     void shouldShowCompactions() {
         // When / Then
         Approvals.verify(standardReportString(FileStatusDetailLevel.COMPACTION_JOBS),
-                new Options().forFile().withBaseName("detailLevelCompactions"));
+                namedApprovalFile("detailLevelCompactions"));
     }
 
     @Test
     void shouldShowFullDetail() {
         // When / Then
         Approvals.verify(standardReportString(FileStatusDetailLevel.FULL),
-                new Options().forFile().withBaseName("detailLevelFull"));
+                namedApprovalFile("detailLevelFull"));
     }
 
     @Test
@@ -123,14 +123,14 @@ public class FilesStatusReportDetailLevelTest extends FilesStatusReportTestBase 
 
         // When / Then
         Approvals.verify(standardReportString(FileStatusDetailLevel.FULL),
-                new Options().forFile().withBaseName("detailLevelFullNoJobTracker"));
+                namedApprovalFile("detailLevelFullNoJobTracker"));
     }
 
     @Test
     void shouldBuildJson() {
         // When / Then
         Approvals.verify(verboseReportString(JsonFileStatusReporter::new),
-                new Options().forFile().withName("detailLevelJson", ".json"));
+                namedApprovalFile("detailLevelJson", ".json"));
     }
 
     @Test
@@ -140,28 +140,28 @@ public class FilesStatusReportDetailLevelTest extends FilesStatusReportTestBase 
 
         // When / Then
         Approvals.verify(verboseReportString(JsonFileStatusReporter::new),
-                new Options().forFile().withName("detailLevelJsonNoJobTracker", ".json"));
+                namedApprovalFile("detailLevelJsonNoJobTracker", ".json"));
     }
 
     @Test
     void shouldBuildJsonWithStatsOnly() {
         // When / Then
         Approvals.verify(jsonReportString(FileStatusDetailLevel.STATS_ONLY),
-                new Options().forFile().withName("detailLevelJsonStatsOnly", ".json"));
+                namedApprovalFile("detailLevelJsonStatsOnly", ".json"));
     }
 
     @Test
     void shouldBuildJsonWithReferences() {
         // When / Then
         Approvals.verify(jsonReportString(FileStatusDetailLevel.REFERENCES),
-                new Options().forFile().withName("detailLevelJsonReferences", ".json"));
+                namedApprovalFile("detailLevelJsonReferences", ".json"));
     }
 
     @Test
     void shouldBuildJsonWithCompactions() {
         // When / Then
         Approvals.verify(jsonReportString(FileStatusDetailLevel.COMPACTION_JOBS),
-                new Options().forFile().withName("detailLevelJsonCompactions", ".json"));
+                namedApprovalFile("detailLevelJsonCompactions", ".json"));
     }
 
     @Test
