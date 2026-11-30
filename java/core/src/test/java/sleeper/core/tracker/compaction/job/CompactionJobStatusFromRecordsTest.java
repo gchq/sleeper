@@ -24,10 +24,13 @@ import sleeper.core.tracker.compaction.job.query.CompactionJobStartedStatus;
 import sleeper.core.tracker.compaction.job.query.CompactionJobStatus;
 import sleeper.core.tracker.job.run.JobRuns;
 import sleeper.core.tracker.job.run.RowsProcessed;
+import sleeper.core.tracker.job.status.JobStatusUpdateRecord;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.compactionFinishedStatus;
@@ -38,6 +41,7 @@ import static sleeper.core.tracker.job.run.JobRunTestData.jobRunOnTask;
 import static sleeper.core.tracker.job.status.TestJobStatusUpdateRecords.DEFAULT_EXPIRY;
 import static sleeper.core.tracker.job.status.TestJobStatusUpdateRecords.DEFAULT_TASK_ID;
 import static sleeper.core.tracker.job.status.TestJobStatusUpdateRecords.forJobRunOnTask;
+import static sleeper.core.tracker.job.status.TestJobStatusUpdateRecords.records;
 
 class CompactionJobStatusFromRecordsTest {
 
@@ -136,5 +140,30 @@ class CompactionJobStatusFromRecordsTest {
                 CompactionJobStatus.builder().jobId("test-job").createdStatus(created)
                         .jobRuns(JobRuns.latestFirst(List.of(jobRunOnTask(DEFAULT_TASK_ID, started, finished))))
                         .expiryDate(DEFAULT_EXPIRY).build());
+    }
+
+    @Test
+    void shouldOnlyReadRecordsUpToStartOfNextJob() {
+        // Given
+        CompactionJobStartedStatus started1 = compactionStartedStatus(Instant.parse("2022-09-23T09:23:30.001Z"));
+        CompactionJobFinishedStatus finished1 = compactionFinishedStatus(summary(started1, Duration.ofSeconds(30), 200L, 100L));
+        CompactionJobStartedStatus started2 = compactionStartedStatus(Instant.parse("2022-09-24T09:23:30.001Z"));
+        CompactionJobStartedStatus started3 = compactionStartedStatus(Instant.parse("2022-09-25T09:23:30.001Z"));
+        List<String> readJobIds = new ArrayList<>();
+        Stream<JobStatusUpdateRecord> records = records().fromUpdates(
+                forJobRunOnTask("job1", started1, finished1),
+                forJobRunOnTask("job2", started2),
+                forJobRunOnTask("job3", started3)).stream()
+                .peek(record -> readJobIds.add(record.getJobId()));
+
+        // When
+        List<String> jobIds = CompactionJobStatus.streamFromRecordsGroupedByJob(records)
+                .limit(1)
+                .map(CompactionJobStatus::getJobId)
+                .toList();
+
+        // Then
+        assertThat(jobIds).containsExactly("job1");
+        assertThat(readJobIds).containsExactly("job1", "job1", "job2");
     }
 }
