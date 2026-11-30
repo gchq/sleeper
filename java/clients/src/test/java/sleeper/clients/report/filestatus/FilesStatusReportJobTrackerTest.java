@@ -16,7 +16,6 @@
 package sleeper.clients.report.filestatus;
 
 import org.approvaltests.Approvals;
-import org.approvaltests.core.Options;
 import org.junit.jupiter.api.Test;
 
 import sleeper.compaction.core.job.CompactionJob;
@@ -33,6 +32,7 @@ import java.util.List;
 import static sleeper.compaction.core.job.CompactionJobAssignmentFromJobTestHelper.assignJobFiles;
 import static sleeper.compaction.core.job.CompactionJobStatusFromJobTestData.compactionJobCreated;
 import static sleeper.core.statestore.testutils.StateStoreUpdatesWrapper.update;
+import static sleeper.core.testutils.ApprovalTestsHelper.namedApprovalFile;
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.failedCompactionRun;
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.finishedCompactionRun;
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.startedCompactionRun;
@@ -92,9 +92,9 @@ public class FilesStatusReportJobTrackerTest extends FilesStatusReportTestBase {
 
         // When / Then
         Approvals.verify(standardReportString(FileStatusDetailLevel.COMPACTION_JOBS),
-                new Options().forFile().withBaseName("jobTrackerStatuses"));
+                namedApprovalFile("jobTrackerStatuses"));
         Approvals.verify(jsonReportString(FileStatusDetailLevel.COMPACTION_JOBS),
-                new Options().forFile().withName("jobTrackerStatuses", ".json"));
+                namedApprovalFile("jobTrackerStatuses", ".json"));
     }
 
     private CompactionJob job(String jobId, String filename, String partitionId) {
