@@ -78,24 +78,14 @@ public class CompactionJobStatus {
     }
 
     /**
-     * Creates a list of compaction job statuses from a stream of status update records held in a tracker.
+     * Creates a list of compaction job statuses from a stream of status update records held in a tracker, where all
+     * records for each job are consecutive. Jobs are returned in the order they occur in the input.
      *
-     * @param  records the records held in the tracker
+     * @param  records the records held in the tracker, grouped by job
      * @return         the compaction job statuses
      */
     public static List<CompactionJobStatus> listFrom(Stream<JobStatusUpdateRecord> records) {
-        return streamFrom(records).toList();
-    }
-
-    /**
-     * Reads compaction job statuses from a stream of status update records held in a tracker.
-     *
-     * @param  records the records held in the tracker
-     * @return         the compaction job statuses
-     */
-    public static Stream<CompactionJobStatus> streamFrom(Stream<JobStatusUpdateRecord> records) {
-        return JobStatusUpdates.streamFrom(records)
-                .map(CompactionJobStatus::from);
+        return streamFromRecordsGroupedByJob(records).toList();
     }
 
     /**
@@ -270,7 +260,7 @@ public class CompactionJobStatus {
      * A builder for compaction job statuses. Note that this will usually only be used internally in this class,
      * mapping from {@link JobStatusUpdateRecord} objects.
      *
-     * @see CompactionJobStatus#streamFrom
+     * @see CompactionJobStatus#streamFromRecordsGroupedByJob
      * @see CompactionJobStatus#listFrom
      */
     public static final class Builder {

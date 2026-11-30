@@ -66,11 +66,11 @@ class CompactionJobStatusFromRecordsTest {
 
         // Then
         assertThat(statuses).containsExactly(
-                CompactionJobStatus.builder().jobId("job2").createdStatus(created2)
-                        .jobRuns(JobRuns.latestFirst(List.of(jobRunOnTask(DEFAULT_TASK_ID, started2, finished2))))
-                        .expiryDate(DEFAULT_EXPIRY).build(),
                 CompactionJobStatus.builder().jobId("job1").createdStatus(created1)
                         .jobRuns(JobRuns.latestFirst(List.of(jobRunOnTask(DEFAULT_TASK_ID, started1, finished1))))
+                        .expiryDate(DEFAULT_EXPIRY).build(),
+                CompactionJobStatus.builder().jobId("job2").createdStatus(created2)
+                        .jobRuns(JobRuns.latestFirst(List.of(jobRunOnTask(DEFAULT_TASK_ID, started2, finished2))))
                         .expiryDate(DEFAULT_EXPIRY).build());
     }
 

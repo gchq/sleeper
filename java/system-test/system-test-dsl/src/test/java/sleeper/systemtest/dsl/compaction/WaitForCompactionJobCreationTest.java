@@ -61,7 +61,7 @@ public class WaitForCompactionJobCreationTest {
         List<String> jobIds = createJobsGetIds(2, createJobs);
 
         // Then
-        assertThat(jobIds).containsExactly("test-job-2", "test-job-1");
+        assertThat(jobIds).containsExactly("test-job-1", "test-job-2");
     }
 
     @Test
@@ -125,7 +125,7 @@ public class WaitForCompactionJobCreationTest {
         List<String> jobIds = createMinJobsGetIds(1, createJobs);
 
         // Then
-        assertThat(jobIds).containsExactly("test-job-2", "test-job-1");
+        assertThat(jobIds).containsExactly("test-job-1", "test-job-2");
     }
 
     @Test
@@ -149,7 +149,7 @@ public class WaitForCompactionJobCreationTest {
         List<String> jobIds = createMinJobsGetIds(2, createJobs);
 
         // Then
-        assertThat(jobIds).containsExactly("test-job-2", "test-job-1");
+        assertThat(jobIds).containsExactly("test-job-1", "test-job-2");
     }
 
     @Test

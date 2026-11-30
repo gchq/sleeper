@@ -215,10 +215,10 @@ class InMemoryCompactionJobTrackerTest {
 
             // When / Then
             assertThat(tracker.getAllJobs(tableId))
-                    .containsExactly(
-                            compactionJobCreated(job3, time3),
+                    .containsExactlyInAnyOrder(
+                            compactionJobCreated(job1, time1),
                             compactionJobCreated(job2, time2),
-                            compactionJobCreated(job1, time1));
+                            compactionJobCreated(job3, time3));
         }
 
         @Test
