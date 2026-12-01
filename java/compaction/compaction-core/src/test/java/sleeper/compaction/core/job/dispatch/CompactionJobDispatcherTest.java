@@ -97,8 +97,8 @@ public class CompactionJobDispatcherTest {
         // Then
         assertThat(compactionQueue).containsExactly(job1, job2);
         assertThat(tracker.getAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
-                compactionJobCreated(job2, Instant.parse("2024-11-15T10:30:11Z")),
-                compactionJobCreated(job1, Instant.parse("2024-11-15T10:30:10Z")));
+                compactionJobCreated(job1, Instant.parse("2024-11-15T10:30:10Z")),
+                compactionJobCreated(job2, Instant.parse("2024-11-15T10:30:11Z")));
         assertThatNoBatchesAreRequeued();
         assertThatBatchFileIsDeleted();
     }

@@ -16,7 +16,6 @@
 package sleeper.query.core.model;
 
 import org.approvaltests.Approvals;
-import org.approvaltests.core.Options;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Named;
@@ -53,6 +52,7 @@ import static sleeper.core.properties.table.TableProperty.TABLE_NAME;
 import static sleeper.core.properties.testutils.InstancePropertiesTestHelper.createTestInstanceProperties;
 import static sleeper.core.properties.testutils.TablePropertiesTestHelper.createTestTableProperties;
 import static sleeper.core.schema.SchemaTestHelper.createSchemaWithKey;
+import static sleeper.core.testutils.ApprovalTestsHelper.namedApprovalFile;
 
 public class QuerySerDeTest {
 
@@ -155,14 +155,14 @@ public class QuerySerDeTest {
         void shouldGenerateExpectedJsonForParentQuery() {
             Approvals.verify(
                     createSerDe().toJsonPrettyPrint(query),
-                    new Options().forFile().withName("all-fields-parent-query", ".json"));
+                    namedApprovalFile("all-fields-parent-query", ".json"));
         }
 
         @Test
         void shouldGenerateExpectedJsonForLeafQuery() {
             Approvals.verify(
                     createSerDe().toJsonPrettyPrint(leafPartitionQuery),
-                    new Options().forFile().withName("all-fields-leaf-query", ".json"));
+                    namedApprovalFile("all-fields-leaf-query", ".json"));
         }
 
         private static Stream<Arguments> serDeConstructors() {
@@ -319,6 +319,50 @@ public class QuerySerDeTest {
                     .isInstanceOf(QueryValidationException.class)
                     .hasMessage("Query validation failed for query \"id\": " +
                             "Unknown query type \"invalid-query-type\"");
+        }
+    }
+
+    @Nested
+    @DisplayName("Pointer to stored query")
+    class PointerToStoredQuery {
+
+        @Test
+        void shouldWriteAndParsePointerToStoredQuery() {
+            // When
+            String json = createSerDe().toJsonPointingToStoredQuery("test-query", "queries/test-query.json");
+            QueryJson parsed = createSerDe().parseQueryJson(json);
+
+            // Then
+            assertThat(json).isEqualTo("{\"queryId\":\"test-query\",\"queryJsonS3Key\":\"queries/test-query.json\"}");
+            assertThat(parsed.getQueryId()).isEqualTo("test-query");
+            assertThat(parsed.getQueryJsonS3Key()).isEqualTo("queries/test-query.json");
+            assertThat(parsed.isOnlyPointerToStoredQuery()).isTrue();
+        }
+
+        @Test
+        void shouldWritePointerWithNoQueryId() {
+            // When
+            String json = createSerDe().toJsonPointingToStoredQuery(null, "queries/test-query.json");
+
+            // Then
+            assertThat(json).isEqualTo("{\"queryJsonS3Key\":\"queries/test-query.json\"}");
+        }
+
+        @Test
+        void shouldNotIncludeStoredQueryKeyWhenWritingQuery() {
+            // Given
+            Query query = Query.builder()
+                    .queryId("test-query")
+                    .tableName("my-table")
+                    .regions(List.of(regionWithOneRange(factory -> factory.createRange("key", 10, 20))))
+                    .build();
+
+            // When
+            String json = createSerDe().toJson(query);
+
+            // Then
+            assertThat(json).doesNotContain("queryJsonS3Key");
+            assertThat(createSerDe().parseQueryJson(json).getQueryJsonS3Key()).isNull();
         }
     }
 
