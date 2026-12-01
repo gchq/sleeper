@@ -73,7 +73,7 @@ public class TableWriter {
         return TableFieldSummary.visibleWithMaxValueLength(field, maxValueLength);
     }
 
-    public static final class Builder {
+    public static final class Builder implements ReportTableRowWriter {
         private final TableStructure structure;
         private final List<TableField> fields;
         private final TableFieldIndex fieldIndex;
@@ -91,6 +91,7 @@ public class TableWriter {
             return this;
         }
 
+        @Override
         public <T> Builder itemAndWriter(T item, BiConsumer<T, TableRow.Builder> converter) {
             return row(builder -> converter.accept(item, builder));
         }
@@ -100,6 +101,7 @@ public class TableWriter {
             return this;
         }
 
+        @Override
         public Builder row(Consumer<TableRow.Builder> config) {
             TableRow.Builder rowBuilder = new TableRow.Builder(fields.size(), fieldIndex);
             config.accept(rowBuilder);
