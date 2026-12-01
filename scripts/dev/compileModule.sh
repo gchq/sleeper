@@ -23,5 +23,5 @@ MODULE=$1
 shift
 
 pushd "${PROJECT_ROOT}/java"
-mvn clean compile -am -pl "$MODULE" -Pquick "$@"
+./mvnw clean compile -am -pl "$MODULE" -Pquick "$@"
 popd

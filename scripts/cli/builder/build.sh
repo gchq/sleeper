@@ -17,7 +17,9 @@ set -e
 unset CDPATH
 
 THIS_DIR=$(cd "$(dirname "$0")" && pwd)
-SCRIPTS_DIR=$(cd "$THIS_DIR" && cd ../.. && pwd)
+REPO_DIR=$(cd "$THIS_DIR" && cd ../../.. && pwd)
+SCRIPTS_DIR="$REPO_DIR/scripts"
+MAVEN_DIR="$REPO_DIR/java"
 
 if [ "$#" -lt 1 ]; then
   DOCKER_PARAMS=(-t sleeper-builder:current)
@@ -33,7 +35,7 @@ echo "Building builder Docker image"
 echo "-------------------------------------------------------------------------------"
 
 pushd "$THIS_DIR"
-docker build . "${DOCKER_PARAMS[@]}"
+docker build . --build-context maven-wrapper="$MAVEN_DIR" "${DOCKER_PARAMS[@]}"
 popd
 
 END_TIME=$(record_time)

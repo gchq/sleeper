@@ -122,7 +122,7 @@ runMavenSystemTests() {
     # Generate site HTML
     pushd "$NEW_MAVEN_DIR"
     echo "[$(recorded_time_str "$TEST_END")] Generating site HTML for short ID: $SHORT_ID"
-    mvn --batch-mode site site:stage -pl system-test/system-test-suite \
+    ./mvnw --batch-mode site site:stage -pl system-test/system-test-suite \
        -DskipTests=true \
        -DstagingDirectory="$TEST_OUTPUT_DIR/site"
     popd

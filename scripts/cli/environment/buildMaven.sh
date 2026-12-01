@@ -41,8 +41,8 @@ echo "--------------------------------------------------------------------------
 echo "Started at $(recorded_time_str "$START_TIME")"
 
 pushd "$MAVEN_DIR"
-VERSION=$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)
-mvn -pl deployment/build-uptime-lambda,deployment/cdk-environment -am "${MAVEN_PARAMS[@]}"
+VERSION=$(./mvnw -q -DforceStdout help:evaluate -Dexpression=project.version)
+./mvnw -pl deployment/build-uptime-lambda,deployment/cdk-environment -am "${MAVEN_PARAMS[@]}"
 popd
 
 echo "$VERSION" > "$VERSION_FILE"

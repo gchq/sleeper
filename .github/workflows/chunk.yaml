@@ -17,6 +17,9 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Download Maven with the wrapper into the cached directory
+      MAVEN_USER_HOME: ${{ runner.temp }}/.m2
 
     steps:
       - uses: actions/checkout@v7
@@ -33,27 +36,29 @@ jobs:
       - name: Cache dependencies
         uses: actions/cache/restore@v6
         with:
-          path: ${{ runner.temp }}/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          path: |
+            ${{ runner.temp }}/.m2/repository
+            ${{ runner.temp }}/.m2/wrapper
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml', '**/maven-wrapper.properties') }}
           restore-keys: |
             ${{ runner.os }}-maven-
       - name: Resolve dependencies
-        run: mvn de.qaware.maven:go-offline-maven-plugin:resolve-dependencies -Dmaven.repo.local=${{ runner.temp }}/.m2/repository
+        run: ./mvnw de.qaware.maven:go-offline-maven-plugin:resolve-dependencies -Dmaven.repo.local=${{ runner.temp }}/.m2/repository
         working-directory: ./java
       - name: Get chunk configuration
         id: config
         working-directory: ./java/build
         run: |
-          mvn compile exec:java -q -Dexec.mainClass=sleeper.build.chunks.GetChunkConfig \
+          ../mvnw compile exec:java -q -Dexec.mainClass=sleeper.build.chunks.GetChunkConfig \
             -Dmaven.repo.local=${{ runner.temp }}/.m2/repository \
             -Dexec.args="${{ inputs.chunkId }} github_actions_outputs ${{ github.workspace }}/.github/config/chunks.yaml" \
             >> $GITHUB_OUTPUT
       - name: Compile
-        run: mvn --batch-mode clean install -am -pl ${{ steps.config.outputs.moduleList }} -Pquick,skipShade -Drust.skip=${{ inputs.skipRust }} -Drust.aarch64.skip=true -Dmaven.repo.local=${{ runner.temp }}/.m2/repository
+        run: ./mvnw --batch-mode clean install -am -pl ${{ steps.config.outputs.moduleList }} -Pquick,skipShade -Drust.skip=${{ inputs.skipRust }} -Drust.aarch64.skip=true -Dmaven.repo.local=${{ runner.temp }}/.m2/repository
         working-directory: ./java
       - name: Test
         id: test
-        run: mvn --batch-mode --fail-at-end verify -pl ${{ steps.config.outputs.moduleList }} -Drust.skip=true -Dmaven.repo.local=${{ runner.temp }}/.m2/repository -e
+        run: ./mvnw --batch-mode --fail-at-end verify -pl ${{ steps.config.outputs.moduleList }} -Drust.skip=true -Dmaven.repo.local=${{ runner.temp }}/.m2/repository -e
         working-directory: ./java
       - name: Check native library version linking
         if: ${{ ! inputs.skipRust }}
@@ -62,7 +67,7 @@ jobs:
         id: site
         if: failure() && steps.test.conclusion == 'failure'
         run: |
-          mvn --batch-mode clean site-deploy -PcleanForSite -pl sleeper:aws,${{ steps.config.outputs.moduleList }} \
+          ./mvnw --batch-mode clean site-deploy -PcleanForSite -pl sleeper:aws,${{ steps.config.outputs.moduleList }} \
             -Dmaven.repo.local=${{ runner.temp }}/.m2/repository
         working-directory: ./java
       - name: Upload site as artifact
