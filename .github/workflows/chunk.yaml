@@ -17,11 +17,10 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      # Download Maven with the wrapper into the cached directory
-      MAVEN_USER_HOME: ${{ runner.temp }}/.m2
 
     steps:
+      - name: Set Maven wrapper to download into cached directory
+        run: echo "MAVEN_USER_HOME=$RUNNER_TEMP/.m2" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:

@@ -35,9 +35,6 @@ jobs:
   build:
     name: Test Docker image ${{ inputs.imageName }}
     runs-on: ubuntu-latest
-    env:
-      # Download Maven with the wrapper into the cached directory
-      MAVEN_USER_HOME: ${{ runner.temp }}/.m2
 
     services:
       registry:
@@ -46,6 +43,8 @@ jobs:
           - 5000:5000
 
     steps:
+      - name: Set Maven wrapper to download into cached directory
+        run: echo "MAVEN_USER_HOME=$RUNNER_TEMP/.m2" >> "$GITHUB_ENV"
       - name: Delete huge unnecessary tools folder
         run: |
           rm -rf /opt/hostedtoolcache
