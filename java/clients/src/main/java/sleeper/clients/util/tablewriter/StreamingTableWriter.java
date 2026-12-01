@@ -33,7 +33,7 @@ import java.util.function.Consumer;
  * The top border and header are written when the table is built. The bottom border is written when the table is
  * closed.
  */
-public class StreamingTableWriter implements AutoCloseable {
+public class StreamingTableWriter implements ReportTableRowWriter, AutoCloseable {
 
     private final TableStructure structure;
     private final TableFieldIndex fieldIndex;
@@ -60,6 +60,7 @@ public class StreamingTableWriter implements AutoCloseable {
      * @param  config a function to set the values in the row
      * @return        this table writer
      */
+    @Override
     public StreamingTableWriter row(Consumer<TableRow.Builder> config) {
         if (closed) {
             throw new IllegalStateException("Table has already been closed");
