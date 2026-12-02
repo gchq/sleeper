@@ -29,10 +29,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static sleeper.core.testutils.SupplierTestHelper.supplyTimes;
 
 public class CompactionWatchdogTest {
@@ -56,17 +56,17 @@ public class CompactionWatchdogTest {
 
     @Test
     void shouldCallHandlerOnceWhenStalled() throws Exception {
-        // Given
+        // Given no progress, and the time at each check
         TestInstantSupplier checkTimes = supplyTimes(
                 Instant.parse("2026-10-26T10:05:00Z"),
                 Instant.parse("2026-10-26T10:10:00Z"));
         startWatchdog(new CompactionProgressMonitor(supplyTimes()), checkTimes);
 
-        // When
-        sleep.awaitWaitThenTick();
-        sleep.awaitWaitThenTick();
+        // When the watchdog runs two checks
+        sleep.startNextCheck();
+        sleep.startNextCheck();
 
-        // Then
+        // Then the second check finds a stall
         assertThat(stallHandled.await(10, TimeUnit.SECONDS)).isTrue();
         watchdog.close();
         assertThat(stalls).containsExactly(new CompactionStall(
@@ -78,7 +78,7 @@ public class CompactionWatchdogTest {
 
     @Test
     void shouldNotCallHandlerWhileProgressing() throws Exception {
-        // Given
+        // Given the time of each progress update, and the time at each check
         CompactionProgressMonitor monitor = new CompactionProgressMonitor(supplyTimes(
                 Instant.parse("2026-10-26T10:04:00Z"),
                 Instant.parse("2026-10-26T10:08:00Z")));
@@ -87,12 +87,12 @@ public class CompactionWatchdogTest {
                 Instant.parse("2026-10-26T10:12:00Z"));
         startWatchdog(monitor, checkTimes);
 
-        // When
+        // When there is progress before each of two checks
         monitor.accept(100);
-        sleep.awaitWaitThenTick();
+        sleep.startNextCheck();
         monitor.accept(200);
-        sleep.awaitWaitThenTick();
-        sleep.awaitWait();
+        sleep.startNextCheck();
+        sleep.awaitSleepingBeforeNextCheck(); // Let the second check finish before closing
         watchdog.close();
 
         // Then
@@ -105,9 +105,9 @@ public class CompactionWatchdogTest {
         // Given
         TestInstantSupplier checkTimes = supplyTimes();
         startWatchdog(new CompactionProgressMonitor(supplyTimes()), checkTimes);
-        sleep.awaitWait();
+        sleep.awaitSleepingBeforeNextCheck();
 
-        // When
+        // When we close before the first check
         watchdog.close();
 
         // Then
@@ -116,10 +116,32 @@ public class CompactionWatchdogTest {
     }
 
     @Test
-    void shouldThrowAndRestoreInterruptWhenInterruptedWhileClosing() throws Exception {
-        // Given a stall handler is running, so the watchdog thread stays alive while close waits for it
+    void shouldStopWhenAlreadyInterruptedWhileClosing() throws Exception {
+        // Given
+        startWatchdog(new CompactionProgressMonitor(supplyTimes()), supplyTimes());
+        sleep.awaitSleepingBeforeNextCheck();
+        Thread.currentThread().interrupt();
+
+        // When we close from an interrupted thread before the first check
+        boolean interrupted;
+        try {
+            watchdog.close();
+        } finally {
+            // Clear the interrupt so it does not affect later tests
+            interrupted = Thread.interrupted();
+        }
+
+        // Then
+        assertThat(interrupted).as("interrupt flag should be kept").isTrue();
+        assertThat(stalls).isEmpty();
+    }
+
+    @Test
+    void shouldWaitForStallHandlerAndRestoreInterruptWhenInterruptedWhileClosing() throws Exception {
+        // Given a stall handler is running, so close must wait for it
         CountDownLatch handlerStarted = new CountDownLatch(1);
         CountDownLatch releaseHandler = new CountDownLatch(1);
+        CountDownLatch handlerFinished = new CountDownLatch(1);
         startWatchdog(new CompactionProgressMonitor(supplyTimes()),
                 supplyTimes(Instant.parse("2026-10-26T10:10:00Z")),
                 stall -> {
@@ -129,26 +151,46 @@ public class CompactionWatchdogTest {
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                         throw new RuntimeException(e);
+                    } finally {
+                        handlerFinished.countDown();
                     }
                 });
-        sleep.awaitWaitThenTick();
+        sleep.startNextCheck(); // The first check finds a stall
         assertThat(handlerStarted.await(10, TimeUnit.SECONDS)).isTrue();
-        Thread.currentThread().interrupt();
 
-        // When
-        boolean interrupted;
-        try {
-            assertThatThrownBy(watchdog::close)
-                    .isInstanceOf(RuntimeException.class)
-                    .hasCauseInstanceOf(InterruptedException.class);
-        } finally {
-            // Clear the interrupt so it does not affect later tests
-            interrupted = Thread.interrupted();
-            releaseHandler.countDown();
-        }
+        // When we close from an interrupted thread, and release the handler once close has blocked or returned
+        AtomicBoolean handlerFinishedBeforeClose = new AtomicBoolean();
+        AtomicBoolean interruptedAfterClose = new AtomicBoolean();
+        Thread closer = new Thread(() -> {
+            Thread.currentThread().interrupt();
+            watchdog.close();
+            handlerFinishedBeforeClose.set(handlerFinished.getCount() == 0);
+            interruptedAfterClose.set(Thread.currentThread().isInterrupted());
+        });
+        closer.start();
+        awaitBlockedOrFinished(closer);
+        releaseHandler.countDown();
+        closer.join(10_000);
 
         // Then
-        assertThat(interrupted).as("interrupt flag should be restored").isTrue();
+        assertThat(closer.isAlive()).as("close should finish").isFalse();
+        assertThat(handlerFinishedBeforeClose).as("close should wait for stall handler").isTrue();
+        assertThat(interruptedAfterClose).as("interrupt flag should be restored").isTrue();
+    }
+
+    /**
+     * Waits until a thread is blocked indefinitely, or has finished. For a thread calling close, this means it is
+     * either
+     * blocked waiting for the stall handler, or close returned without waiting.
+     *
+     * @param thread the thread
+     */
+    private static void awaitBlockedOrFinished(Thread thread) throws InterruptedException {
+        Instant deadline = Instant.now().plusSeconds(10);
+        while (thread.getState() != Thread.State.WAITING && thread.getState() != Thread.State.TERMINATED) {
+            assertThat(Instant.now()).as("thread should block or finish").isBefore(deadline);
+            Thread.sleep(1);
+        }
     }
 
     private void startWatchdog(CompactionProgressMonitor monitor, TestInstantSupplier checkTimes) {
@@ -165,29 +207,31 @@ public class CompactionWatchdogTest {
     }
 
     /**
-     * A fake sleep which blocks the watchdog thread until the test allows it to continue.
+     * A fake for the sleep between progress checks, which lets the test decide when each check happens. The watchdog
+     * thread sleeps before every check, so it goes: sleep, check, sleep, check... Here, each sleep blocks until the
+     * test calls {@link #startNextCheck()}.
      */
     private static class ControlledSleep implements ThreadSleep {
         private final List<Duration> waits = new CopyOnWriteArrayList<>();
-        private final BlockingQueue<Object> waitsStarted = new LinkedBlockingQueue<>();
-        private final BlockingQueue<Object> ticks = new LinkedBlockingQueue<>();
+        private final BlockingQueue<Object> sleepsStarted = new LinkedBlockingQueue<>();
+        private final BlockingQueue<Object> wakeUps = new LinkedBlockingQueue<>();
 
         @Override
         public void waitForMillis(long milliseconds) throws InterruptedException {
             waits.add(Duration.ofMillis(milliseconds));
-            waitsStarted.put(new Object());
-            ticks.take();
+            sleepsStarted.put(new Object());
+            wakeUps.take();
         }
 
-        void awaitWait() throws InterruptedException {
-            assertThat(waitsStarted.poll(10, TimeUnit.SECONDS))
-                    .as("watchdog should wait")
+        void awaitSleepingBeforeNextCheck() throws InterruptedException {
+            assertThat(sleepsStarted.poll(10, TimeUnit.SECONDS))
+                    .as("watchdog should sleep before next check")
                     .isNotNull();
         }
 
-        void awaitWaitThenTick() throws InterruptedException {
-            awaitWait();
-            ticks.put(new Object());
+        void startNextCheck() throws InterruptedException {
+            awaitSleepingBeforeNextCheck();
+            wakeUps.put(new Object());
         }
     }
 }

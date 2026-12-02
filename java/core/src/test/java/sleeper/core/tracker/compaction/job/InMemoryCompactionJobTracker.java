@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -130,7 +131,7 @@ public class InMemoryCompactionJobTracker implements CompactionJobTracker {
 
     @Override
     public Optional<CompactionJobStatus> getJob(String jobId) {
-        return CompactionJobStatus.streamFrom(
+        return CompactionJobStatus.streamFromRecordsGroupedByJob(
                 tableIdToJobs.values().stream()
                         .flatMap(TableJobs::streamAllRecords)
                         .filter(record -> Objects.equals(jobId, record.getJobId())))
@@ -139,7 +140,7 @@ public class InMemoryCompactionJobTracker implements CompactionJobTracker {
 
     @Override
     public Stream<CompactionJobStatus> streamAllJobs(String tableId) {
-        return CompactionJobStatus.streamFrom(streamRecordsByTableId(tableId));
+        return CompactionJobStatus.streamFromRecordsGroupedByJob(streamRecordsByTableId(tableId));
     }
 
     private void add(String tableId, JobStatusUpdateRecord record) {
@@ -160,11 +161,11 @@ public class InMemoryCompactionJobTracker implements CompactionJobTracker {
     }
 
     /**
-     * This private class contains a Map of tableId's to jobs.
-     * It has one method to stream all the records in the Map.
+     * This private class contains a Map of job IDs to their status update records, for a Sleeper table.
+     * Records are grouped and sorted by job ID, similar to the order they are returned from the DynamoDB tracker.
      */
     private static class TableJobs {
-        private final Map<String, List<JobStatusUpdateRecord>> jobIdToUpdateRecords = new HashMap<>();
+        private final Map<String, List<JobStatusUpdateRecord>> jobIdToUpdateRecords = new TreeMap<>();
 
         private Stream<JobStatusUpdateRecord> streamAllRecords() {
             return jobIdToUpdateRecords.values().stream().flatMap(List::stream);

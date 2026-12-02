@@ -71,21 +71,40 @@ public class CompactionWatchdog implements AutoCloseable {
     }
 
     /**
-     * Stops checking progress, and waits for the background thread to finish. If a stall has already been detected,
-     * this will wait for the stall handler to finish, and will not interrupt it.
-     *
-     * @throws RuntimeException if the calling thread is interrupted while waiting, with the interrupt flag restored
+     * Stops checking progress. When this returns, the stall handler is not running and will never be called, so the
+     * caller can safely carry on with the job.
+     * <p>
+     * The only reason to wait for the background thread is the stall handler, as that puts the job back on the queue.
+     * If no stall has been detected, this sets the state to STOPPED and returns without waiting. The handler can then
+     * never be called, as the background thread can only call it by moving the state from RUNNING to HANDLING_STALL.
+     * The background thread may still be finishing a progress check, but that has no effect on the job.
+     * <p>
+     * If a stall is being handled, this waits for the handler to finish. It keeps waiting if the calling thread is
+     * interrupted, and restores the interrupt flag afterwards. This way the caller always finds out about the stall,
+     * rather than going on to commit the job or put it back on the queue a second time.
      */
     @Override
     public void close() {
         if (state.compareAndSet(State.RUNNING, State.STOPPED)) {
             thread.interrupt();
+        } else if (state.get() == State.HANDLING_STALL) {
+            awaitStallHandler();
         }
-        try {
-            thread.join();
-        } catch (InterruptedException e) {
+    }
+
+    private void awaitStallHandler() {
+        boolean interrupted = false;
+        while (true) {
+            try {
+                thread.join();
+                break;
+            } catch (InterruptedException e) {
+                // Throwing InterruptedException clears the interrupt flag, so the next join will block
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
             Thread.currentThread().interrupt();
-            throw new RuntimeException(e);
         }
     }
 
