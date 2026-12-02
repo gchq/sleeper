@@ -50,7 +50,7 @@ class ReportTableRowWriterTest {
         void shouldWriteMultipleRowsPerItemWithSplittingWriter() throws Exception {
             // When
             factory.tableBuilder()
-                    .itemsAndSplittingWriter(List.of("Tiny,Very very long"), ReportTableRowWriterTest.this::writeRowPerValue)
+                    .itemsAndSplittingWriter(List.of(itemWithRows("Tiny", "Very very long")), ReportTableRowWriterTest.this::writeRowPerValue)
                     .build().write(output.getPrintStream());
 
             // Then
@@ -80,7 +80,7 @@ class ReportTableRowWriterTest {
             try (StreamingTableWriter table = factory.streamingTableBuilder()
                     .fieldWidth(field, 14)
                     .build(output.getPrintStream())) {
-                writeRowPerValue("Tiny,Very very long", table);
+                writeRowPerValue(itemWithRows("Tiny", "Very very long"), table);
             }
 
             // Then
@@ -93,9 +93,21 @@ class ReportTableRowWriterTest {
                 .itemAndWriter("Very very long", (value, row) -> row.value(field, value));
     }
 
-    private void writeRowPerValue(String commaSeparatedValues, ReportTableRowWriter writer) {
-        for (String value : commaSeparatedValues.split(",")) {
+    private void writeRowPerValue(ItemWithRows item, ReportTableRowWriter writer) {
+        for (String value : item.rowValues()) {
             writer.row(row -> row.value(field, value));
         }
+    }
+
+    private static ItemWithRows itemWithRows(String... rowValues) {
+        return new ItemWithRows(List.of(rowValues));
+    }
+
+    /**
+     * An item that is written to the table as multiple rows, one for each value.
+     *
+     * @param rowValues the value to write in each row
+     */
+    private record ItemWithRows(List<String> rowValues) {
     }
 }

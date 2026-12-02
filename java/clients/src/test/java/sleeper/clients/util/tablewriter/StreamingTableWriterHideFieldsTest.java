@@ -24,17 +24,17 @@ import static sleeper.clients.testutil.ClientTestUtils.example;
 
 class StreamingTableWriterHideFieldsTest {
 
+    TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
+    ToStringConsoleOutput output = new ToStringConsoleOutput();
+
     @Test
     void shouldHideFirstField() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         TableField field1 = factoryBuilder.addField("First");
         TableField field2 = factoryBuilder.addField("Field");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .showField(false, field1)
                 .build(output.getPrintStream())) {
             table.row(row -> row
@@ -49,14 +49,11 @@ class StreamingTableWriterHideFieldsTest {
     @Test
     void shouldHideSecondField() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         TableField field1 = factoryBuilder.addField("Field");
         TableField field2 = factoryBuilder.addField("Other");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .showField(false, field2)
                 .build(output.getPrintStream())) {
             table.row(row -> row
@@ -71,14 +68,11 @@ class StreamingTableWriterHideFieldsTest {
     @Test
     void shouldIgnoreWidthOfHiddenField() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         TableField field1 = factoryBuilder.addField("Field");
         TableField field2 = factoryBuilder.addField("Other");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .fieldWidth(field2, 20)
                 .showField(false, field2)
                 .build(output.getPrintStream())) {
@@ -89,5 +83,9 @@ class StreamingTableWriterHideFieldsTest {
 
         // Then
         assertThat(output).hasToString(example("reports/table/singleField.txt"));
+    }
+
+    private StreamingTableWriter.Builder tableBuilder() {
+        return factoryBuilder.build().streamingTableBuilder();
     }
 }

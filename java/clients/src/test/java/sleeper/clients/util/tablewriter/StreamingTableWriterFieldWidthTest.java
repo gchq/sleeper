@@ -25,19 +25,19 @@ import static sleeper.clients.testutil.ClientTestUtils.example;
 
 class StreamingTableWriterFieldWidthTest {
 
+    TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
+    ToStringConsoleOutput output = new ToStringConsoleOutput();
+
     @Nested
     class SetWidth {
 
         @Test
         void shouldPadValueShorterThanWidth() throws Exception {
             // Given
-            TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
             TableField field = factoryBuilder.addField("Field");
-            TableWriterFactory factory = factoryBuilder.build();
-            ToStringConsoleOutput output = new ToStringConsoleOutput();
 
             // When
-            try (StreamingTableWriter table = factory.streamingTableBuilder()
+            try (StreamingTableWriter table = tableBuilder()
                     .fieldWidth(field, 10)
                     .build(output.getPrintStream())) {
                 table.row(row -> row.value(field, "Value"));
@@ -50,13 +50,10 @@ class StreamingTableWriterFieldWidthTest {
         @Test
         void shouldUseHeaderLengthWhenWidthIsShorterThanHeader() throws Exception {
             // Given
-            TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
             TableField field = factoryBuilder.addField("Field");
-            TableWriterFactory factory = factoryBuilder.build();
-            ToStringConsoleOutput output = new ToStringConsoleOutput();
 
             // When
-            try (StreamingTableWriter table = factory.streamingTableBuilder()
+            try (StreamingTableWriter table = tableBuilder()
                     .fieldWidth(field, 2)
                     .build(output.getPrintStream())) {
                 table.row(row -> row.value(field, "Value"));
@@ -69,13 +66,10 @@ class StreamingTableWriterFieldWidthTest {
         @Test
         void shouldUseHeaderLengthWhenNoWidthIsSet() throws Exception {
             // Given
-            TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
             TableField field = factoryBuilder.addField("Field");
-            TableWriterFactory factory = factoryBuilder.build();
-            ToStringConsoleOutput output = new ToStringConsoleOutput();
 
             // When
-            try (StreamingTableWriter table = factory.streamingTableBuilder()
+            try (StreamingTableWriter table = tableBuilder()
                     .build(output.getPrintStream())) {
                 table.row(row -> row.value(field, "Value"));
             }
@@ -88,13 +82,10 @@ class StreamingTableWriterFieldWidthTest {
         void shouldSetWidthByFieldDefinition() throws Exception {
             // Given
             TableFieldDefinition definition = TableFieldDefinition.field("Field");
-            TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
             factoryBuilder.addField(definition);
-            TableWriterFactory factory = factoryBuilder.build();
-            ToStringConsoleOutput output = new ToStringConsoleOutput();
 
             // When
-            try (StreamingTableWriter table = factory.streamingTableBuilder()
+            try (StreamingTableWriter table = tableBuilder()
                     .fieldWidth(definition, 10)
                     .build(output.getPrintStream())) {
                 table.row(row -> row.value(definition, "Value"));
@@ -111,13 +102,10 @@ class StreamingTableWriterFieldWidthTest {
         @Test
         void shouldOutputFullValueAlignedLeft() throws Exception {
             // Given
-            TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
             TableField field = factoryBuilder.addField("Field");
-            TableWriterFactory factory = factoryBuilder.build();
-            ToStringConsoleOutput output = new ToStringConsoleOutput();
 
             // When
-            try (StreamingTableWriter table = factory.streamingTableBuilder()
+            try (StreamingTableWriter table = tableBuilder()
                     .fieldWidth(field, 5)
                     .build(output.getPrintStream())) {
                 table.row(row -> row.value(field, "Tiny"));
@@ -132,13 +120,10 @@ class StreamingTableWriterFieldWidthTest {
         @Test
         void shouldOutputFullValueAlignedRight() throws Exception {
             // Given
-            TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
             TableField field = factoryBuilder.addNumericField("Field");
-            TableWriterFactory factory = factoryBuilder.build();
-            ToStringConsoleOutput output = new ToStringConsoleOutput();
 
             // When
-            try (StreamingTableWriter table = factory.streamingTableBuilder()
+            try (StreamingTableWriter table = tableBuilder()
                     .fieldWidth(field, 5)
                     .build(output.getPrintStream())) {
                 table.row(row -> row.value(field, "1.0"));
@@ -153,14 +138,11 @@ class StreamingTableWriterFieldWidthTest {
         @Test
         void shouldShiftFollowingFieldsInSameRow() throws Exception {
             // Given
-            TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
             TableField field1 = factoryBuilder.addField("First");
             TableField field2 = factoryBuilder.addField("Second");
-            TableWriterFactory factory = factoryBuilder.build();
-            ToStringConsoleOutput output = new ToStringConsoleOutput();
 
             // When
-            try (StreamingTableWriter table = factory.streamingTableBuilder()
+            try (StreamingTableWriter table = tableBuilder()
                     .build(output.getPrintStream())) {
                 table.row(row -> row
                         .value(field1, "A")
@@ -176,5 +158,31 @@ class StreamingTableWriterFieldWidthTest {
             // Then
             assertThat(output).hasToString(example("reports/table/streaming/overflowFirstOfTwoFields.txt"));
         }
+
+        @Test
+        void shouldOutputFullValueInMarkdownFormat() throws Exception {
+            // Given
+            factoryBuilder.structure(TableStructure.MARKDOWN_FORMAT);
+            TableField field1 = factoryBuilder.addField("Column 1");
+            TableField field2 = factoryBuilder.addField("Column 2");
+
+            // When
+            try (StreamingTableWriter table = tableBuilder()
+                    .build(output.getPrintStream())) {
+                table.row(row -> row
+                        .value(field1, "0.11.0")
+                        .value(field2, "13/06/2022"));
+                table.row(row -> row
+                        .value(field1, "0.12.0")
+                        .value(field2, "18/10/2022"));
+            }
+
+            // Then
+            assertThat(output).hasToString(example("reports/table/streaming/overflowMarkdown.txt"));
+        }
+    }
+
+    private StreamingTableWriter.Builder tableBuilder() {
+        return factoryBuilder.build().streamingTableBuilder();
     }
 }

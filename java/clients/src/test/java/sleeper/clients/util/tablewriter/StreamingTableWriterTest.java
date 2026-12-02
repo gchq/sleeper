@@ -15,25 +15,27 @@
  */
 package sleeper.clients.util.tablewriter;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import sleeper.clients.testutil.ToStringConsoleOutput;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static sleeper.clients.testutil.ClientTestUtils.example;
 
 class StreamingTableWriterTest {
 
+    TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
+    ToStringConsoleOutput output = new ToStringConsoleOutput();
+
     @Test
     void shouldOutputSingleField() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         TableField field = factoryBuilder.addField("Field");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .fieldWidth(field, 5)
                 .build(output.getPrintStream())) {
             table.row(row -> row.value(field, "Value"));
@@ -46,13 +48,10 @@ class StreamingTableWriterTest {
     @Test
     void shouldOutputEmptyField() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         factoryBuilder.addField("Field");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .build(output.getPrintStream())) {
             table.row(row -> {
             });
@@ -65,13 +64,10 @@ class StreamingTableWriterTest {
     @Test
     void shouldOutputTwoRowsWithDifferentLengths() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         TableField field = factoryBuilder.addField("Field");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .fieldWidth(field, 14)
                 .build(output.getPrintStream())) {
             table.row(row -> row.value(field, "Tiny"));
@@ -85,14 +81,11 @@ class StreamingTableWriterTest {
     @Test
     void shouldOutputTwoFieldsWithDifferentLengthsAndNoRows() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         factoryBuilder.addField("Tiny");
         factoryBuilder.addField("Very very long");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .build(output.getPrintStream())) {
             // No rows
         }
@@ -104,7 +97,7 @@ class StreamingTableWriterTest {
     @Test
     void shouldUseCustomStructureDefinitionToOutputTable() throws Exception {
         // Given
-        TableStructure structure = TableStructure.builder()
+        factoryBuilder.structure(TableStructure.builder()
                 .paddingBeforeRow("<Start>")
                 .paddingAfterRow("<End>")
                 .paddingBetweenColumns(" |-*-| ")
@@ -112,15 +105,12 @@ class StreamingTableWriterTest {
                 .hasHorizontalBorder(true)
                 .separatorRowCharacter('@')
                 .hasSeparatorBelowHeader(true)
-                .build();
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder().structure(structure);
+                .build());
         TableField field1 = factoryBuilder.addField("First Column");
         TableField field2 = factoryBuilder.addField("Second Column");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .build(output.getPrintStream())) {
             table.row(row -> {
                 row.value(field1, "Data here");
@@ -135,16 +125,13 @@ class StreamingTableWriterTest {
     @Test
     void shouldUseMarkdownFormatToGenerateAndOutputTable() throws Exception {
         // Given
-        TableStructure structure = TableStructure.MARKDOWN_FORMAT;
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder().structure(structure);
+        factoryBuilder.structure(TableStructure.MARKDOWN_FORMAT);
         TableField field1 = factoryBuilder.addField("Column 1");
         TableField field2 = factoryBuilder.addField("Column 2");
         TableField field3 = factoryBuilder.addField("Column 3");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .fieldWidth(field2, 10)
                 .build(output.getPrintStream())) {
             table.row(row -> {
@@ -171,13 +158,10 @@ class StreamingTableWriterTest {
     @Test
     void shouldWriteRowsBeforeTableIsClosed() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         TableField field = factoryBuilder.addField("Field");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When / Then
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .build(output.getPrintStream())) {
             assertThat(output).hasToString("" +
                     "---------\n" +
@@ -190,5 +174,66 @@ class StreamingTableWriterTest {
                     "| Value |\n");
         }
         assertThat(output).hasToString(example("reports/table/singleField.txt"));
+    }
+
+    @Nested
+    class CloseTable {
+
+        @Test
+        void shouldWriteBottomBorderWhenWritingRowFails() throws Exception {
+            // Given
+            TableField field = factoryBuilder.addField("Field");
+            IllegalStateException failure = new IllegalStateException("Failed writing row");
+
+            // When
+            assertThatThrownBy(() -> {
+                try (StreamingTableWriter table = tableBuilder()
+                        .build(output.getPrintStream())) {
+                    table.row(row -> row.value(field, "Value"));
+                    table.row(row -> {
+                        throw failure;
+                    });
+                }
+            }).isSameAs(failure);
+
+            // Then
+            assertThat(output).hasToString(example("reports/table/singleField.txt"));
+        }
+
+        @Test
+        void shouldFailToWriteRowAfterTableIsClosed() throws Exception {
+            // Given
+            TableField field = factoryBuilder.addField("Field");
+            StreamingTableWriter table = tableBuilder()
+                    .build(output.getPrintStream());
+            table.row(row -> row.value(field, "Value"));
+            table.close();
+
+            // When / Then
+            assertThatThrownBy(() -> table.row(row -> row.value(field, "Other")))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Table has already been closed");
+            assertThat(output).hasToString(example("reports/table/singleField.txt"));
+        }
+
+        @Test
+        void shouldWriteBottomBorderOnceWhenClosedTwice() throws Exception {
+            // Given
+            TableField field = factoryBuilder.addField("Field");
+            StreamingTableWriter table = tableBuilder()
+                    .build(output.getPrintStream());
+            table.row(row -> row.value(field, "Value"));
+
+            // When
+            table.close();
+            table.close();
+
+            // Then
+            assertThat(output).hasToString(example("reports/table/singleField.txt"));
+        }
+    }
+
+    private StreamingTableWriter.Builder tableBuilder() {
+        return factoryBuilder.build().streamingTableBuilder();
     }
 }
