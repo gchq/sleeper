@@ -15,9 +15,9 @@
  */
 package sleeper.clients.deploy.properties;
 
+import sleeper.clients.util.tablewriter.InMemoryTableWriter;
 import sleeper.clients.util.tablewriter.TableFieldDefinition;
 import sleeper.clients.util.tablewriter.TableStructure;
-import sleeper.clients.util.tablewriter.TableWriter;
 import sleeper.clients.util.tablewriter.TableWriterFactory;
 import sleeper.core.properties.SleeperProperty;
 
@@ -33,24 +33,24 @@ public class SleeperPropertyMarkdownTable {
     private static final TableFieldDefinition DEFAULT_VALUE = TableFieldDefinition.field("Default Value");
     private static final TableFieldDefinition RUN_CDK_DEPLOY_WHEN_CHANGED = TableFieldDefinition.field("Run CDK Deploy When Changed");
 
-    public static <T extends SleeperProperty> TableWriter createTableWriterForUserDefinedProperties(List<T> properties) {
+    public static <T extends SleeperProperty> InMemoryTableWriter createTableWriterForUserDefinedProperties(List<T> properties) {
         return createTableWriter(properties);
     }
 
-    public static <T extends SleeperProperty> TableWriter createTableWriterForCdkDefinedProperties(List<T> properties) {
+    public static <T extends SleeperProperty> InMemoryTableWriter createTableWriterForCdkDefinedProperties(List<T> properties) {
         return createTableWriter(properties, DEFAULT_VALUE, RUN_CDK_DEPLOY_WHEN_CHANGED);
     }
 
-    public static <T extends SleeperProperty> TableWriter createTableWriterForTableProperties(List<T> properties) {
+    public static <T extends SleeperProperty> InMemoryTableWriter createTableWriterForTableProperties(List<T> properties) {
         return createTableWriter(properties, RUN_CDK_DEPLOY_WHEN_CHANGED);
     }
 
-    private static <T extends SleeperProperty> TableWriter createTableWriter(List<T> properties, TableFieldDefinition... hideFields) {
+    private static <T extends SleeperProperty> InMemoryTableWriter createTableWriter(List<T> properties, TableFieldDefinition... hideFields) {
         TableWriterFactory factory = TableWriterFactory.builder()
                 .structure(TableStructure.MARKDOWN_FORMAT)
                 .addFields(NAME, DESCRIPTION, DEFAULT_VALUE, RUN_CDK_DEPLOY_WHEN_CHANGED)
                 .build();
-        return factory.tableBuilder()
+        return factory.inMemoryTableBuilder()
                 .showFields(false, hideFields)
                 .itemsAndWriter(properties, (property, row) -> {
                     row.value(NAME, property.getPropertyName());
