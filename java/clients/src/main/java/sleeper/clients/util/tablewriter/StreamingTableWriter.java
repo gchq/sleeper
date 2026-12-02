@@ -18,10 +18,8 @@ package sleeper.clients.util.tablewriter;
 import java.io.PrintStream;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -55,7 +53,8 @@ public class StreamingTableWriter implements ReportTableRowWriter, AutoCloseable
     }
 
     /**
-     * Writes a row to the output immediately.
+     * Writes a row to the output immediately. The output will not be a complete table until this writer is closed, as
+     * the bottom border is written then.
      *
      * @param  config a function to set the values in the row
      * @return        this table writer
@@ -100,12 +99,13 @@ public class StreamingTableWriter implements ReportTableRowWriter, AutoCloseable
         private final List<TableField> fields;
         private final TableFieldIndex fieldIndex;
         private final Map<Integer, Integer> widthByFieldIndex = new HashMap<>();
-        private final Set<Integer> hideFieldIndexes = new HashSet<>();
+        private final HiddenTableFields hiddenFields;
 
         Builder(TableStructure structure, List<TableField> fields) {
             this.structure = structure;
             this.fields = fields;
             this.fieldIndex = new TableFieldIndex(fields);
+            this.hiddenFields = new HiddenTableFields(fieldIndex);
         }
 
         /**
@@ -129,12 +129,7 @@ public class StreamingTableWriter implements ReportTableRowWriter, AutoCloseable
          * @return                this builder
          */
         public Builder showField(boolean showField, TableFieldReference fieldReference) {
-            int index = fieldIndex.getField(fieldReference).getIndex();
-            if (showField) {
-                hideFieldIndexes.remove(index);
-            } else {
-                hideFieldIndexes.add(index);
-            }
+            hiddenFields.showField(showField, fieldReference);
             return this;
         }
 
@@ -146,9 +141,7 @@ public class StreamingTableWriter implements ReportTableRowWriter, AutoCloseable
          * @return            this builder
          */
         public Builder showFields(boolean showFields, List<? extends TableFieldReference> fields) {
-            for (TableFieldReference field : fields) {
-                showField(showFields, field);
-            }
+            hiddenFields.showFields(showFields, fields);
             return this;
         }
 
@@ -176,7 +169,7 @@ public class StreamingTableWriter implements ReportTableRowWriter, AutoCloseable
         }
 
         private TableFieldSummary fieldSummary(TableField field) {
-            if (hideFieldIndexes.contains(field.getIndex())) {
+            if (hiddenFields.isHidden(field)) {
                 return TableFieldSummary.hidden(field);
             }
             int headerLength = field.getHeader().length();

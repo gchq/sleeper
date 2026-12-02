@@ -18,9 +18,7 @@ package sleeper.clients.util.tablewriter;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -31,13 +29,13 @@ public class TableWriter {
     private final TableStructure structure;
     private final List<TableField> fields;
     private final List<TableRow> rows;
-    private final Set<Integer> hideFieldIndexes;
+    private final HiddenTableFields hiddenFields;
 
     private TableWriter(Builder builder) {
         this.structure = builder.structure;
         this.fields = builder.fields;
         this.rows = builder.rows;
-        this.hideFieldIndexes = builder.hideFieldIndexes;
+        this.hiddenFields = builder.hiddenFields;
     }
 
     public void write(PrintStream out) {
@@ -63,7 +61,7 @@ public class TableWriter {
 
     private TableFieldSummary fieldSummaryAtIndex(int index) {
         TableField field = fields.get(index);
-        if (hideFieldIndexes.contains(index)) {
+        if (hiddenFields.isHidden(field)) {
             return TableFieldSummary.hidden(field);
         }
         int headerLength = field.getHeader().length();
@@ -78,12 +76,13 @@ public class TableWriter {
         private final List<TableField> fields;
         private final TableFieldIndex fieldIndex;
         private final List<TableRow> rows = new ArrayList<>();
-        private final Set<Integer> hideFieldIndexes = new HashSet<>();
+        private final HiddenTableFields hiddenFields;
 
         Builder(TableStructure structure, List<TableField> fields) {
             this.structure = structure;
             this.fields = fields;
             this.fieldIndex = new TableFieldIndex(fields);
+            this.hiddenFields = new HiddenTableFields(fieldIndex);
         }
 
         public <T> Builder itemsAndWriter(List<T> items, BiConsumer<T, TableRow.Builder> writer) {
@@ -110,19 +109,12 @@ public class TableWriter {
         }
 
         public Builder showField(boolean showField, TableFieldReference fieldReference) {
-            TableField field = fieldIndex.getField(fieldReference);
-            if (showField) {
-                hideFieldIndexes.remove(field.getIndex());
-            } else {
-                hideFieldIndexes.add(field.getIndex());
-            }
+            hiddenFields.showField(showField, fieldReference);
             return this;
         }
 
         public Builder showFields(boolean showFields, List<? extends TableFieldReference> fields) {
-            for (TableFieldReference field : fields) {
-                showField(showFields, field);
-            }
+            hiddenFields.showFields(showFields, fields);
             return this;
         }
 
