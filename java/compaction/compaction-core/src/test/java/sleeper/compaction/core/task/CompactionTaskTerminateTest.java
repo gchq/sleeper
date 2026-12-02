@@ -228,25 +228,22 @@ public class CompactionTaskTerminateTest extends CompactionTaskTestBase {
         }
 
         @Test
-        void shouldTerminateIfInterruptedDuringCompaction() throws Exception {
+        void shouldCommitCompactionThenTerminateIfInterruptedDuringCompaction() throws Exception {
             // Given
             setSyncCommit(tableProperties);
             CompactionJob job1 = createJobOnQueue("job1");
             CompactionJob job2 = createJobOnQueue("job2");
 
-            // When
+            // When the compaction sets the interrupt flag, but still finishes successfully
             runTask(processJobs(jobSucceeds().withAction(Thread.currentThread()::interrupt)));
 
-            // Then
-            assertThat(jobsReturnedToQueue).as("interrupted job should be put back on queue").containsExactly(job1);
-            assertThat(consumedJobs).as("interrupted job should not be committed").isEmpty();
+            // Then the finished compaction is committed, and the task checks for the interrupt before the next job
+            assertThat(consumedJobs).as("interrupted job should be committed and deleted from queue").containsExactly(job1);
+            assertThat(jobsReturnedToQueue).isEmpty();
             assertThat(jobsOnQueue).as("second job should not be processed").containsExactly(job2);
             assertThat(jobTracker.getJob(job1.getId()).orElseThrow().getRunsLatestFirst())
                     .singleElement()
-                    .satisfies(run -> {
-                        assertThat(run.isFinishedSuccessfully()).isFalse();
-                        assertThat(run.getFailureReasons()).anyMatch(reason -> reason.contains("InterruptedException"));
-                    });
+                    .satisfies(run -> assertThat(run.isFinishedSuccessfully()).isTrue());
             assertThat(taskTracker.getAllTasks())
                     .singleElement()
                     .satisfies(task -> assertThat(task.isFinished()).isTrue());
