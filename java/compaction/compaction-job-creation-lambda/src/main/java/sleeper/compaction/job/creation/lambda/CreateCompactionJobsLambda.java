@@ -51,6 +51,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import static java.util.stream.Collectors.groupingBy;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -71,15 +72,15 @@ public class CreateCompactionJobsLambda implements RequestHandler<SQSEvent, SQSB
      * @throws ObjectFactoryException if user jars cannot be loaded
      */
     public CreateCompactionJobsLambda() throws ObjectFactoryException {
-        S3Client s3Client = S3Client.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
         String s3Bucket = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
 
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, s3Bucket);
 
         ObjectFactory objectFactory = new S3UserJarsLoader(instanceProperties, s3Client, Path.of("/tmp")).buildObjectFactory();
 
-        DynamoDbClient dynamoDBClient = DynamoDbClient.create();
-        SqsClient sqsClient = SqsClient.create();
+        DynamoDbClient dynamoDBClient = buildAwsV2Client(DynamoDbClient.builder());
+        SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
 
         tablePropertiesProvider = S3TableProperties.createProvider(instanceProperties, s3Client, dynamoDBClient);
         StateStoreProvider stateStoreProvider = StateStoreFactory.createProvider(instanceProperties, s3Client, dynamoDBClient);

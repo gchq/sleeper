@@ -38,6 +38,7 @@ import sleeper.statestore.transactionlog.DynamoDBTransactionLogStateStore;
 import java.time.Instant;
 import java.util.stream.Stream;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.TRANSACTION_LOG_TRANSACTION_DELETION_QUEUE_URL;
 import static sleeper.core.properties.table.TableProperty.STATESTORE_CLASSNAME;
@@ -55,9 +56,9 @@ public class TransactionLogTransactionDeletionTriggerLambda implements RequestHa
     private final SqsClient sqsClient;
 
     public TransactionLogTransactionDeletionTriggerLambda() {
-        this.s3Client = S3Client.create();
-        this.dynamoClient = DynamoDbClient.create();
-        this.sqsClient = SqsClient.create();
+        this.s3Client = buildAwsV2Client(S3Client.builder());
+        this.dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
+        this.sqsClient = buildAwsV2Client(SqsClient.builder());
         String configBucketName = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
         instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, configBucketName);
     }

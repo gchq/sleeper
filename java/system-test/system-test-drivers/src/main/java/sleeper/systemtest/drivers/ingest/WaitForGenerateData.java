@@ -41,6 +41,7 @@ import java.util.stream.Stream;
 
 import static java.lang.Math.min;
 import static sleeper.clients.util.ClientUtils.optionalArgument;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 
 public class WaitForGenerateData {
     private static final Logger LOGGER = LoggerFactory.getLogger(WaitForGenerateData.class);
@@ -115,7 +116,7 @@ public class WaitForGenerateData {
                 .orElse("summary");
         ECSTaskStatusFormat ecsTaskFormat = ecsTaskStatusFormat(statusFormatStr);
 
-        try (EcsClient ecsClient = EcsClient.create()) {
+        try (EcsClient ecsClient = buildAwsV2Client(EcsClient.builder())) {
             WaitForGenerateData wait = new WaitForGenerateData(ecsClient, generateDataTasks, ecsTaskFormat);
             wait.pollUntilFinished();
         }

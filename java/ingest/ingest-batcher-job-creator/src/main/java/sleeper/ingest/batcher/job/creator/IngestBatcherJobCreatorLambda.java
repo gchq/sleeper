@@ -34,6 +34,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -51,8 +52,8 @@ public class IngestBatcherJobCreatorLambda {
     private final Supplier<String> jobIdSupplier;
 
     public IngestBatcherJobCreatorLambda() {
-        this(S3Client.create(), getConfigBucket(),
-                SqsClient.create(), DynamoDbClient.create(),
+        this(buildAwsV2Client(S3Client.builder()), getConfigBucket(),
+                buildAwsV2Client(SqsClient.builder()), buildAwsV2Client(DynamoDbClient.builder()),
                 Instant::now, () -> UUID.randomUUID().toString());
     }
 

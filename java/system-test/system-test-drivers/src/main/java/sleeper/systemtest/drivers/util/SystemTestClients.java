@@ -67,6 +67,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 public class SystemTestClients {
     private final Region region;
     private final AwsCredentialsProvider credentialsProvider;
@@ -132,28 +134,28 @@ public class SystemTestClients {
         return builder()
                 .region(region)
                 .credentialsProvider(DefaultCredentialsProvider.builder().build())
-                .s3(S3Client.create())
-                .s3Async(S3AsyncClient.crtCreate())
-                .dynamo(DynamoDbClient.create())
-                .sts(StsClient.create())
-                .sqs(SqsClient.create())
-                .lambda(systemTestLambdaClientBuilder().build())
-                .cloudFormation(CloudFormationClient.create())
-                .emrServerless(EmrServerlessClient.create())
-                .emr(EmrClient.create())
-                .ecs(systemTestEcsClientBuilder().build())
-                .autoScaling(AutoScalingClient.create())
-                .ecr(EcrClient.create())
-                .ec2(Ec2Client.create())
-                .cloudWatch(CloudWatchClient.create())
-                .cloudWatchLogs(CloudWatchLogsClient.create())
-                .cloudWatchEvents(CloudWatchEventsClient.create())
+                .s3(buildAwsV2Client(S3Client.builder()))
+                .s3Async(buildAwsV2Client(S3AsyncClient.crtBuilder()))
+                .dynamo(buildAwsV2Client(DynamoDbClient.builder()))
+                .sts(buildAwsV2Client(StsClient.builder()))
+                .sqs(buildAwsV2Client(SqsClient.builder()))
+                .lambda(buildAwsV2Client(systemTestLambdaClientBuilder()))
+                .cloudFormation(buildAwsV2Client(CloudFormationClient.builder()))
+                .emrServerless(buildAwsV2Client(EmrServerlessClient.builder()))
+                .emr(buildAwsV2Client(EmrClient.builder()))
+                .ecs(buildAwsV2Client(systemTestEcsClientBuilder()))
+                .autoScaling(buildAwsV2Client(AutoScalingClient.builder()))
+                .ecr(buildAwsV2Client(EcrClient.builder()))
+                .ec2(buildAwsV2Client(Ec2Client.builder()))
+                .cloudWatch(buildAwsV2Client(CloudWatchClient.builder()))
+                .cloudWatchLogs(buildAwsV2Client(CloudWatchLogsClient.builder()))
+                .cloudWatchEvents(buildAwsV2Client(CloudWatchEventsClient.builder()))
                 .dataFusionAwsConfig(() -> {
                     PartitionMetadata partitionMetadata = PartitionMetadata.of(region);
                     return DataFusionAwsConfig.getDefault(region, partitionMetadata);
                 })
-                .sfn(SfnClient.create())
-                .eks(EksClient.create())
+                .sfn(buildAwsV2Client(SfnClient.builder()))
+                .eks(buildAwsV2Client(EksClient.builder()))
                 .build();
     }
 

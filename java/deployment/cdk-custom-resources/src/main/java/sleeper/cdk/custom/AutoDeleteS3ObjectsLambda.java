@@ -32,6 +32,8 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 public class AutoDeleteS3ObjectsLambda {
     public static final Logger LOGGER = LoggerFactory.getLogger(AutoDeleteS3ObjectsLambda.class);
 
@@ -39,7 +41,7 @@ public class AutoDeleteS3ObjectsLambda {
     private final int batchSize;
 
     public AutoDeleteS3ObjectsLambda() {
-        this(S3Client.create(), 1000);
+        this(buildAwsV2Client(S3Client.builder()), 1000);
     }
 
     public AutoDeleteS3ObjectsLambda(S3Client s3Client, int batchSize) {

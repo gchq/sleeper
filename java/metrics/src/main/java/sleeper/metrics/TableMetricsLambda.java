@@ -53,6 +53,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import static java.util.stream.Collectors.groupingBy;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CommonProperty.ID;
 import static sleeper.core.properties.instance.MetricsProperty.METRICS_NAMESPACE;
@@ -66,8 +67,8 @@ public class TableMetricsLambda implements RequestHandler<SQSEvent, SQSBatchResp
     private final PropertiesReloader propertiesReloader;
 
     public TableMetricsLambda() {
-        S3Client s3Client = S3Client.create();
-        DynamoDbClient dynamoClient = DynamoDbClient.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
         String configBucketName = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
         instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, configBucketName);
         tablePropertiesProvider = S3TableProperties.createProvider(instanceProperties, s3Client, dynamoClient);

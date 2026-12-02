@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.util.Properties;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -39,7 +40,7 @@ public class InstancePropertiesWriterLambda {
     private final String bucketName;
 
     public InstancePropertiesWriterLambda() {
-        this(S3Client.create(), System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
+        this(buildAwsV2Client(S3Client.builder()), System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
     }
 
     public InstancePropertiesWriterLambda(S3Client s3Client, String bucketName) {

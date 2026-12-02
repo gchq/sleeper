@@ -82,6 +82,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import static com.amazonaws.athena.connector.lambda.metadata.ListTablesRequest.UNLIMITED_PAGE_SIZE_VALUE;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CommonProperty.ID;
 
@@ -101,7 +102,10 @@ public abstract class SleeperMetadataHandler extends MetadataHandler {
     private final StateStoreProvider stateStoreProvider;
 
     public SleeperMetadataHandler() {
-        this(S3Client.create(), DynamoDbClient.create(), System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
+        this(
+                buildAwsV2Client(S3Client.builder()),
+                buildAwsV2Client(DynamoDbClient.builder()),
+                System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
     }
 
     public SleeperMetadataHandler(S3Client s3Client, DynamoDbClient dynamoClient, String configBucket) {
