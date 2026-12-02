@@ -33,7 +33,6 @@
  * limitations under the License.
  */
 use crate::map_aggregate::{
-    UdfMapAggregatorOp,
     accumulator::{
         byte_accumulator::ByteMapAccumulator, prim_accumulator::PrimMapAccumulator,
         string_accumulator::StringMapAccumulator,
@@ -43,17 +42,18 @@ use crate::map_aggregate::{
         prim_group_accumulator::PrimGroupMapAccumulator,
         string_group_accumulator::StringGroupMapAccumulator,
     },
+    UdfMapAggregatorOp,
 };
 use datafusion::{
     arrow::{
-        array::{ArrowPrimitiveType, PrimitiveBuilder, downcast_integer},
+        array::{downcast_integer, ArrowPrimitiveType, PrimitiveBuilder},
         datatypes::{DataType, Fields},
     },
     common::{exec_err, plan_err},
     error::Result,
     logical_expr::{
-        Accumulator, AggregateUDFImpl, GroupsAccumulator, ReversedUDAF, SetMonotonicity, Signature,
-        Volatility, function::AccumulatorArgs, utils::AggregateOrderSensitivity,
+        function::AccumulatorArgs, utils::AggregateOrderSensitivity, Accumulator, AggregateUDFImpl,
+        GroupsAccumulator, ReversedUDAF, SetMonotonicity, Signature, Volatility,
     },
 };
 use std::fmt::Debug;
@@ -276,6 +276,8 @@ pub mod map_test_common {
 
 #[cfg(test)]
 mod tests {
+    use super::{validate_map_struct_type, MapAggregator, PrimBuilderType, UdfMapAggregatorOp};
+    use crate::{assert_error, map_aggregate::aggregator::map_test_common::make_map_datatype};
     use datafusion::{
         arrow::{
             array::{
@@ -285,14 +287,10 @@ mod tests {
             datatypes::{DataType, Field, Fields, Schema},
         },
         error::DataFusionError,
-        logical_expr::{AggregateUDFImpl, function::AccumulatorArgs},
+        logical_expr::{function::AccumulatorArgs, AggregateUDFImpl},
         physical_expr::PhysicalSortExpr,
     };
     use std::sync::Arc;
-
-    use crate::{assert_error, map_aggregate::aggregator::map_test_common::make_map_datatype};
-
-    use super::{MapAggregator, PrimBuilderType, UdfMapAggregatorOp, validate_map_struct_type};
 
     fn append<T>(mut builder: T, v: <T::ArrowType as ArrowPrimitiveType>::Native)
     where
@@ -488,7 +486,10 @@ mod tests {
         let agg = MapAggregator::try_new(&map_type, UdfMapAggregatorOp::Sum)?;
 
         // Then
-        assert!(agg.is_nullable());
+        assert!(agg
+            .return_field(&[Arc::new(Field::new("", DataType::Boolean, true))])
+            .expect("shouldn't happen")
+            .is_nullable());
         Ok(())
     }
 
@@ -704,8 +705,8 @@ mod tests {
     }
 
     #[test]
-    fn should_error_on_group_accumulator_binary_value_type_string_key()
-    -> Result<(), DataFusionError> {
+    fn should_error_on_group_accumulator_binary_value_type_string_key(
+    ) -> Result<(), DataFusionError> {
         // Given
         let map_type = make_map_datatype(DataType::Utf8, DataType::LargeBinary);
         let agg = MapAggregator::try_new(&map_type, UdfMapAggregatorOp::Sum)?;
@@ -723,8 +724,8 @@ mod tests {
     }
 
     #[test]
-    fn should_error_on_group_accumulator_binary_value_type_binary_key()
-    -> Result<(), DataFusionError> {
+    fn should_error_on_group_accumulator_binary_value_type_binary_key(
+    ) -> Result<(), DataFusionError> {
         // Given
         let map_type = make_map_datatype(DataType::Binary, DataType::LargeBinary);
         let agg = MapAggregator::try_new(&map_type, UdfMapAggregatorOp::Sum)?;

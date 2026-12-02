@@ -70,10 +70,10 @@ use futures::{
 use log::debug;
 use num_format::{Locale, ToFormattedString};
 use object_store::{
-    Attributes, CopyMode, CopyOptions, GetOptions, GetRange, GetResult, GetResultPayload,
-    ListResult, MultipartUpload, OBJECT_STORE_COALESCE_DEFAULT, ObjectMeta, ObjectStore,
-    ObjectStoreExt, PutMultipartOptions, PutOptions, PutPayload, PutResult, RenameOptions,
-    RenameTargetMode, Result, coalesce_ranges, path::Path,
+    Attributes, CopyMode, CopyOptions, Extensions, GetOptions, GetRange, GetResult,
+    GetResultPayload, ListResult, MultipartUpload, OBJECT_STORE_COALESCE_DEFAULT, ObjectMeta,
+    ObjectStore, ObjectStoreExt, PutMultipartOptions, PutOptions, PutPayload, PutResult,
+    RenameOptions, RenameTargetMode, Result, coalesce_ranges, path::Path,
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -131,6 +131,7 @@ impl Debug for Container {
 struct CacheObject {
     meta: ObjectMeta,
     attrs: Attributes,
+    extensions: Extensions,
     /// A cache of partially used streams, sorted by absolute stream position.
     streams: BTreeMap<u64, Container>,
 }
@@ -250,7 +251,7 @@ impl<T: ObjectStore> ReadaheadStore<T> {
         &self,
         location: &Path,
         req_range: Option<&GetRange>,
-    ) -> Result<Option<(ObjectMeta, Attributes, PositionedStream)>> {
+    ) -> Result<Option<(ObjectMeta, Attributes, Extensions, PositionedStream)>> {
         let start_pos = get_start_pos(req_range);
         // Do cache lookup on the given path
         let cached_data = match self
@@ -283,7 +284,7 @@ impl<T: ObjectStore> ReadaheadStore<T> {
                 );
                 // Is this within the readahead limit?
                 if distance <= self.max_readahead {
-                    Some((cache_ob.meta.clone(),cache_ob.attrs.clone(), cache_ob.streams.remove(&nearest_stream_pos).expect(
+                    Some((cache_ob.meta.clone(),cache_ob.attrs.clone(),cache_ob.extensions.clone(), cache_ob.streams.remove(&nearest_stream_pos).expect(
                         "BUG: Couldn't remove cached stream, even though it was previously present",
                     )))
                 } else {
@@ -300,7 +301,7 @@ impl<T: ObjectStore> ReadaheadStore<T> {
         };
 
         match cached_data {
-            Some((meta, attrs, container)) => {
+            Some((meta, attrs, extensions, container)) => {
                 if start_pos >= meta.size {
                     return Err(object_store::Error::Generic {
                         store: "ReadaheadStore",
@@ -329,7 +330,7 @@ impl<T: ObjectStore> ReadaheadStore<T> {
                     });
                 }
 
-                Ok(Some((meta, attrs, stream)))
+                Ok(Some((meta, attrs, extensions, stream)))
             }
             None => Ok(None),
         }
@@ -350,6 +351,7 @@ impl<T: ObjectStore> ReadaheadStore<T> {
             payload,
             range,
             attributes,
+            extensions,
         } = response;
 
         // Update counter with relaxed ordering, guarantees atomicity, but we don't
@@ -389,6 +391,7 @@ impl<T: ObjectStore> ReadaheadStore<T> {
             range: range.start..stop_pos,
             meta,
             attributes,
+            extensions,
         })
     }
 
@@ -404,6 +407,7 @@ impl<T: ObjectStore> ReadaheadStore<T> {
                 meta,
                 attrs: attributes,
                 streams: BTreeMap::new(),
+                extensions: Extensions::new(),
             });
     }
 
@@ -528,6 +532,7 @@ impl<T: ObjectStore> ReadaheadStore<T> {
             attributes: cache_ob.attrs.clone(),
             meta: cache_ob.meta.clone(),
             range: 0..cache_ob.meta.size,
+            extensions: cache_ob.extensions.clone(),
         })
     }
 }
@@ -662,13 +667,14 @@ impl<T: ObjectStore> ObjectStore for ReadaheadStore<T> {
 
         // If cache hit
         match cached {
-            Some((meta, attributes, stream)) => {
+            Some((meta, attributes, extensions, stream)) => {
                 let stop_pos = get_stop_pos(options.range.as_ref(), meta.size);
                 Ok(GetResult {
                     payload: object_store::GetResultPayload::Stream(Box::pin(stream)),
                     range: start_pos..stop_pos,
                     meta,
                     attributes,
+                    extensions,
                 })
             }
             None => {
@@ -1021,6 +1027,20 @@ mod tests {
         attrs
     }
 
+    fn test_extensions() -> Extensions {
+        let mut extensions = Extensions::new();
+        extensions.insert(12i32);
+        extensions.insert(42u8);
+        extensions
+    }
+
+    fn equal_extensions(extensions: &Extensions) -> bool {
+        let expected = test_extensions();
+        expected.len() == extensions.len()
+            && expected.get::<i32>() == extensions.get::<i32>()
+            && expected.get::<u8>() == expected.get::<u8>()
+    }
+
     #[tokio::test]
     async fn location_no_entries_is_none() {
         // Given
@@ -1033,6 +1053,7 @@ mod tests {
                 meta: test_meta(),
                 attrs: test_attributes(),
                 streams: BTreeMap::new(),
+                extensions: Extensions::new(),
             },
         );
 
@@ -1055,6 +1076,7 @@ mod tests {
             CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: make_cache_map(),
             },
         );
@@ -1078,11 +1100,12 @@ mod tests {
             CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: make_cache_map(),
             },
         );
 
-        let Some((meta, attrs, stream)) = ps
+        let Some((meta, attrs, extensions, stream)) = ps
             .get_cached_stream(&"test_file".into(), Some(&GetRange::Bounded(5..6)))
             .await
             .map_err(|_| "error getting stream")?
@@ -1093,6 +1116,7 @@ mod tests {
         // Then
         assert_eq!(meta, test_meta());
         assert_eq!(attrs, test_attributes());
+        assert!(equal_extensions(&extensions));
         assert_eq!(stream.pos(), 5);
         assert_stream_eq(Box::pin(stream), into_stream(vec!["1"])).await;
 
@@ -1110,6 +1134,7 @@ mod tests {
             CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: make_cache_map(),
             },
         );
@@ -1144,11 +1169,12 @@ mod tests {
             CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: map,
             },
         );
 
-        let Some((meta, attrs, stream)) = ps
+        let Some((meta, attrs, extensions, stream)) = ps
             .get_cached_stream(&"test_file".into(), Some(&GetRange::Bounded(0..20)))
             .await
             .map_err(|_| "error getting stream")?
@@ -1159,6 +1185,7 @@ mod tests {
         // Then
         assert_eq!(meta, test_meta());
         assert_eq!(attrs, test_attributes());
+        assert!(equal_extensions(&extensions));
         assert_eq!(stream.pos(), 0);
         assert_stream_eq(Box::pin(stream), test_stream()).await;
 
@@ -1178,11 +1205,12 @@ mod tests {
             CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: map,
             },
         );
 
-        let Some((_, _, _stream)) = ps
+        let Some((_, _, _, _stream)) = ps
             .get_cached_stream(&"test_file".into(), Some(&GetRange::Bounded(5..7)))
             .await
             .map_err(|_| "error getting stream")?
@@ -1216,6 +1244,7 @@ mod tests {
             CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: make_cache_map(),
             },
         );
@@ -1241,11 +1270,12 @@ mod tests {
             CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: make_cache_map(),
             },
         );
 
-        let Some((meta, attrs, _stream)) = ps
+        let Some((meta, attrs, extensions, _stream)) = ps
             .get_cached_stream(&"test_file".into(), Some(&GetRange::Bounded(5..6)))
             .await
             .map_err(|_| "error getting stream")?
@@ -1256,6 +1286,7 @@ mod tests {
         // Then
         assert_eq!(meta, test_meta());
         assert_eq!(attrs, test_attributes());
+        assert!(equal_extensions(&extensions));
         Ok(())
     }
 
@@ -1270,11 +1301,12 @@ mod tests {
             CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: make_cache_map(),
             },
         );
 
-        let Some((_, _, stream)) = ps
+        let Some((_, _, _, stream)) = ps
             .get_cached_stream(&"test_file".into(), Some(&GetRange::Bounded(10..15)))
             .await
             .map_err(|_| "error getting stream")?
@@ -1297,6 +1329,7 @@ mod tests {
             CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: make_cache_map(),
             },
         );
@@ -1696,6 +1729,7 @@ mod tests {
             let k = cache.entry(path.into()).or_insert_with(|| CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: BTreeMap::new(),
             });
             k.streams.insert(
@@ -1732,6 +1766,7 @@ mod tests {
             let k = cache.entry(path.into()).or_insert_with(|| CacheObject {
                 meta: test_meta(),
                 attrs: test_attributes(),
+                extensions: test_extensions(),
                 streams: BTreeMap::new(),
             });
             k.streams.insert(
@@ -2037,6 +2072,7 @@ mod tests {
                 .or_insert_with(|| CacheObject {
                     meta: test_meta(),
                     attrs: test_attributes(),
+                    extensions: test_extensions(),
                     streams: BTreeMap::new(),
                 });
             k.streams.insert(
@@ -2287,6 +2323,7 @@ mod tests {
             CacheObject {
                 attrs: test_attributes(),
                 meta: test_meta(),
+                extensions: test_extensions(),
                 streams: BTreeMap::new(),
             },
         );
