@@ -23,6 +23,8 @@ import sleeper.core.range.RangeCanonicaliser;
 import sleeper.core.schema.Field;
 import sleeper.core.schema.Schema;
 import sleeper.core.schema.type.ByteArrayType;
+import sleeper.core.schema.type.IntType;
+import sleeper.core.schema.type.LongType;
 import sleeper.core.schema.type.StringType;
 
 import java.util.Optional;
@@ -122,5 +124,160 @@ public class RangeIntersectorTest {
         assertThat(optionalRange).isPresent();
         assertThat(optionalRange.get().getMin()).isEqualTo(new byte[]{10});
         assertThat(optionalRange.get().getMax()).isEqualTo(new byte[]{50});
+    }
+
+    @Test
+    void shouldIntersectTwoOverlappingIntRanges() {
+        // Given
+        Field field = new Field("key", new IntType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createRange(field, -10, true, 50, true);
+        Range range2 = rangeFactory.createRange(field, 20, true, 90, true);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        Range expectedRange = rangeFactory.createRange(field, 20, true, 50, true);
+        assertThat(optionalRange).contains(RangeCanonicaliser.canonicaliseRange(expectedRange));
+    }
+
+    @Test
+    void shouldIntersectIntRangeWithRangeCoveringAllValues() {
+        // Given
+        Field field = new Field("key", new IntType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createRange(field, -10, true, 50, true);
+        Range range2 = rangeFactory.createRangeCoveringAllValues(field);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        assertThat(optionalRange).contains(RangeCanonicaliser.canonicaliseRange(range1));
+    }
+
+    @Test
+    void shouldIntersectIntRangeWithExactRangeToGiveExactRange() {
+        // Given
+        Field field = new Field("key", new IntType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createExactRange(field, 20);
+        Range range2 = rangeFactory.createRange(field, -10, true, 50, true);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        assertThat(optionalRange).contains(RangeCanonicaliser.canonicaliseRange(range1));
+    }
+
+    @Test
+    void shouldIntersectTwoNonOverlappingIntRangesToGiveNoRange() {
+        // Given
+        Field field = new Field("key", new IntType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createRange(field, -10, true, 20, true);
+        Range range2 = rangeFactory.createRange(field, 60, true, 95, true);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        assertThat(optionalRange).isEmpty();
+    }
+
+    @Test
+    void shouldIntersectTwoOverlappingLongRanges() {
+        // Given
+        Field field = new Field("key", new LongType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createRange(field, -10L, true, 50L, true);
+        Range range2 = rangeFactory.createRange(field, 20L, true, 90L, true);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        Range expectedRange = rangeFactory.createRange(field, 20L, true, 50L, true);
+        assertThat(optionalRange).contains(RangeCanonicaliser.canonicaliseRange(expectedRange));
+    }
+
+    @Test
+    void shouldIntersectLongRangeWithRangeCoveringAllValues() {
+        // Given
+        Field field = new Field("key", new LongType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createRange(field, -10L, true, 50L, true);
+        Range range2 = rangeFactory.createRangeCoveringAllValues(field);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        assertThat(optionalRange).contains(RangeCanonicaliser.canonicaliseRange(range1));
+    }
+
+    @Test
+    void shouldIntersectLongRangeWithExactRangeToGiveExactRange() {
+        // Given
+        Field field = new Field("key", new LongType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createExactRange(field, 20L);
+        Range range2 = rangeFactory.createRange(field, -10L, true, 50L, true);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        assertThat(optionalRange).contains(RangeCanonicaliser.canonicaliseRange(range1));
+    }
+
+    @Test
+    void shouldIntersectTwoNonOverlappingLongRangesToGiveNoRange() {
+        // Given
+        Field field = new Field("key", new LongType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createRange(field, -10L, true, 20L, true);
+        Range range2 = rangeFactory.createRange(field, 60L, true, 95L, true);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        assertThat(optionalRange).isEmpty();
+    }
+
+    @Test
+    void shouldIntersectByteArrayRangeWithExactRangeToGiveExactRange() {
+        // Given
+        Field field = new Field("key", new ByteArrayType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createExactRange(field, new byte[]{20});
+        Range range2 = rangeFactory.createRange(field, new byte[]{10}, true, new byte[]{50}, false);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        Range expectedRange = RangeCanonicaliser.canonicaliseRange(range1);
+        assertThat(optionalRange).isPresent();
+        assertThat(optionalRange.get().getMin()).isEqualTo(expectedRange.getMin());
+        assertThat(optionalRange.get().getMax()).isEqualTo(expectedRange.getMax());
+    }
+
+    @Test
+    void shouldIntersectTwoNonOverlappingByteArrayRangesToGiveNoRange() {
+        // Given
+        Field field = new Field("key", new ByteArrayType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createRange(field, new byte[]{10}, true, new byte[]{20}, false);
+        Range range2 = rangeFactory.createRange(field, new byte[]{60}, true, new byte[]{90}, false);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        assertThat(optionalRange).isEmpty();
     }
 }
