@@ -21,11 +21,11 @@ PROJECT_ROOT=$(dirname "$(dirname "${THIS_DIR}")")
 
 pushd "${PROJECT_ROOT}/java"
 echo "Compiling..."
-mvn compile -Pquick -q -pl clients -am
+./mvnw compile -Pquick -q -pl clients -am
 
 pushd clients
 echo "Cleaning up log groups..."
-mvn exec:java -q \
+../mvnw exec:java -q \
   -Dexec.mainClass="sleeper.clients.teardown.CleanUpLogGroups" \
   -Dexec.args="$PROJECT_ROOT"
 
