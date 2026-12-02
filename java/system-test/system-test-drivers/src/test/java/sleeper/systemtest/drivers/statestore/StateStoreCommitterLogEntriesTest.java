@@ -75,6 +75,20 @@ public class StateStoreCommitterLogEntriesTest {
                 .isEqualTo(Map.of("test-table", 1.0));
     }
 
+    @Test
+    void shouldComputeCommitsPerSecondForEachTableInSameRun() {
+        // Given
+        StateStoreCommitterLogEntries logs = new StateStoreCommitterLogEntries(List.of(
+                runStartedAtTime(Instant.parse("2024-08-15T16:17:00Z")),
+                commitToTableAtTime("table-1", Instant.parse("2024-08-15T16:17:01Z")),
+                commitToTableAtTime("table-2", Instant.parse("2024-08-15T16:17:01Z")),
+                commitToTableAtTime("table-1", Instant.parse("2024-08-15T16:17:01Z"))));
+
+        // When / Then
+        assertThat(logs.computeOverallCommitsPerSecondByTableId(Set.of("table-1", "table-2")))
+                .isEqualTo(Map.of("table-1", 2.0, "table-2", 1.0));
+    }
+
     StateStoreCommitSummary commitToTable(String tableId) {
         return new StateStoreCommitSummary("test-stream", Instant.now(), tableId, "test-commit", Instant.now());
     }

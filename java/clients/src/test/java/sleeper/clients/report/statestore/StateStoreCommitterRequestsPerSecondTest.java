@@ -196,6 +196,25 @@ public class StateStoreCommitterRequestsPerSecondTest {
                     "table-2", averageRequestsPerSecondInRunsAndOverall(2.0, 2.0)));
         }
 
+        @Test
+        void shouldReportByTableWhenRunCommitsToMultipleTables() {
+            // Given
+            lambdaRunStartedAtTime(Instant.parse("2024-08-15T10:40:00Z"));
+            committedToTableAtTime("table-1", Instant.parse("2024-08-15T10:40:01Z"));
+            committedToTableAtTime("table-2", Instant.parse("2024-08-15T10:40:01Z"));
+            committedToTableAtTime("table-1", Instant.parse("2024-08-15T10:40:02Z"));
+            committedToTableAtTime("table-1", Instant.parse("2024-08-15T10:40:02Z"));
+            lambdaRunFinishedAtTime(Instant.parse("2024-08-15T10:40:02Z"));
+
+            // When
+            Map<String, StateStoreCommitterRequestsPerSecond> report = reportByTable();
+
+            // Then
+            assertThat(report).isEqualTo(Map.of(
+                    "table-1", averageRequestsPerSecondInRunsAndOverall(1.5, 1.5),
+                    "table-2", averageRequestsPerSecondInRunsAndOverall(0.5, 0.5)));
+        }
+
         private void lambdaRunStartedAtTime(Instant time) {
             runStartedOnStreamAtTime(DEFAULT_LOG_STREAM, time);
         }
