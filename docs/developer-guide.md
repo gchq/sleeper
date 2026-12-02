@@ -77,7 +77,6 @@ You will need the following software:
 * [Bash](https://www.gnu.org/software/bash/): Minimum v3.2. Use `bash --version`.
 * [Docker Engine](https://docs.docker.com/engine/install/)
 * Java: Requires version 21, we recommend the [Amazon Corretto JDK](https://docs.aws.amazon.com/corretto/latest/corretto-21-ug/downloads-list.html).
-* [Maven](https://maven.apache.org/)
 * [NodeJS / NPM](https://github.com/nvm-sh/nvm#installing-and-updating)
 * [Rust](https://rustup.rs/)
 
@@ -94,7 +93,11 @@ You can disable building the Rust code by passing `-Drust.skip` as an argument t
 any Maven build. This can speed up the build if you don't need the DataFusion data engine, or if you've already had a
 previous build that included Rust, skipping Rust will reuse the same binaries.
 
-When running Maven directly, you can pass `-Pquick` to skip tests and linting.
+When running Maven directly, use the Maven wrapper script `java/mvnw` instead of `mvn`. This downloads and pins a
+consistent version of Maven. You can pass `-Pquick` to skip tests and linting.
+
+To change the version of Maven, run `./scripts/dev/updateMavenWrapper.sh <version>`
+(see [development scripts](development/dev-scripts.md)).
 
 ### Sleeper Docker tools
 
@@ -220,7 +223,7 @@ You can run both plugins together:
 
 ```bash
 cd java
-mvn clean compile checkstyle:check spotbugs:check
+./mvnw clean compile checkstyle:check spotbugs:check
 ```
 
 ## Standalone deployment

@@ -6,11 +6,11 @@ build Sleeper yourself. We do not currently publish artefacts publicly.
 
 ### Publishing Maven artifacts
 
-You can publish the Maven artifacts with `mvn deploy`, including all modules and the fat jars used to deploy from and
+You can publish the Maven artifacts with `./mvnw deploy`, including all modules and the fat jars used to deploy from and
 run scripts. The `release` profile also publishes source jars. Run it from the `java` directory like this:
 
 ```bash
-mvn clean deploy -Pquick,release -DskipRust -DaltDeploymentRepository=my-repo-id::https://my.repository.com/path
+./mvnw clean deploy -Pquick,release -DskipRust -DaltDeploymentRepository=my-repo-id::https://my.repository.com/path
 ```
 
 The `-DaltDeploymentRepository` option is documented

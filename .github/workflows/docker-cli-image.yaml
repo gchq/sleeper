@@ -12,6 +12,10 @@ on:
       context:
         required: true
         type: string
+      buildContexts:
+        default: ''
+        required: false
+        type: string
       pushTag:
         required: true
         type: string
@@ -65,7 +69,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-
       - name: Resolve dependencies
-        run: mvn de.qaware.maven:go-offline-maven-plugin:resolve-dependencies -Dmaven.repo.local=.m2/repository
+        run: ./mvnw de.qaware.maven:go-offline-maven-plugin:resolve-dependencies -Dmaven.repo.local=.m2/repository
         working-directory: ./java
       - name: Maven build
         if: inputs.mavenCmd != 'none'
@@ -102,6 +106,7 @@ jobs:
           tags: ${{ env.TEMP_IMAGE }}
           platforms: ${{ inputs.platforms }}
           build-args: DEPENDENCIES_IMAGE=${{ env.DEPENDENCIES_IMAGE }}
+          build-contexts: ${{ inputs.buildContexts }}
           labels: |
             git-commit=${{ github.sha }}
             build-url=${{ inputs.buildUrl }}
@@ -132,6 +137,7 @@ jobs:
           tags: ${{ inputs.pushTag }}
           platforms: ${{ inputs.platforms }}
           build-args: DEPENDENCIES_IMAGE=${{ env.DEPENDENCIES_IMAGE }}
+          build-contexts: ${{ inputs.buildContexts }}
           labels: |
             git-commit=${{ github.sha }}
             build-url=${{ inputs.buildUrl }}
@@ -144,6 +150,6 @@ jobs:
           echo "packageNames=${{ inputs.packageName }}" >> delete.properties
           echo "ignoreTagsPattern=^latest$" >> delete.properties
           echo "keepMostRecent=4" >> delete.properties
-          mvn compile exec:java -q -e -Dexec.mainClass=sleeper.build.github.api.containers.DeleteGHCRVersions \
+          ../mvnw compile exec:java -q -e -Dexec.mainClass=sleeper.build.github.api.containers.DeleteGHCRVersions \
             -Dmaven.repo.local=../.m2/repository \
             -Dexec.args=delete.properties

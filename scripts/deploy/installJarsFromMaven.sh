@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -ex
 
+PROJECT_ROOT=$(cd "$(dirname "$0")" && cd ../.. && pwd)
+MVNW="$PROJECT_ROOT/java/mvnw"
+
 if [ "$#" -lt 2 ]; then
   echo "Usage: $0 <version-number> <output-jars-directory> <maven-options>"
   exit 1
@@ -26,8 +29,8 @@ get_jar() {
     local filename=$(echo "$parts" | cut -d':' -f3)
     shift 1
     set -x
-    mvn dependency:get -Dartifact="sleeper:$artifactId:$SLEEPER_VERSION:jar:$classifier" -Dtransitive=false "$@"
-    mvn dependency:copy -Dartifact="sleeper:$artifactId:$SLEEPER_VERSION:jar:$classifier" -DoutputDirectory="$JARS_DIR" "$@"
+    "$MVNW" dependency:get -Dartifact="sleeper:$artifactId:$SLEEPER_VERSION:jar:$classifier" -Dtransitive=false "$@"
+    "$MVNW" dependency:copy -Dartifact="sleeper:$artifactId:$SLEEPER_VERSION:jar:$classifier" -DoutputDirectory="$JARS_DIR" "$@"
     set +x
     local mvnPath="$JARS_DIR/$artifactId-$SLEEPER_VERSION-$classifier.jar"
     local outPath="$JARS_DIR/$filename"
