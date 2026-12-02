@@ -16,6 +16,7 @@
 package sleeper.bulkimport.core.configuration;
 
 import sleeper.bulkimport.core.job.BulkImportJob;
+import sleeper.core.properties.SleeperPropertiesInvalidException;
 import sleeper.core.properties.SleeperPropertyValues;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TableProperty;
@@ -38,6 +39,20 @@ public class BulkImportPlatformSpec implements SleeperPropertyValues<TableProper
             return tableProperties.get(property);
         }
         return platformSpec.getOrDefault(property.getPropertyName(), tableProperties.get(property));
+    }
+
+    /**
+     * Validates the table properties with any overrides from the bulk import job applied.
+     *
+     * @throws SleeperPropertiesInvalidException if any value is invalid
+     */
+    public void validate() throws SleeperPropertiesInvalidException {
+        TableProperties withOverrides = TableProperties.copyOf(tableProperties);
+        if (null != platformSpec) {
+            platformSpec.forEach((name, value) -> TableProperty.getIndex().getByName(name)
+                    .ifPresent(property -> withOverrides.set(property, value)));
+        }
+        withOverrides.validate();
     }
 
     public TableProperties getTableProperties() {
