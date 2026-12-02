@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static sleeper.clients.util.ClientUtils.optionalArgument;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 
 public class SyncJars {
     private static final Logger LOGGER = LoggerFactory.getLogger(SyncJars.class);
@@ -60,8 +61,8 @@ public class SyncJars {
         boolean deleteOldJars = optionalArgument(args, 2)
                 .map(ClientUtils::parseBooleanArgument)
                 .orElse(false);
-        try (S3Client s3Client = S3Client.create();
-                StsClient stsClient = StsClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
             String accountName = stsClient.getCallerIdentity().account();
             new SyncJars(s3Client, accountName, jarsDirectory)
                     .sync(SyncJarsRequest.builder()

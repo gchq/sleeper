@@ -22,6 +22,8 @@ import software.amazon.awssdk.services.sts.StsClient;
 import sleeper.configuration.properties.S3InstanceProperties;
 import sleeper.core.properties.instance.InstanceProperties;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 public class PauseSystem {
 
     private PauseSystem() {
@@ -33,9 +35,9 @@ public class PauseSystem {
         }
         String instanceId = args[0];
 
-        try (S3Client s3Client = S3Client.create();
-                CloudWatchEventsClient cwClient = CloudWatchEventsClient.create();
-                StsClient stsClient = StsClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                CloudWatchEventsClient cwClient = buildAwsV2Client(CloudWatchEventsClient.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
             String accountName = stsClient.getCallerIdentity().account();
             InstanceProperties instanceProperties = S3InstanceProperties.loadGivenAccountAndInstanceId(s3Client, accountName, instanceId);
             new AwsScheduleRules(cwClient).pauseInstance(instanceProperties);

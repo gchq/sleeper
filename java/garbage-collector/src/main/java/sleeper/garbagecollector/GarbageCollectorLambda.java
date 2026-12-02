@@ -50,6 +50,7 @@ import java.util.Map.Entry;
 import java.util.function.Consumer;
 
 import static java.util.stream.Collectors.groupingBy;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -63,9 +64,9 @@ public class GarbageCollectorLambda implements RequestHandler<SQSEvent, SQSBatch
     private final Consumer<List<TableProperties>> garbageCollector;
 
     public GarbageCollectorLambda() {
-        S3Client s3Client = S3Client.create();
-        DynamoDbClient dynamoDBClient = DynamoDbClient.create();
-        SqsClient sqsClient = SqsClient.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        DynamoDbClient dynamoDBClient = buildAwsV2Client(DynamoDbClient.builder());
+        SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
 
         String s3Bucket = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
         if (null == s3Bucket) {

@@ -27,6 +27,7 @@ import sleeper.configuration.properties.S3PropertiesReloader;
 import sleeper.core.ContainerConstants;
 import sleeper.core.properties.instance.InstanceProperties;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -37,9 +38,9 @@ public class RunIngestTasksLambda {
     private final RunIngestTasks runTasks;
 
     public RunIngestTasksLambda() {
-        SqsClient sqsClient = SqsClient.create();
-        EcsClient ecsClient = EcsClient.create();
-        S3Client s3Client = S3Client.create();
+        SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
+        EcsClient ecsClient = buildAwsV2Client(EcsClient.builder());
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
 
         String s3Bucket = validateParameter(CONFIG_BUCKET.toEnvironmentVariable());
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, s3Bucket);

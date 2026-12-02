@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import static java.util.stream.Collectors.groupingBy;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -60,14 +61,14 @@ public class FindPartitionsToSplitLambda implements RequestHandler<SQSEvent, SQS
     private final FindPartitionsToSplit findPartitionsToSplit;
 
     public FindPartitionsToSplitLambda() {
-        S3Client s3Client = S3Client.builder().build();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
         String s3Bucket = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
         if (null == s3Bucket) {
             throw new RuntimeException("Couldn't get S3 bucket from environment variable");
         }
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, s3Bucket);
-        DynamoDbClient dynamoDBClient = DynamoDbClient.builder().build();
-        SqsClient sqsClient = SqsClient.builder().build();
+        DynamoDbClient dynamoDBClient = buildAwsV2Client(DynamoDbClient.builder());
+        SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
 
         StateStoreProvider stateStoreProvider = StateStoreFactory.createProvider(instanceProperties, s3Client, dynamoDBClient);
         tablePropertiesProvider = S3TableProperties.createProvider(instanceProperties, s3Client, dynamoDBClient);

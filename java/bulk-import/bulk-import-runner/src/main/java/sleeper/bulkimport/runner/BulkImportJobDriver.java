@@ -67,6 +67,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_FILES_COMMIT_ASYNC;
 
 /**
@@ -249,9 +250,9 @@ public class BulkImportJobDriver<C extends BulkImportContext<C>> {
         logCodeSource(VersionInfo.class);
         logCodeSource(SdkSystemSetting.class);
 
-        try (S3Client s3Client = S3Client.create();
-                DynamoDbClient dynamoClient = DynamoDbClient.create();
-                SqsClient sqsClient = SqsClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
+                SqsClient sqsClient = buildAwsV2Client(SqsClient.builder())) {
             InstanceProperties instanceProperties;
             try {
                 instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, configBucket);
@@ -290,7 +291,7 @@ public class BulkImportJobDriver<C extends BulkImportContext<C>> {
         }
 
         // This could error if not logged in correctly
-        try (StsClient sts = StsClient.create()) {
+        try (StsClient sts = buildAwsV2Client(StsClient.builder())) {
             GetCallerIdentityResponse callerIdentity = sts.getCallerIdentity(GetCallerIdentityRequest.builder().build());
             LOGGER.info("Logged in as: {}", callerIdentity.arn());
         }

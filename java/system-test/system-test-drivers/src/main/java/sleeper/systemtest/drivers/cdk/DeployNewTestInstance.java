@@ -43,6 +43,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CommonProperty.ID;
 import static sleeper.core.properties.instance.CommonProperty.SUBNETS;
 import static sleeper.core.properties.instance.CommonProperty.VPC_ID;
@@ -128,10 +129,10 @@ public class DeployNewTestInstance {
     public static void main(String[] rawArgs) throws IOException, InterruptedException {
         Arguments args = CommandArguments.parseAndValidateOrExit(USAGE, rawArgs, DeployNewTestInstance::readArguments);
 
-        try (S3Client s3Client = S3Client.create();
-                DynamoDbClient dynamoClient = DynamoDbClient.create();
-                StsClient stsClient = StsClient.create();
-                EcrClient ecrClient = EcrClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder());
+                EcrClient ecrClient = buildAwsV2Client(EcrClient.builder())) {
             String accountName = stsClient.getCallerIdentity().account();
             Region region = DefaultAwsRegionProviderChain.builder().build().getRegion();
             PartitionMetadata partitionMetadata = PartitionMetadata.of(region);

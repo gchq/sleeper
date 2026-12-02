@@ -49,6 +49,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+import static sleeper.configuration.utils.AwsV2ClientHelper.configureRetries;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.DNS_SUFFIX;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.REGION;
 
@@ -63,9 +65,9 @@ public class WebSocketQueryProcessorLambda implements RequestHandler<APIGatewayV
 
     public WebSocketQueryProcessorLambda() {
         this(
-                S3Client.create(),
-                DynamoDbClient.create(),
-                SqsClient.create(),
+                buildAwsV2Client(S3Client.builder()),
+                buildAwsV2Client(DynamoDbClient.builder()),
+                buildAwsV2Client(SqsClient.builder()),
                 System.getenv(CdkDefinedInstanceProperty.CONFIG_BUCKET.toEnvironmentVariable()));
     }
 
@@ -136,16 +138,16 @@ public class WebSocketQueryProcessorLambda implements RequestHandler<APIGatewayV
 
     private void sendErrorToClient(String endpoint, String connectionId, String errorMessage) {
 
-        ApiGatewayManagementApiClient client = ApiGatewayManagementApiClient.builder()
-                .endpointOverride(URI.create(endpoint))
-                .region(Region.of(instanceProperties.get(REGION)))
-                .build();
-
         String data = "{\"message\":\"error\",\"error\":\"" + errorMessage + "\"}";
         PostToConnectionRequest request = PostToConnectionRequest.builder()
                 .connectionId(connectionId)
                 .data(SdkBytes.fromByteBuffer(ByteBuffer.wrap(data.getBytes(StandardCharsets.UTF_8)))).build();
 
-        client.postToConnection(request);
+        try (ApiGatewayManagementApiClient client = configureRetries(ApiGatewayManagementApiClient.builder())
+                .endpointOverride(URI.create(endpoint))
+                .region(Region.of(instanceProperties.get(REGION)))
+                .build()) {
+            client.postToConnection(request);
+        }
     }
 }
