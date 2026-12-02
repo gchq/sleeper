@@ -24,16 +24,16 @@ import static sleeper.clients.testutil.ClientTestUtils.example;
 
 class StreamingTableWriterFieldAlignmentTest {
 
+    TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
+    ToStringConsoleOutput output = new ToStringConsoleOutput();
+
     @Test
     void shouldAlignFieldValuesToTheRight() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         TableField field = factoryBuilder.addNumericField("Field");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .build(output.getPrintStream())) {
             table.row(row -> row.value(field, "1.0"));
         }
@@ -45,13 +45,10 @@ class StreamingTableWriterFieldAlignmentTest {
     @Test
     void shouldAlignHeaderAndValuesToTheRightWhenWidthIsLongerThanHeader() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         TableField field = factoryBuilder.addNumericField("Field");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        try (StreamingTableWriter table = factory.streamingTableBuilder()
+        try (StreamingTableWriter table = tableBuilder()
                 .fieldWidth(field, 8)
                 .build(output.getPrintStream())) {
             table.row(row -> row.value(field, "1.0"));
@@ -59,5 +56,9 @@ class StreamingTableWriterFieldAlignmentTest {
 
         // Then
         assertThat(output).hasToString(example("reports/table/streaming/alignedRightPadded.txt"));
+    }
+
+    private StreamingTableWriter.Builder tableBuilder() {
+        return factoryBuilder.build().streamingTableBuilder();
     }
 }
