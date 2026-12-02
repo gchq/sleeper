@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.util.RateLimitUtils.sleepForSustainedRatePerSecond;
 
 /**
@@ -43,8 +44,8 @@ public class CleanUpLogGroups {
     }
 
     public static void main(String[] args) {
-        try (CloudWatchLogsClient logs = CloudWatchLogsClient.create()) {
-            try (CloudFormationClient cloudFormation = CloudFormationClient.create()) {
+        try (CloudWatchLogsClient logs = buildAwsV2Client(CloudWatchLogsClient.builder())) {
+            try (CloudFormationClient cloudFormation = buildAwsV2Client(CloudFormationClient.builder())) {
                 run(logs, cloudFormation);
             }
         }

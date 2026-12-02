@@ -32,6 +32,7 @@ import sleeper.core.properties.instance.InstanceProperties;
 
 import java.time.Instant;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -47,9 +48,9 @@ public class CompactionJobDispatchLambda implements RequestHandler<SQSEvent, Voi
     private final CompactionJobDispatchRequestSerDe serDe = new CompactionJobDispatchRequestSerDe();
 
     public CompactionJobDispatchLambda() {
-        S3Client s3 = S3Client.create();
-        DynamoDbClient dynamoDB = DynamoDbClient.create();
-        SqsClient sqs = SqsClient.create();
+        S3Client s3 = buildAwsV2Client(S3Client.builder());
+        DynamoDbClient dynamoDB = buildAwsV2Client(DynamoDbClient.builder());
+        SqsClient sqs = buildAwsV2Client(SqsClient.builder());
         String configBucket = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3, configBucket);
         dispatcher = AwsCompactionJobDispatcher.from(s3, dynamoDB, sqs, instanceProperties, Instant::now);

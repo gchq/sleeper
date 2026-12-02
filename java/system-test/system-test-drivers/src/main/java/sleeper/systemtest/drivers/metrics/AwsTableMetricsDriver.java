@@ -53,6 +53,7 @@ import java.util.stream.Stream;
 
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.TABLE_METRICS_QUEUE_URL;
 import static sleeper.core.properties.instance.CommonProperty.ID;
 import static sleeper.core.properties.instance.MetricsProperty.METRICS_NAMESPACE;
@@ -148,16 +149,16 @@ public class AwsTableMetricsDriver implements TableMetricsDriver {
         String tableName = args[1];
         Instant startTime = Instant.parse(args[2]);
         Dimensions dimensions;
-        try (S3Client s3Client = S3Client.create();
-                DynamoDbClient dynamoClient = DynamoDbClient.create();
-                StsClient stsClient = StsClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
             String accountName = stsClient.getCallerIdentity().account();
             InstanceProperties instanceProperties = S3InstanceProperties.loadGivenAccountAndInstanceId(s3Client, accountName, instanceId);
             TableProperties tableProperties = S3TableProperties.createStore(instanceProperties, s3Client, dynamoClient)
                     .loadByName(tableName);
             dimensions = new Dimensions(instanceProperties, tableProperties);
         }
-        try (CloudWatchClient cloudWatch = CloudWatchClient.create()) {
+        try (CloudWatchClient cloudWatch = buildAwsV2Client(CloudWatchClient.builder())) {
             LOGGER.info("Found metrics: {}", getTableMetrics(cloudWatch, startTime, dimensions));
         }
     }

@@ -48,6 +48,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.QUERY_QUEUE_URL;
 import static sleeper.core.properties.table.TableProperty.TABLE_NAME;
@@ -68,8 +69,8 @@ public class WarmQueryExecutorLambda implements RequestHandler<ScheduledEvent, V
     private final SqsClient sqsClient;
 
     public WarmQueryExecutorLambda() throws ObjectFactoryException {
-        this(S3Client.create(), SqsClient.create(),
-                DynamoDbClient.create(), System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
+        this(buildAwsV2Client(S3Client.builder()), buildAwsV2Client(SqsClient.builder()),
+                buildAwsV2Client(DynamoDbClient.builder()), System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
     }
 
     public WarmQueryExecutorLambda(S3Client s3Client, SqsClient sqsClient, DynamoDbClient dynamoClient, String configBucket) throws ObjectFactoryException {

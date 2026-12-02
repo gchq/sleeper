@@ -31,6 +31,7 @@ import java.util.stream.Stream;
 
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static sleeper.clients.util.ClientUtils.optionalArgument;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 
 public class TearDownMavenSystemTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(TearDownMavenSystemTest.class);
@@ -102,7 +103,7 @@ public class TearDownMavenSystemTest {
         List<String> standaloneInstanceIds = optionalArgument(args, 3)
                 .map(names -> List.of(names.split(",")))
                 .orElse(List.of());
-        try (CloudFormationClient cloudFormationClient = CloudFormationClient.create()) {
+        try (CloudFormationClient cloudFormationClient = buildAwsV2Client(CloudFormationClient.builder())) {
             tearDown(scriptsDir, shortIds, shortInstanceNames, standaloneInstanceIds, cloudFormationClient);
         }
     }

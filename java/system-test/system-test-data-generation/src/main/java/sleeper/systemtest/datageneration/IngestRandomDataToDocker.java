@@ -16,12 +16,8 @@
 
 package sleeper.systemtest.datageneration;
 
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
-import software.amazon.awssdk.services.s3.S3AsyncClientBuilder;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.sts.StsClient;
 
@@ -37,7 +33,6 @@ import sleeper.statestore.StateStoreFactory;
 import sleeper.systemtest.configuration.SystemTestDataGenerationJob;
 
 import java.io.IOException;
-import java.net.URI;
 
 import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.table.TableProperty.TABLE_NAME;
@@ -71,34 +66,11 @@ public class IngestRandomDataToDocker {
                         .objectFactory(ObjectFactory.noUserJars())
                         .localDir("/tmp/scratch")
                         .stateStoreProvider(stateStoreProvider)
-                        .s3AsyncClient(buildS3AsyncClient(S3AsyncClient.builder()))
+                        .s3AsyncClient(buildAwsV2Client(S3AsyncClient.builder()))
                         .instanceProperties(instanceProperties)
                         .build(),
                 AddFilesToStateStore.synchronousNoJob(stateStoreProvider.getStateStore(tableProperties)),
                 job, tableProperties);
-    }
-
-    private static S3AsyncClient buildS3AsyncClient(S3AsyncClientBuilder builder) {
-        URI customEndpoint = getCustomEndpoint();
-        if (customEndpoint != null) {
-            return builder
-                    .endpointOverride(customEndpoint)
-                    .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(
-                            "test-access-key", "test-secret-key")))
-                    .region(Region.US_EAST_1)
-                    .forcePathStyle(true)
-                    .build();
-        } else {
-            return builder.build();
-        }
-    }
-
-    private static URI getCustomEndpoint() {
-        String endpoint = System.getenv("AWS_ENDPOINT_URL");
-        if (endpoint != null) {
-            return URI.create(endpoint);
-        }
-        return null;
     }
 
     public static void main(String[] args) throws IOException {

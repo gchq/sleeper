@@ -39,6 +39,7 @@ import sleeper.ingest.batcher.store.DynamoDBIngestBatcherStore;
 
 import java.time.Instant;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 public class IngestBatcherSubmitterLambda implements RequestHandler<SQSEvent, Void> {
@@ -53,9 +54,9 @@ public class IngestBatcherSubmitterLambda implements RequestHandler<SQSEvent, Vo
         if (null == s3Bucket) {
             throw new IllegalArgumentException("Couldn't get S3 bucket from environment variable");
         }
-        S3Client s3Client = S3Client.create();
-        SqsClient sqsClient = SqsClient.create();
-        DynamoDbClient dynamoDBClient = DynamoDbClient.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
+        DynamoDbClient dynamoDBClient = buildAwsV2Client(DynamoDbClient.builder());
 
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, s3Bucket);
 
