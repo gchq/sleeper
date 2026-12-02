@@ -33,12 +33,12 @@ class ReportTableRowWriterTest {
     ToStringConsoleOutput output = new ToStringConsoleOutput();
 
     @Nested
-    class WriteBufferedTable {
+    class WriteInMemoryTable {
 
         @Test
         void shouldWriteRowsThroughInterface() throws Exception {
             // When
-            TableWriter.Builder builder = factory.tableBuilder();
+            InMemoryTableWriter.Builder builder = factory.inMemoryTableBuilder();
             writeRows(builder);
             builder.build().write(output.getPrintStream());
 
@@ -49,7 +49,7 @@ class ReportTableRowWriterTest {
         @Test
         void shouldWriteMultipleRowsPerItemWithSplittingWriter() throws Exception {
             // When
-            factory.tableBuilder()
+            factory.inMemoryTableBuilder()
                     .itemsAndSplittingWriter(List.of(itemWithRows("Tiny", "Very very long")), ReportTableRowWriterTest.this::writeRowPerValue)
                     .build().write(output.getPrintStream());
 

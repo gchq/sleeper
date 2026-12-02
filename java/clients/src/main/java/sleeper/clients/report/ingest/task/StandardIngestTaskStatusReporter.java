@@ -66,7 +66,7 @@ public class StandardIngestTaskStatusReporter implements IngestTaskStatusReporte
             printAllSummary(tasks);
         }
 
-        TABLE_FACTORY.tableBuilder()
+        TABLE_FACTORY.inMemoryTableBuilder()
                 .showFields(query != IngestTaskQuery.UNFINISHED,
                         FINISH_TIME, DURATION, JOB_RUNS, JOB_DURATION, ROWS_READ, ROWS_WRITTEN, READ_RATE, WRITE_RATE)
                 .itemsAndWriter(tasks, this::writeRow)

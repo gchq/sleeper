@@ -22,7 +22,7 @@ import sleeper.clients.testutil.ToStringConsoleOutput;
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.clients.testutil.ClientTestUtils.example;
 
-class TableWriterFieldAlignmentTest {
+class InMemoryTableWriterFieldAlignmentTest {
 
     @Test
     void shouldAlignFieldValuesToTheRight() throws Exception {
@@ -33,7 +33,7 @@ class TableWriterFieldAlignmentTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.tableBuilder()
+        factory.inMemoryTableBuilder()
                 .row(row -> row.value(field, "1.0"))
                 .build().write(output.getPrintStream());
 
