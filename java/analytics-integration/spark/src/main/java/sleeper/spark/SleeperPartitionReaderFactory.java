@@ -53,7 +53,7 @@ public class SleeperPartitionReaderFactory implements PartitionReaderFactory {
 
     @Override
     public PartitionReader<InternalRow> createReader(InputPartition partition) {
-        throw new UnsupportedOperationException("Row-based reads are not supported, only columnar reads");
+        throw new UnsupportedOperationException("Row-based reads are not supported; use createColumnarReader instead");
     }
 
     @Override
