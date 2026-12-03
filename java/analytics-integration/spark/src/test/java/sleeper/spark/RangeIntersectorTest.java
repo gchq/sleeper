@@ -15,6 +15,7 @@
  */
 package sleeper.spark;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import sleeper.core.range.Range;
@@ -22,6 +23,7 @@ import sleeper.core.range.Range.RangeFactory;
 import sleeper.core.range.RangeCanonicaliser;
 import sleeper.core.schema.Field;
 import sleeper.core.schema.Schema;
+import sleeper.core.schema.type.ByteArrayType;
 import sleeper.core.schema.type.StringType;
 
 import java.util.Optional;
@@ -87,5 +89,24 @@ public class RangeIntersectorTest {
 
         // Then
         assertThat(optionalRange).isEmpty();
+    }
+
+    @Test
+    @Disabled("Fails with IllegalArgumentException: Could not read minimum value for field key.")
+    void shouldIntersectTwoOverlappingByteArrayRanges() {
+        // This test will be enabled after https://github.com/gchq/sleeper/pull/8839 is merged
+        // Given
+        Field field = new Field("key", new ByteArrayType());
+        RangeFactory rangeFactory = new RangeFactory(Schema.builder().rowKeyFields(field).build());
+        Range range1 = rangeFactory.createRange(field, new byte[]{10}, true, new byte[]{50}, false);
+        Range range2 = rangeFactory.createRange(field, new byte[]{20}, true, new byte[]{90}, false);
+
+        // When
+        Optional<Range> optionalRange = RangeIntersector.intersectRanges(range1, range2, rangeFactory);
+
+        // Then
+        assertThat(optionalRange).isPresent();
+        assertThat(optionalRange.get().getMin()).isEqualTo(new byte[]{20});
+        assertThat(optionalRange.get().getMax()).isEqualTo(new byte[]{50});
     }
 }
