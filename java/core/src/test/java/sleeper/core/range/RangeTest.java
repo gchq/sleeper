@@ -613,6 +613,51 @@ public class RangeTest {
     class ByteArrayTypeRange {
 
         @Test
+        void shouldCreateRangeFromByteBelow128ToByteOf128OrMore() {
+            // Given
+            Field field = new Field("key", new ByteArrayType());
+            Schema schema = Schema.builder().rowKeyFields(field).build();
+            RangeFactory rangeFactory = new RangeFactory(schema);
+
+            // When
+            Range range = rangeFactory.createRange(field, new byte[]{120}, true, new byte[]{(byte) 210}, false);
+
+            // Then
+            assertThat(range.doesRangeContainObject(new byte[]{120})).isTrue();
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 130, 1})).isTrue();
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 200, 1})).isTrue();
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 210})).isFalse();
+            assertThat(range.doesRangeContainObject(new byte[]{110, 1})).isFalse();
+        }
+
+        @Test
+        void shouldContainByteOf128OrMoreInRangeWithNoMaximum() {
+            // Given
+            Field field = new Field("key", new ByteArrayType());
+            Schema schema = Schema.builder().rowKeyFields(field).build();
+            RangeFactory rangeFactory = new RangeFactory(schema);
+            Range range = rangeFactory.createRange(field, new byte[]{60}, true, null, false);
+
+            // When / Then
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 200, 1})).isTrue();
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 255})).isTrue();
+            assertThat(range.doesRangeContainObject(new byte[]{59})).isFalse();
+        }
+
+        @Test
+        void shouldNotContainByteOf128OrMoreInRangeUpToByteBelow128() {
+            // Given
+            Field field = new Field("key", new ByteArrayType());
+            Schema schema = Schema.builder().rowKeyFields(field).build();
+            RangeFactory rangeFactory = new RangeFactory(schema);
+            Range range = rangeFactory.createRange(field, new byte[]{}, true, new byte[]{60}, false);
+
+            // When / Then
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 200, 1})).isFalse();
+            assertThat(range.doesRangeContainObject(new byte[]{10, 1})).isTrue();
+        }
+
+        @Test
         public void shouldAnswerDoesRangeContainObjectCorreclyByteArrayRangeBothInclusive() {
             // Given
             Field field = new Field("key", new ByteArrayType());

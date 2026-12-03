@@ -338,6 +338,30 @@ public class SplitPartitionTest {
                             .splitToNewChildren("A", "B", "C", new byte[]{(byte) 50})
                             .buildList());
         }
+
+        @Test
+        void shouldSplitPartitionForByteArrayKeyWithBytesOf128OrMore() throws Exception {
+            // Given
+            tableProperties.setSchema(Schema.builder().rowKeyFields(new Field("key", new ByteArrayType())).build());
+            StateStore stateStore = initialiseStateStore(new PartitionsBuilder(tableProperties)
+                    .singlePartition("A")
+                    .buildList());
+            // Keys with a single byte of 0, 5, 10, ..., 250
+            IntStream.range(0, 10)
+                    .forEach(i -> ingestRowsToSketchOnPartition(stateStore, "A",
+                            IntStream.rangeClosed(0, 50)
+                                    .mapToObj(r -> new Row(Map.of("key", new byte[]{(byte) (r * 5)})))));
+
+            // When
+            splitSinglePartition(stateStore, generateIds("B", "C"));
+
+            // Then
+            assertThat(stateStore.getAllPartitions())
+                    .containsExactlyInAnyOrderElementsOf(new PartitionsBuilder(tableProperties)
+                            .rootFirst("A")
+                            .splitToNewChildren("A", "B", "C", new byte[]{(byte) 125})
+                            .buildList());
+        }
     }
 
     @Nested

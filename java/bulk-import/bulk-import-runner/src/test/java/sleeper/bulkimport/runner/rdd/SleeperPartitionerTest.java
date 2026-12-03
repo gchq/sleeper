@@ -152,12 +152,21 @@ public class SleeperPartitionerTest {
                 keys.add(Key.create(objs));
             }
         }
+        //  - Bytes are ordered as unsigned, so negative byte values are above the split point
+        for (int i = -1000; i < 50; i += 100) {
+            for (byte b = -50; b < 0; b += 20) {
+                List<Object> objs = new ArrayList<>();
+                objs.add(i);
+                objs.add(new byte[]{b});
+                keys.add(Key.create(objs));
+            }
+        }
         Set<Integer> leftUpperPartitionIds = getPartitionNumbers(keys, partitioner);
         assertThat(leftUpperPartitionIds).hasSize(1);
         //  - Keys in left-hand lower partition
         keys.clear();
         for (int i = -1000; i < 50; i += 100) {
-            for (byte b = -50; b < 2; b += 20) {
+            for (byte b = 0; b < 20; b += 5) {
                 List<Object> objs = new ArrayList<>();
                 objs.add(i);
                 objs.add(new byte[]{b});
