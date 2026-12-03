@@ -18,6 +18,9 @@ package sleeper.core.partition;
 import org.junit.jupiter.api.Test;
 
 import sleeper.core.key.Key;
+import sleeper.core.schema.Field;
+import sleeper.core.schema.Schema;
+import sleeper.core.schema.type.ByteArrayType;
 
 import java.util.List;
 
@@ -133,4 +136,20 @@ public class PartitionTreeTest extends PartitionTreeTestBase {
         assertThat(partition).isEqualTo(l3LeftOfL2LL);
     }
 
+
+    @Test
+    void shouldReturnLeafAboveSplitPointForByteArrayKeyWithByteOf128OrMore() {
+        // Given
+        Schema byteArraySchema = Schema.builder().rowKeyFields(new Field("key", new ByteArrayType())).build();
+        PartitionTree partitionTree = new PartitionsBuilder(byteArraySchema)
+                .rootFirst("root")
+                .splitToNewChildren("root", "left", "right", new byte[]{60})
+                .buildTree();
+
+        // When / Then
+        assertThat(partitionTree.getLeafPartition(byteArraySchema, Key.create(new byte[]{10, 1})).getId()).isEqualTo("left");
+        assertThat(partitionTree.getLeafPartition(byteArraySchema, Key.create(new byte[]{110, 1})).getId()).isEqualTo("right");
+        assertThat(partitionTree.getLeafPartition(byteArraySchema, Key.create(new byte[]{(byte) 130, 1})).getId()).isEqualTo("right");
+        assertThat(partitionTree.getLeafPartition(byteArraySchema, Key.create(new byte[]{(byte) 250, 1})).getId()).isEqualTo("right");
+    }
 }

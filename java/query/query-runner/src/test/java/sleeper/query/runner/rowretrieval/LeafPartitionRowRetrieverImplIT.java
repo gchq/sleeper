@@ -962,6 +962,107 @@ public class LeafPartitionRowRetrieverImplIT {
     }
 
     @Nested
+    @DisplayName("Byte array row key with bytes of 128 or more")
+    class ByteArrayRowKeyWithBytesOf128OrMore {
+        // Bytes are ordered as unsigned, so keys starting with a byte of 128 or more are after all other keys
+        private final Row row10 = byteArrayRow(10);
+        private final Row row30 = byteArrayRow(30);
+        private final Row row110 = byteArrayRow(110);
+        private final Row row130 = byteArrayRow(130);
+        private final Row row200 = byteArrayRow(200);
+        private final Row row250 = byteArrayRow(250);
+
+        @BeforeEach
+        void setUp() throws Exception {
+            tableProperties.setSchema(Schema.builder()
+                    .rowKeyFields(new Field("key", new ByteArrayType()))
+                    .valueFields(new Field("value", new LongType()))
+                    .build());
+            update(stateStore).initialise(new PartitionsBuilder(tableProperties)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "left", "right", new byte[]{60})
+                    .buildList());
+            ingestData(List.of(row10, row30, row110, row130, row200, row250));
+        }
+
+        @Test
+        void shouldFindAllRows() throws Exception {
+            // Given
+            Range range = rangeFactory().createRangeCoveringAllValues(tableProperties.getSchema().getField("key").orElseThrow());
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactlyInAnyOrder(row10, row30, row110, row130, row200, row250);
+        }
+
+        @Test
+        void shouldFindRowByExactKey() throws Exception {
+            // Given
+            Range range = rangeFactory().createExactRange("key", new byte[]{(byte) 200, 1});
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row200);
+        }
+
+        @Test
+        void shouldFindRowsInRangeBetweenBytesOf128OrMore() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{(byte) 190}, true, new byte[]{(byte) 210}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row200);
+        }
+
+        @Test
+        void shouldFindRowsInRangeFromByteBelow128ToByteOf128OrMore() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{120}, true, new byte[]{(byte) 210}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactlyInAnyOrder(row130, row200);
+        }
+
+        @Test
+        void shouldFindRowsFromByteOf128OrMoreUpwards() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{(byte) 190}, true, null, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactlyInAnyOrder(row200, row250);
+        }
+
+        @Test
+        void shouldNotFindRowsWithByteOf128OrMoreInRangeBelowSplitPoint() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{5}, true, new byte[]{50}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactlyInAnyOrder(row10, row30);
+        }
+
+        private Row byteArrayRow(int firstByte) {
+            return new Row(Map.of("key", new byte[]{(byte) firstByte, 1}, "value", (long) firstByte));
+        }
+    }
+
+    @Nested
     @DisplayName("Return sorted data")
     class ReturnSortedData {
 
