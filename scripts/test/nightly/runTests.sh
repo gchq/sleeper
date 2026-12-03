@@ -77,7 +77,8 @@ copyFolderForParallelRun() {
     pushd $REPO_PARENT_DIR
     sudo rm -rf $COPY_DIR
     mkdir $COPY_DIR
-    sudo rsync -a --exclude=".*" sleeper/ $COPY_DIR
+    # Note that we want to avoid excluding build files from the copy, e.g. java/.mvn/, rust/.cargo/
+    sudo rsync -a --exclude="/.*" sleeper/ $COPY_DIR
     # A Python virtual environment includes an absolute path reference to itself, so update it
     sudo "$SCRIPTS_DIR/functions/run/sedInPlace.sh" \
       -e "s|sleeper/python|$COPY_DIR/python|" \
