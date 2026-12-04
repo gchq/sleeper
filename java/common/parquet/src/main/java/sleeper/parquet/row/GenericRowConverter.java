@@ -241,49 +241,40 @@ class GenericRowConverter extends GroupConverter {
      * in it.
      */
     private static class Fields {
-        private final FieldSetter setter;
         private final Converter[] converters;
-        private final List<String> optionalFieldNames = new ArrayList<>();
-        private final List<RepeatedField> repeatedFields = new ArrayList<>();
+        private final List<Runnable> fieldInitialisers = new ArrayList<>();
 
         Fields(GroupType group, FieldSetter setter) {
-            this.setter = setter;
             this.converters = new Converter[group.getFieldCount()];
             for (int i = 0; i < converters.length; i++) {
                 Type type = group.getType(i);
                 String name = type.getName();
                 if (type.isRepetition(Type.Repetition.REPEATED)) {
-                    RepeatedField repeated = new RepeatedField(name);
-                    repeatedFields.add(repeated);
+                    RepeatedField repeated = new RepeatedField();
+                    fieldInitialisers.add(() -> {
+                        repeated.values = new ArrayList<>();
+                        setter.set(name, repeated.values);
+                    });
                     converters[i] = converterFor(type, value -> repeated.values.add(value));
                 } else {
-                    if (type.isRepetition(Type.Repetition.OPTIONAL)) {
-                        optionalFieldNames.add(name);
-                    }
+                    fieldInitialisers.add(() -> setter.set(name, null));
                     converters[i] = converterFor(type, value -> setter.set(name, value));
                 }
             }
         }
 
+        // Every field is set at the start of each record, so that the fields are held in the order they are declared
+        // in the file, and so that a field with no value is null or an empty list.
         void start() {
-            for (String name : optionalFieldNames) {
-                setter.set(name, null);
-            }
-            for (RepeatedField repeated : repeatedFields) {
-                repeated.values = new ArrayList<>();
-                setter.set(repeated.name, repeated.values);
+            for (Runnable initialiser : fieldInitialisers) {
+                initialiser.run();
             }
         }
     }
 
     // A repeated field that is not held in a list group, read as a list
     private static class RepeatedField {
-        private final String name;
         private List<Object> values = new ArrayList<>();
-
-        RepeatedField(String name) {
-            this.name = name;
-        }
     }
 
     // Reads values that are held in the row as they are held in Parquet

@@ -17,6 +17,8 @@ package sleeper.core.row;
 
 import org.junit.jupiter.api.Test;
 
+import sleeper.core.schema.type.ByteArray;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class RowTest {
@@ -98,5 +100,44 @@ public class RowTest {
         assertThat(test2).isFalse();
         assertThat(hashCode2).isEqualTo(hashCode1);
         assertThat(hashCode3).isNotEqualTo(hashCode1);
+    }
+
+    @Test
+    void shouldPrintFieldsInTheOrderTheyWereSet() {
+        // Given
+        Row row = new Row();
+        row.put("z", 1L);
+        row.put("a", "value");
+        row.put("m", new byte[]{1, 2});
+        row.put("z", 2L);
+
+        // When / Then
+        assertThat(row.toString()).isEqualTo("Row{values={z=2, a=value, m=" + ByteArray.wrap(new byte[]{1, 2}) + "}}");
+    }
+
+    @Test
+    void shouldKeepOrderOfFieldsWhenCopyingARow() {
+        // Given
+        Row row = new Row();
+        row.put("z", 1L);
+        row.put("a", 2L);
+        row.put("m", 3L);
+
+        // When / Then
+        assertThat(new Row(row).toString()).isEqualTo("Row{values={z=1, a=2, m=3}}");
+    }
+
+    @Test
+    void shouldTreatRowsAsEqualWhenFieldsWereSetInADifferentOrder() {
+        // Given
+        Row row1 = new Row();
+        row1.put("a", 1L);
+        row1.put("b", 2L);
+        Row row2 = new Row();
+        row2.put("b", 2L);
+        row2.put("a", 1L);
+
+        // When / Then
+        assertThat(row1).isEqualTo(row2).hasSameHashCodeAs(row2);
     }
 }

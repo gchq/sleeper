@@ -33,8 +33,8 @@ import java.util.NoSuchElementException;
  */
 public class RowIteratorFromArrowReader implements CloseableIterator<Row> {
     private final ArrowReader arrowReader;
+    private ArrowRowReader batchReader;
     private int currentRowNumInBatch;
-    private boolean nextBatchLoaded;
 
     public RowIteratorFromArrowReader(ArrowReader arrowReader) throws IOException {
         this.arrowReader = arrowReader;
@@ -48,18 +48,21 @@ public class RowIteratorFromArrowReader implements CloseableIterator<Row> {
      * @throws IOException if there was a failure reading a batch from the source file
      */
     private void loadNextBatch() throws IOException {
-        nextBatchLoaded = arrowReader.loadNextBatch();
+        batchReader = null;
         currentRowNumInBatch = 0;
+        // A batch with no rows does not mean there are no more rows, so move on until a batch has rows
+        while (arrowReader.loadNextBatch()) {
+            VectorSchemaRoot batch = arrowReader.getVectorSchemaRoot();
+            if (batch.getRowCount() > 0) {
+                batchReader = ArrowRowReader.forBatch(batch, arrowReader);
+                return;
+            }
+        }
     }
 
     @Override
     public boolean hasNext() {
-        try {
-            // The most recent batch must have been loaded and it must have at least one row
-            return nextBatchLoaded && arrowReader.getVectorSchemaRoot().getRowCount() > 0;
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        return batchReader != null;
     }
 
     @Override
@@ -68,13 +71,11 @@ public class RowIteratorFromArrowReader implements CloseableIterator<Row> {
             throw new NoSuchElementException();
         }
         try {
-            // Retrieve the current small batch from within the ArrowStreamReader, read the values from the
-            // vector and use these values to construct a row object.
-            VectorSchemaRoot smallBatchVectorSchemaRoot = arrowReader.getVectorSchemaRoot();
-            Row row = ArrowToRowConversionUtils.convertVectorSchemaRootToRow(smallBatchVectorSchemaRoot, currentRowNumInBatch);
+            // Read the values from the current small batch and use these values to construct a row object.
+            Row row = batchReader.readRow(currentRowNumInBatch);
             currentRowNumInBatch++;
             // Load a new batch when this one has been read fully
-            if (currentRowNumInBatch >= smallBatchVectorSchemaRoot.getRowCount()) {
+            if (currentRowNumInBatch >= batchReader.getRowCount()) {
                 loadNextBatch();
             }
             return row;
