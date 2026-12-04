@@ -40,6 +40,7 @@ import sleeper.core.range.Region;
 import sleeper.core.row.Row;
 import sleeper.core.schema.Field;
 import sleeper.core.schema.Schema;
+import sleeper.core.schema.type.ByteArrayType;
 import sleeper.core.schema.type.LongType;
 import sleeper.core.schema.type.StringType;
 import sleeper.core.statestore.FileReference;
@@ -1415,6 +1416,93 @@ public class DataFusionLeafPartitionRowRetrieverIT {
 
             // Then
             assertThat(results).hasSize(2);
+        }
+    }
+
+    @Nested
+    @DisplayName("Byte array row key with a range bound that is a prefix of a stored key")
+    class ByteArrayRowKeyWithBoundAsPrefixOfKey {
+        // The keys are 2 bytes long, and the bounds of the ranges are 1 byte long. A key sorts after its own first
+        // byte, e.g. [30] < [30, 1] < [31].
+        private final Row row10 = byteArrayRow(10);
+        private final Row row30 = byteArrayRow(30);
+        private final Row row110 = byteArrayRow(110);
+
+        @BeforeEach
+        void setUp() throws Exception {
+            tableProperties.setSchema(Schema.builder()
+                    .rowKeyFields(new Field("key", new ByteArrayType()))
+                    .valueFields(new Field("value", new LongType()))
+                    .build());
+            update(stateStore).initialise(new PartitionsBuilder(tableProperties)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "left", "right", new byte[]{60})
+                    .buildList());
+            ingestData(List.of(row10, row30, row110));
+        }
+
+        @Test
+        void shouldExcludeLongerKeyWithInclusiveMaxAsPrefix() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{100}, true, new byte[]{110}, true);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).isEmpty();
+        }
+
+        @Test
+        void shouldIncludeLongerKeyWithExclusiveMaxAsPrefixOfLaterKey() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{100}, true, new byte[]{111}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row110);
+        }
+
+        @Test
+        void shouldIncludeLongerKeyWithExclusiveMinAsPrefix() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{30}, false, new byte[]{40}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row30);
+        }
+
+        @Test
+        void shouldIncludeLongerKeyWithInclusiveMinAsPrefix() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{30}, true, new byte[]{40}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row30);
+        }
+
+        @Test
+        void shouldFindKeyBetweenExclusiveMinAndInclusiveMaxThatAreBothPrefixesOfKeys() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{10}, false, new byte[]{110}, true);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row10, row30);
+        }
+
+        private Row byteArrayRow(int firstByte) {
+            return new Row(Map.of("key", new byte[]{(byte) firstByte, 1}, "value", (long) firstByte));
         }
     }
 

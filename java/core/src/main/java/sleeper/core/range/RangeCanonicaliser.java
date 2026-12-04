@@ -85,9 +85,10 @@ public class RangeCanonicaliser {
     }
 
     private static byte[] nextByteArrayValue(byte[] value) {
+        // Byte arrays are compared with each byte unsigned when filtering rows, so the next value is the same array
+        // with a zero byte appended. As the new array is initialised with zeroes we do not need to explicitly set it.
         byte[] next = new byte[value.length + 1];
         System.arraycopy(value, 0, next, 0, value.length);
-        next[value.length] = Byte.MIN_VALUE;
         return next;
     }
 }
