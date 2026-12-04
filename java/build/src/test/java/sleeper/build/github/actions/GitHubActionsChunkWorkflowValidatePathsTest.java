@@ -44,6 +44,7 @@ public class GitHubActionsChunkWorkflowValidatePathsTest {
                 "github-actions/chunk-common.yaml",
                 "github-actions/chunk.yaml",
                 "config/chunks.yaml",
+                "maven/.mvn/wrapper/maven-wrapper.properties",
                 "maven/pom.xml",
                 "maven/core/**",
                 "maven/configuration/**");
@@ -67,6 +68,7 @@ public class GitHubActionsChunkWorkflowValidatePathsTest {
                 "github-actions/chunk-bulk-import.yaml",
                 "github-actions/chunk.yaml",
                 "config/chunks.yaml",
+                "maven/.mvn/wrapper/maven-wrapper.properties",
                 "maven/pom.xml",
                 "maven/bulk-import/pom.xml",
                 "maven/bulk-import/bulk-import-core/**",
@@ -86,6 +88,7 @@ public class GitHubActionsChunkWorkflowValidatePathsTest {
                 "github-actions/chunk-common.yaml",
                 "github-actions/chunk.yaml",
                 "config/chunks.yaml",
+                "maven/.mvn/wrapper/maven-wrapper.properties",
                 "maven/pom.xml",
                 "maven/core/**");
         ProjectChunk chunk = TestChunks.common();
@@ -105,6 +108,7 @@ public class GitHubActionsChunkWorkflowValidatePathsTest {
         GitHubActionsChunkWorkflow workflow = TestGitHubActionsChunkWorkflows.workflow("common",
                 "github-actions/chunk-common.yaml",
                 "config/chunks.yaml",
+                "maven/.mvn/wrapper/maven-wrapper.properties",
                 "maven/pom.xml",
                 "maven/core/**");
         ProjectChunk chunk = TestChunks.common();
