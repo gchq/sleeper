@@ -33,8 +33,14 @@ public class TableWriterFactory {
         return new Builder();
     }
 
-    public TableWriter.Builder tableBuilder() {
-        return new TableWriter.Builder(structure, fields);
+    /**
+     * Creates a builder for a table that holds all its rows in memory before writing them. Field widths will be
+     * adjusted to fit the values in the table.
+     *
+     * @return the builder
+     */
+    public InMemoryTableWriter.Builder inMemoryTableBuilder() {
+        return new InMemoryTableWriter.Builder(structure, fields);
     }
 
     /**

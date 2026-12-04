@@ -22,7 +22,7 @@ import sleeper.clients.testutil.ToStringConsoleOutput;
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.clients.testutil.ClientTestUtils.example;
 
-class TableWriterHideFieldsTest {
+class InMemoryTableWriterHideFieldsTest {
 
     @Test
     void shouldHideFirstField() throws Exception {
@@ -34,7 +34,7 @@ class TableWriterHideFieldsTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.tableBuilder()
+        factory.inMemoryTableBuilder()
                 .row(row -> row
                         .value(field1, "First")
                         .value(field2, "Value"))
@@ -55,7 +55,7 @@ class TableWriterHideFieldsTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.tableBuilder()
+        factory.inMemoryTableBuilder()
                 .row(row -> row
                         .value(field1, "Value")
                         .value(field2, "Other"))
