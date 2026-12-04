@@ -1038,7 +1038,7 @@ mod tests {
         let expected = test_extensions();
         expected.len() == extensions.len()
             && expected.get::<i32>() == extensions.get::<i32>()
-            && expected.get::<u8>() == expected.get::<u8>()
+            && expected.get::<u8>() == extensions.get::<u8>()
     }
 
     #[tokio::test]
