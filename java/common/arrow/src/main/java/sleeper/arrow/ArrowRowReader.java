@@ -15,6 +15,7 @@
  */
 package sleeper.arrow;
 
+import org.apache.arrow.vector.BaseIntVector;
 import org.apache.arrow.vector.DateDayVector;
 import org.apache.arrow.vector.DateMilliVector;
 import org.apache.arrow.vector.FieldVector;
@@ -32,9 +33,12 @@ import org.apache.arrow.vector.UInt8Vector;
 import org.apache.arrow.vector.VectorSchemaRoot;
 import org.apache.arrow.vector.complex.BaseListVector;
 import org.apache.arrow.vector.complex.LargeListVector;
+import org.apache.arrow.vector.dictionary.Dictionary;
+import org.apache.arrow.vector.dictionary.DictionaryProvider;
 import org.apache.arrow.vector.types.TimeUnit;
 import org.apache.arrow.vector.types.Types.MinorType;
 import org.apache.arrow.vector.types.pojo.ArrowType;
+import org.apache.arrow.vector.types.pojo.DictionaryEncoding;
 
 import sleeper.core.row.Row;
 
@@ -86,26 +90,40 @@ public class ArrowRowReader {
     private final List<String> fieldNames;
     private final List<IntFunction<Object>> columnReaders;
 
-    private ArrowRowReader(VectorSchemaRoot batch) {
+    private ArrowRowReader(VectorSchemaRoot batch, DictionaryProvider dictionaries) {
         rowCount = batch.getRowCount();
         List<FieldVector> vectors = batch.getFieldVectors();
         fieldNames = new ArrayList<>(vectors.size());
         columnReaders = new ArrayList<>(vectors.size());
         for (FieldVector vector : vectors) {
             fieldNames.add(vector.getName());
-            columnReaders.add(readerFor(vector));
+            columnReaders.add(readerFor(vector, dictionaries));
         }
     }
 
     /**
-     * Creates a reader for a batch of Arrow data. The reader must not be used after the batch is closed, or after
-     * another batch is loaded into the same vectors.
+     * Creates a reader for a batch of Arrow data that has no dictionary encoded fields. The reader must not be used
+     * after the batch is closed, or after another batch is loaded into the same vectors.
      *
-     * @param  batch the container for all of the vectors which hold the values to read
-     * @return       the reader
+     * @param  batch                    the Arrow batch to read rows from
+     * @return                          the reader
+     * @throws IllegalArgumentException if a field in the batch is dictionary encoded
      */
     public static ArrowRowReader forBatch(VectorSchemaRoot batch) {
-        return new ArrowRowReader(batch);
+        return new ArrowRowReader(batch, null);
+    }
+
+    /**
+     * Creates a reader for a batch of Arrow data, where some fields may be dictionary encoded. The reader must not be
+     * used after the batch or the dictionaries are closed, or after another batch is loaded into the same vectors.
+     *
+     * @param  batch                    the Arrow batch to read rows from
+     * @param  dictionaries             where to find the dictionaries for any dictionary encoded fields
+     * @return                          the reader
+     * @throws IllegalArgumentException if a field is encoded with a dictionary that is not found
+     */
+    public static ArrowRowReader forBatch(VectorSchemaRoot batch, DictionaryProvider dictionaries) {
+        return new ArrowRowReader(batch, dictionaries);
     }
 
     /**
@@ -131,12 +149,20 @@ public class ArrowRowReader {
     }
 
     // Wraps the reader for a type, so that the reader only sees positions that hold a value
-    private static IntFunction<Object> readerFor(FieldVector vector) {
-        IntFunction<Object> reader = nonNullReaderFor(vector);
+    private static IntFunction<Object> readerFor(FieldVector vector, DictionaryProvider dictionaries) {
+        IntFunction<Object> reader = nonNullReaderFor(vector, dictionaries);
         return index -> vector.isNull(index) ? null : reader.apply(index);
     }
 
-    private static IntFunction<Object> nonNullReaderFor(FieldVector vector) {
+    private static IntFunction<Object> nonNullReaderFor(FieldVector vector, DictionaryProvider dictionaries) {
+        DictionaryEncoding encoding = vector.getField().getDictionary();
+        if (encoding != null) {
+            return dictionaryReader(vector, encoding, dictionaries);
+        }
+        return valueReaderFor(vector, dictionaries);
+    }
+
+    private static IntFunction<Object> valueReaderFor(FieldVector vector, DictionaryProvider dictionaries) {
         switch (vector.getMinorType()) {
             case VARCHAR:
             case LARGEVARCHAR:
@@ -178,21 +204,40 @@ public class ArrowRowReader {
                 return timestampReader(vector, true);
             case LIST:
                 if (isMapWrittenAsList(vector)) {
-                    return mapReader(vector);
+                    return mapReader(vector, dictionaries);
                 } else {
-                    return listReader(vector);
+                    return listReader(vector, dictionaries);
                 }
             case FIXED_SIZE_LIST:
-                return listReader(vector);
+                return listReader(vector, dictionaries);
             case LARGELIST:
-                return largeListReader((LargeListVector) vector);
+                return largeListReader((LargeListVector) vector, dictionaries);
             case MAP:
-                return mapReader(vector);
+                return mapReader(vector, dictionaries);
             case STRUCT:
-                return structReader(vector);
+                return structReader(vector, dictionaries);
             default:
                 return vector::getObject;
         }
+    }
+
+    private static IntFunction<Object> dictionaryReader(FieldVector vector, DictionaryEncoding encoding, DictionaryProvider dictionaries) {
+        Dictionary dictionary = dictionaries == null ? null : dictionaries.lookup(encoding.getId());
+        if (dictionary == null) {
+            throw new IllegalArgumentException("Field " + vector.getName() + " is dictionary encoded, but dictionary "
+                    + encoding.getId() + " was not found");
+        }
+        if (!(vector instanceof BaseIntVector)) {
+            throw new IllegalArgumentException("Field " + vector.getName() + " is dictionary encoded, but holds "
+                    + vector.getMinorType() + " and not integer positions");
+        }
+        BaseIntVector positions = (BaseIntVector) vector;
+        FieldVector values = dictionary.getVector();
+        IntFunction<Object> valueReader = valueReaderFor(values, dictionaries);
+        return index -> {
+            int position = Math.toIntExact(positions.getValueAsLong(index));
+            return values.isNull(position) ? null : valueReader.apply(position);
+        };
     }
 
     private static IntFunction<Object> timestampReader(FieldVector vector, boolean hasTimeZone) {
@@ -228,9 +273,9 @@ public class ArrowRowReader {
         }
     }
 
-    private static IntFunction<Object> listReader(FieldVector vector) {
+    private static IntFunction<Object> listReader(FieldVector vector, DictionaryProvider dictionaries) {
         BaseListVector lists = (BaseListVector) vector;
-        IntFunction<Object> elementReader = readerFor(vector.getChildrenFromFields().get(0));
+        IntFunction<Object> elementReader = readerFor(vector.getChildrenFromFields().get(0), dictionaries);
         return index -> {
             int start = lists.getElementStartIndex(index);
             int end = lists.getElementEndIndex(index);
@@ -242,8 +287,8 @@ public class ArrowRowReader {
         };
     }
 
-    private static IntFunction<Object> largeListReader(LargeListVector lists) {
-        IntFunction<Object> elementReader = readerFor(lists.getDataVector());
+    private static IntFunction<Object> largeListReader(LargeListVector lists, DictionaryProvider dictionaries) {
+        IntFunction<Object> elementReader = readerFor(lists.getDataVector(), dictionaries);
         return index -> {
             int start = Math.toIntExact(lists.getElementStartIndex(index));
             int end = Math.toIntExact(lists.getElementEndIndex(index));
@@ -268,15 +313,15 @@ public class ArrowRowReader {
     }
 
     // The key and value are found by their position in an entry, as their names are not fixed for an Arrow map
-    private static IntFunction<Object> mapReader(FieldVector vector) {
+    private static IntFunction<Object> mapReader(FieldVector vector, DictionaryProvider dictionaries) {
         BaseListVector maps = (BaseListVector) vector;
         List<FieldVector> entryFields = vector.getChildrenFromFields().get(0).getChildrenFromFields();
         if (entryFields.size() < 2) {
             // The vector was created without declaring its key and value types, so it cannot hold any entries
             return index -> new HashMap<>();
         }
-        IntFunction<Object> keyReader = readerFor(entryFields.get(0));
-        IntFunction<Object> valueReader = readerFor(entryFields.get(1));
+        IntFunction<Object> keyReader = readerFor(entryFields.get(0), dictionaries);
+        IntFunction<Object> valueReader = readerFor(entryFields.get(1), dictionaries);
         return index -> {
             int start = maps.getElementStartIndex(index);
             int end = maps.getElementEndIndex(index);
@@ -288,9 +333,9 @@ public class ArrowRowReader {
         };
     }
 
-    private static IntFunction<Object> structReader(FieldVector vector) {
+    private static IntFunction<Object> structReader(FieldVector vector, DictionaryProvider dictionaries) {
         List<FieldVector> fields = vector.getChildrenFromFields();
-        List<IntFunction<Object>> fieldReaders = fields.stream().map(ArrowRowReader::readerFor).toList();
+        List<IntFunction<Object>> fieldReaders = fields.stream().map(field -> readerFor(field, dictionaries)).toList();
         return index -> {
             Map<String, Object> struct = new LinkedHashMap<>();
             for (int i = 0; i < fields.size(); i++) {

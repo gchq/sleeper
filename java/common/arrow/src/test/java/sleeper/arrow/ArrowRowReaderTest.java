@@ -50,7 +50,10 @@ import org.apache.arrow.vector.complex.LargeListVector;
 import org.apache.arrow.vector.complex.ListVector;
 import org.apache.arrow.vector.complex.MapVector;
 import org.apache.arrow.vector.complex.StructVector;
+import org.apache.arrow.vector.dictionary.Dictionary;
+import org.apache.arrow.vector.dictionary.DictionaryProvider.MapDictionaryProvider;
 import org.apache.arrow.vector.types.pojo.ArrowType;
+import org.apache.arrow.vector.types.pojo.DictionaryEncoding;
 import org.apache.arrow.vector.types.pojo.Field;
 import org.apache.arrow.vector.types.pojo.FieldType;
 import org.apache.arrow.vector.util.Text;
@@ -80,11 +83,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ArrowRowReaderTest {
 
     private final BufferAllocator allocator = new RootAllocator(Long.MAX_VALUE);
-    private final List<FieldVector> vectors = new ArrayList<>();
+    // The vectors that make up the batch to read, one for each column
+    private final List<FieldVector> columns = new ArrayList<>();
+    // Dictionaries are held outside the batch. The reader finds them in the provider.
+    private final MapDictionaryProvider dictionaryProvider = new MapDictionaryProvider();
+    private final List<FieldVector> dictionaryValues = new ArrayList<>();
 
     @AfterEach
     void tearDown() {
-        vectors.forEach(FieldVector::close);
+        columns.forEach(FieldVector::close);
+        dictionaryValues.forEach(FieldVector::close);
         allocator.close();
     }
 
@@ -95,13 +103,13 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadSignedIntegers() {
             // Given
-            TinyIntVector tinyInt = add(new TinyIntVector("tinyint", allocator));
+            TinyIntVector tinyInt = addColumn(new TinyIntVector("tinyint", allocator));
             tinyInt.setSafe(0, -12);
-            SmallIntVector smallInt = add(new SmallIntVector("smallint", allocator));
+            SmallIntVector smallInt = addColumn(new SmallIntVector("smallint", allocator));
             smallInt.setSafe(0, -1234);
-            IntVector integer = add(new IntVector("int", allocator));
+            IntVector integer = addColumn(new IntVector("int", allocator));
             integer.setSafe(0, -123456);
-            BigIntVector bigInt = add(new BigIntVector("bigint", allocator));
+            BigIntVector bigInt = addColumn(new BigIntVector("bigint", allocator));
             bigInt.setSafe(0, -123456789012L);
 
             // When / Then
@@ -115,13 +123,13 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadUnsignedIntegersAboveTheSignedRange() {
             // Given
-            UInt1Vector uint1 = add(new UInt1Vector("uint1", allocator));
+            UInt1Vector uint1 = addColumn(new UInt1Vector("uint1", allocator));
             uint1.setSafe(0, (byte) 0xFF);
-            UInt2Vector uint2 = add(new UInt2Vector("uint2", allocator));
+            UInt2Vector uint2 = addColumn(new UInt2Vector("uint2", allocator));
             uint2.setSafe(0, (char) 0xFFFF);
-            UInt4Vector uint4 = add(new UInt4Vector("uint4", allocator));
+            UInt4Vector uint4 = addColumn(new UInt4Vector("uint4", allocator));
             uint4.setSafe(0, -1);
-            UInt8Vector uint8 = add(new UInt8Vector("uint8", allocator));
+            UInt8Vector uint8 = addColumn(new UInt8Vector("uint8", allocator));
             uint8.setSafe(0, -1L);
 
             // When / Then
@@ -135,13 +143,13 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadFloatingPointBooleanAndDecimal() {
             // Given
-            Float4Vector float4 = add(new Float4Vector("float", allocator));
+            Float4Vector float4 = addColumn(new Float4Vector("float", allocator));
             float4.setSafe(0, 1.5f);
-            Float8Vector float8 = add(new Float8Vector("double", allocator));
+            Float8Vector float8 = addColumn(new Float8Vector("double", allocator));
             float8.setSafe(0, 2.25);
-            BitVector bit = add(new BitVector("boolean", allocator));
+            BitVector bit = addColumn(new BitVector("boolean", allocator));
             bit.setSafe(0, 1);
-            DecimalVector decimal = add(new DecimalVector("decimal", allocator, 10, 2));
+            DecimalVector decimal = addColumn(new DecimalVector("decimal", allocator, 10, 2));
             decimal.setSafe(0, new BigDecimal("123.45"));
 
             // When / Then
@@ -160,9 +168,9 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadStrings() {
             // Given
-            VarCharVector varChar = add(new VarCharVector("string", allocator));
+            VarCharVector varChar = addColumn(new VarCharVector("string", allocator));
             varChar.setSafe(0, new Text("abc"));
-            LargeVarCharVector largeVarChar = add(new LargeVarCharVector("large", allocator));
+            LargeVarCharVector largeVarChar = addColumn(new LargeVarCharVector("large", allocator));
             largeVarChar.setSafe(0, new Text("def"));
 
             // When / Then
@@ -174,7 +182,7 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadBytes() {
             // Given
-            VarBinaryVector varBinary = add(new VarBinaryVector("bytes", allocator));
+            VarBinaryVector varBinary = addColumn(new VarBinaryVector("bytes", allocator));
             varBinary.setSafe(0, new byte[]{1, 2, 3});
 
             // When / Then
@@ -190,11 +198,11 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadDates() {
             // Given
-            DateDayVector dateDay = add(new DateDayVector("days", allocator));
+            DateDayVector dateDay = addColumn(new DateDayVector("days", allocator));
             dateDay.setSafe(0, (int) LocalDate.parse("2026-11-25").toEpochDay());
-            DateMilliVector dateMilli = add(new DateMilliVector("millis", allocator));
+            DateMilliVector dateMilli = addColumn(new DateMilliVector("millis", allocator));
             dateMilli.setSafe(0, Instant.parse("2026-11-25T00:00:00Z").toEpochMilli());
-            DateMilliVector beforeEpoch = add(new DateMilliVector("beforeEpoch", allocator));
+            DateMilliVector beforeEpoch = addColumn(new DateMilliVector("beforeEpoch", allocator));
             beforeEpoch.setSafe(0, Instant.parse("1969-12-31T00:00:00Z").toEpochMilli());
 
             // When / Then
@@ -207,13 +215,13 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadTimestampsWithTimeZoneAsInstants() {
             // Given
-            TimeStampSecTZVector seconds = add(new TimeStampSecTZVector("seconds", allocator, "UTC"));
+            TimeStampSecTZVector seconds = addColumn(new TimeStampSecTZVector("seconds", allocator, "UTC"));
             seconds.setSafe(0, Instant.parse("2026-11-25T12:34:56Z").getEpochSecond());
-            TimeStampMilliTZVector millis = add(new TimeStampMilliTZVector("millis", allocator, "UTC"));
+            TimeStampMilliTZVector millis = addColumn(new TimeStampMilliTZVector("millis", allocator, "UTC"));
             millis.setSafe(0, Instant.parse("2026-11-25T12:34:56.789Z").toEpochMilli());
-            TimeStampMicroTZVector micros = add(new TimeStampMicroTZVector("micros", allocator, "UTC"));
+            TimeStampMicroTZVector micros = addColumn(new TimeStampMicroTZVector("micros", allocator, "UTC"));
             micros.setSafe(0, Instant.parse("2026-11-25T12:34:56Z").getEpochSecond() * 1_000_000 + 789_012);
-            TimeStampNanoTZVector nanos = add(new TimeStampNanoTZVector("nanos", allocator, "UTC"));
+            TimeStampNanoTZVector nanos = addColumn(new TimeStampNanoTZVector("nanos", allocator, "UTC"));
             nanos.setSafe(0, Instant.parse("2026-11-25T12:34:56Z").getEpochSecond() * 1_000_000_000 + 789_012_345);
 
             // When / Then
@@ -227,7 +235,7 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadTimestampWithNonUtcTimeZoneAsSameInstant() {
             // Given a timestamp declared with a time zone, which Arrow still holds as time since the epoch in UTC
-            TimeStampMicroTZVector micros = add(new TimeStampMicroTZVector("timestamp", allocator, "+05:00"));
+            TimeStampMicroTZVector micros = addColumn(new TimeStampMicroTZVector("timestamp", allocator, "+05:00"));
             micros.setSafe(0, Instant.parse("2026-11-25T12:34:56Z").getEpochSecond() * 1_000_000);
 
             // When / Then
@@ -238,9 +246,9 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadTimestampWithoutTimeZoneAsLocalDateTime() {
             // Given
-            TimeStampMicroVector micros = add(new TimeStampMicroVector("timestamp", allocator));
+            TimeStampMicroVector micros = addColumn(new TimeStampMicroVector("timestamp", allocator));
             micros.setSafe(0, Instant.parse("2026-11-25T12:34:56Z").getEpochSecond() * 1_000_000 + 789_012);
-            TimeStampMicroVector beforeEpoch = add(new TimeStampMicroVector("beforeEpoch", allocator));
+            TimeStampMicroVector beforeEpoch = addColumn(new TimeStampMicroVector("beforeEpoch", allocator));
             beforeEpoch.setSafe(0, -1);
 
             // When / Then
@@ -252,13 +260,13 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadTimesOfDay() {
             // Given
-            TimeSecVector seconds = add(new TimeSecVector("seconds", allocator));
+            TimeSecVector seconds = addColumn(new TimeSecVector("seconds", allocator));
             seconds.setSafe(0, LocalTime.parse("12:34:56").toSecondOfDay());
-            TimeMilliVector millis = add(new TimeMilliVector("millis", allocator));
+            TimeMilliVector millis = addColumn(new TimeMilliVector("millis", allocator));
             millis.setSafe(0, (int) (LocalTime.parse("12:34:56.789").toNanoOfDay() / 1_000_000));
-            TimeMicroVector micros = add(new TimeMicroVector("micros", allocator));
+            TimeMicroVector micros = addColumn(new TimeMicroVector("micros", allocator));
             micros.setSafe(0, LocalTime.parse("12:34:56.789012").toNanoOfDay() / 1_000);
-            TimeNanoVector nanos = add(new TimeNanoVector("nanos", allocator));
+            TimeNanoVector nanos = addColumn(new TimeNanoVector("nanos", allocator));
             nanos.setSafe(0, LocalTime.parse("12:34:56.789012345").toNanoOfDay());
 
             // When / Then
@@ -277,7 +285,7 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadStructWithConvertedFields() {
             // Given
-            StructVector struct = add(StructVector.empty("struct", allocator));
+            StructVector struct = addColumn(StructVector.empty("struct", allocator));
             VarCharVector name = struct.addOrGet("name", FieldType.nullable(new ArrowType.Utf8()), VarCharVector.class);
             DateDayVector date = struct.addOrGet("date", FieldType.nullable(new ArrowType.Date(org.apache.arrow.vector.types.DateUnit.DAY)), DateDayVector.class);
             IntVector missing = struct.addOrGet("missing", FieldType.nullable(new ArrowType.Int(32, true)), IntVector.class);
@@ -309,7 +317,7 @@ class ArrowRowReaderTest {
                     new Field("entries", FieldType.notNullable(new ArrowType.Struct()), List.of(
                             new Field("keys", FieldType.notNullable(new ArrowType.Utf8()), null),
                             new Field("values", FieldType.nullable(new ArrowType.Int(64, true)), null)))));
-            MapVector map = add((MapVector) field.createVector(allocator));
+            MapVector map = addColumn((MapVector) field.createVector(allocator));
             StructVector entries = (StructVector) map.getDataVector();
             VarCharVector keys = (VarCharVector) entries.getChild("keys");
             BigIntVector values = (BigIntVector) entries.getChild("values");
@@ -347,7 +355,7 @@ class ArrowRowReaderTest {
                     new Field("item", FieldType.nullable(new ArrowType.Struct()), List.of(
                             new Field("name", FieldType.nullable(new ArrowType.Utf8()), null),
                             new Field("count", FieldType.nullable(new ArrowType.Int(32, true)), null)))));
-            ListVector list = add((ListVector) field.createVector(allocator));
+            ListVector list = addColumn((ListVector) field.createVector(allocator));
             StructVector items = (StructVector) list.getDataVector();
             VarCharVector names = (VarCharVector) items.getChild("name");
             IntVector counts = (IntVector) items.getChild("count");
@@ -370,7 +378,7 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadListsFromDifferentRows() {
             // Given
-            ListVector list = add(ListVector.empty("list", allocator));
+            ListVector list = addColumn(ListVector.empty("list", allocator));
             list.addOrGetVector(FieldType.nullable(new ArrowType.Utf8()));
             VarCharVector elements = (VarCharVector) list.getDataVector();
             list.startNewValue(0);
@@ -394,7 +402,7 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadFixedSizeList() {
             // Given
-            FixedSizeListVector list = add(FixedSizeListVector.empty("list", 2, allocator));
+            FixedSizeListVector list = addColumn(FixedSizeListVector.empty("list", 2, allocator));
             list.addOrGetVector(FieldType.nullable(new ArrowType.Int(32, true)));
             IntVector elements = (IntVector) list.getDataVector();
             elements.setSafe(0, 1);
@@ -414,7 +422,7 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadLargeList() {
             // Given
-            LargeListVector list = add(LargeListVector.empty("list", allocator));
+            LargeListVector list = addColumn(LargeListVector.empty("list", allocator));
             list.addOrGetVector(FieldType.nullable(new ArrowType.Utf8()));
             VarCharVector elements = (VarCharVector) list.getDataVector();
             list.startNewValue(0);
@@ -429,13 +437,191 @@ class ArrowRowReaderTest {
     }
 
     @Nested
+    @DisplayName("Read dictionary encoded fields")
+    class ReadDictionaryEncoded {
+
+        @Test
+        void shouldReadDictionaryEncodedStrings() {
+            // Given
+            Dictionary dictionary = addStringDictionary(1L, "apple", "banana");
+            addPositionsColumn("string", dictionary.getEncoding(), 1, 0, null, 1);
+
+            // When
+            List<Row> rows = readRows(4);
+
+            // Then
+            Row nullRow = new Row();
+            nullRow.put("string", null);
+            assertThat(rows).containsExactly(
+                    new Row(Map.of("string", "banana")),
+                    new Row(Map.of("string", "apple")),
+                    nullRow,
+                    new Row(Map.of("string", "banana")));
+        }
+
+        @Test
+        void shouldConvertValuesOfDictionary() {
+            // Given a dictionary of dates, which are held in Arrow as a number of days
+            DateDayVector dates = new DateDayVector("dictionary", allocator);
+            dates.setSafe(0, (int) LocalDate.parse("2026-12-04").toEpochDay());
+            dates.setSafe(1, (int) LocalDate.parse("2026-12-05").toEpochDay());
+            dates.setValueCount(2);
+            Dictionary dictionary = addDictionary(2L, dates);
+            addPositionsColumn("date", dictionary.getEncoding(), 1, 0);
+
+            // When / Then
+            assertThat(readRows(2)).containsExactly(
+                    new Row(Map.of("date", LocalDate.parse("2026-12-05"))),
+                    new Row(Map.of("date", LocalDate.parse("2026-12-04"))));
+        }
+
+        @Test
+        void shouldReadDictionaryEncodedElementsOfList() {
+            // Given a list whose elements are positions in a dictionary
+            Dictionary dictionary = addStringDictionary(3L, "apple", "banana");
+            ListVector list = addColumn(ListVector.empty("list", allocator));
+            list.addOrGetVector(positionsType(dictionary.getEncoding()));
+            IntVector positions = (IntVector) list.getDataVector();
+            list.startNewValue(0);
+            positions.setSafe(0, 1);
+            positions.setSafe(1, 1);
+            positions.setSafe(2, 0);
+            list.endValue(0, 3);
+            positions.setValueCount(3);
+
+            // When / Then
+            assertThat(readRows(1)).containsExactly(
+                    new Row(Map.of("list", List.of("banana", "banana", "apple"))));
+        }
+
+        @Test
+        void shouldReadDictionaryOfStructsWithADictionaryEncodedField() {
+            // Given a dictionary of structs, where one field of the struct is itself dictionary encoded
+            Dictionary names = addStringDictionary(5L, "apple", "banana");
+            StructVector structs = StructVector.empty("dictionary", allocator);
+            IntVector namePositions = structs.addOrGet("name", positionsType(names.getEncoding()), IntVector.class);
+            BigIntVector counts = structs.addOrGet("count", FieldType.nullable(new ArrowType.Int(64, true)), BigIntVector.class);
+            namePositions.setSafe(0, 1);
+            counts.setSafe(0, 10L);
+            structs.setIndexDefined(0);
+            namePositions.setSafe(1, 0);
+            counts.setSafe(1, 20L);
+            structs.setIndexDefined(1);
+            structs.setValueCount(2);
+            Dictionary structDictionary = addDictionary(6L, structs);
+            addPositionsColumn("struct", structDictionary.getEncoding(), 1, 0, 1);
+
+            // When / Then
+            assertThat(readRows(3)).containsExactly(
+                    new Row(Map.of("struct", Map.of("name", "apple", "count", 20L))),
+                    new Row(Map.of("struct", Map.of("name", "banana", "count", 10L))),
+                    new Row(Map.of("struct", Map.of("name", "apple", "count", 20L))));
+        }
+
+        @Test
+        void shouldReadDictionaryWhoseValuesAreDeclaredAsEncodedWithTheSameDictionary() {
+            // Given a dictionary where the vector that holds the values is itself declared as encoded with that dictionary
+            DictionaryEncoding encoding = new DictionaryEncoding(7L, false, null);
+            VarCharVector values = (VarCharVector) new Field("dictionary",
+                    new FieldType(true, new ArrowType.Utf8(), encoding), null)
+                    .createVector(allocator);
+            values.setSafe(0, new Text("apple"));
+            values.setSafe(1, new Text("banana"));
+            values.setValueCount(2);
+            addDictionary(7L, values);
+            addPositionsColumn("string", encoding, 1, 0);
+
+            // When / Then
+            assertThat(readRows(2)).containsExactly(
+                    new Row(Map.of("string", "banana")),
+                    new Row(Map.of("string", "apple")));
+        }
+
+        @Test
+        void shouldRefuseDictionaryEncodedFieldWhenDictionaryIsNotFound() {
+            // Given a column encoded with a dictionary that is not held in the dictionary provider
+            addPositionsColumn("string", new DictionaryEncoding(4L, false, null), 0);
+            VectorSchemaRoot batch = new VectorSchemaRoot(columns);
+
+            // When / Then
+            assertThatThrownBy(() -> ArrowRowReader.forBatch(batch, dictionaryProvider))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Field string is dictionary encoded, but dictionary 4 was not found");
+        }
+
+        @Test
+        void shouldRefuseDictionaryEncodedFieldWhenNoDictionariesAreGiven() {
+            // Given
+            Dictionary dictionary = addStringDictionary(4L, "apple");
+            addPositionsColumn("string", dictionary.getEncoding(), 0);
+            VectorSchemaRoot batch = new VectorSchemaRoot(columns);
+
+            // When / Then
+            assertThatThrownBy(() -> ArrowRowReader.forBatch(batch))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Field string is dictionary encoded, but dictionary 4 was not found");
+        }
+
+        @Test
+        void shouldRefuseDictionaryEncodedFieldThatDoesNotHoldPositions() {
+            // Given a column declared as dictionary encoded, whose vector holds strings and not positions
+            Dictionary dictionary = addStringDictionary(10L, "apple");
+            VarCharVector strings = addColumn((VarCharVector) new Field("string",
+                    new FieldType(true, new ArrowType.Utf8(), dictionary.getEncoding()), null)
+                    .createVector(allocator));
+            strings.setSafe(0, new Text("apple"));
+            strings.setValueCount(1);
+            VectorSchemaRoot batch = new VectorSchemaRoot(columns);
+
+            // When / Then
+            assertThatThrownBy(() -> ArrowRowReader.forBatch(batch, dictionaryProvider))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Field string is dictionary encoded, but holds VARCHAR and not integer positions");
+        }
+
+        // Adds a column to the batch that holds positions in a dictionary, where a null position is a null value
+        private void addPositionsColumn(String name, DictionaryEncoding encoding, Integer... positions) {
+            IntVector column = addColumn((IntVector) new Field(name, positionsType(encoding), null).createVector(allocator));
+            for (int i = 0; i < positions.length; i++) {
+                if (positions[i] == null) {
+                    column.setNull(i);
+                } else {
+                    column.setSafe(i, positions[i]);
+                }
+            }
+            column.setValueCount(positions.length);
+        }
+
+        private FieldType positionsType(DictionaryEncoding encoding) {
+            return new FieldType(true, new ArrowType.Int(32, true), encoding);
+        }
+
+        private Dictionary addStringDictionary(long id, String... values) {
+            VarCharVector vector = new VarCharVector("dictionary", allocator);
+            for (int i = 0; i < values.length; i++) {
+                vector.setSafe(i, new Text(values[i]));
+            }
+            vector.setValueCount(values.length);
+            return addDictionary(id, vector);
+        }
+
+        // Adds a dictionary that columns can be encoded with. This is held outside the batch.
+        private Dictionary addDictionary(long id, FieldVector values) {
+            Dictionary dictionary = new Dictionary(values, new DictionaryEncoding(id, false, null));
+            dictionaryValues.add(values);
+            dictionaryProvider.put(dictionary);
+            return dictionary;
+        }
+    }
+
+    @Nested
     @DisplayName("Read rows from a batch")
     class ReadRows {
 
         @Test
         void shouldReadFieldNameComputedBySql() {
             // Given
-            BigIntVector count = add(new BigIntVector("count(*)", allocator));
+            BigIntVector count = addColumn(new BigIntVector("count(*)", allocator));
             count.setSafe(0, 3L);
 
             // When / Then
@@ -445,11 +631,11 @@ class ArrowRowReaderTest {
         @Test
         void shouldHoldFieldsInTheOrderOfTheBatch() {
             // Given
-            BigIntVector z = add(new BigIntVector("z", allocator));
+            BigIntVector z = addColumn(new BigIntVector("z", allocator));
             z.setSafe(0, 1L);
-            BigIntVector m = add(new BigIntVector("m", allocator));
+            BigIntVector m = addColumn(new BigIntVector("m", allocator));
             m.setNull(0);
-            BigIntVector a = add(new BigIntVector("a", allocator));
+            BigIntVector a = addColumn(new BigIntVector("a", allocator));
             a.setSafe(0, 2L);
 
             // When / Then
@@ -460,7 +646,7 @@ class ArrowRowReaderTest {
         @Test
         void shouldReadNullsBetweenValues() {
             // Given
-            VarCharVector string = add(new VarCharVector("string", allocator));
+            VarCharVector string = addColumn(new VarCharVector("string", allocator));
             string.setSafe(0, "a".getBytes(StandardCharsets.UTF_8));
             string.setNull(1);
             string.setSafe(2, "c".getBytes(StandardCharsets.UTF_8));
@@ -480,10 +666,10 @@ class ArrowRowReaderTest {
         @Test
         void shouldRefuseReadingRowOutsideBatch() {
             // Given
-            IntVector integer = add(new IntVector("int", allocator));
+            IntVector integer = addColumn(new IntVector("int", allocator));
             integer.setSafe(0, 1);
-            vectors.forEach(vector -> vector.setValueCount(1));
-            ArrowRowReader reader = ArrowRowReader.forBatch(new VectorSchemaRoot(vectors));
+            columns.forEach(vector -> vector.setValueCount(1));
+            ArrowRowReader reader = ArrowRowReader.forBatch(new VectorSchemaRoot(columns));
 
             // When / Then
             assertThatThrownBy(() -> reader.readRow(1))
@@ -493,14 +679,14 @@ class ArrowRowReaderTest {
         }
     }
 
-    private <T extends FieldVector> T add(T vector) {
-        vectors.add(vector);
+    private <T extends FieldVector> T addColumn(T vector) {
+        columns.add(vector);
         return vector;
     }
 
     private List<Row> readRows(int rowCount) {
-        vectors.forEach(vector -> vector.setValueCount(rowCount));
-        ArrowRowReader reader = ArrowRowReader.forBatch(new VectorSchemaRoot(vectors));
+        columns.forEach(vector -> vector.setValueCount(rowCount));
+        ArrowRowReader reader = ArrowRowReader.forBatch(new VectorSchemaRoot(columns), dictionaryProvider);
         List<Row> rows = new ArrayList<>();
         for (int i = 0; i < reader.getRowCount(); i++) {
             rows.add(reader.readRow(i));

@@ -54,7 +54,7 @@ public class RowIteratorFromArrowReader implements CloseableIterator<Row> {
         while (arrowReader.loadNextBatch()) {
             VectorSchemaRoot batch = arrowReader.getVectorSchemaRoot();
             if (batch.getRowCount() > 0) {
-                batchReader = ArrowRowReader.forBatch(batch);
+                batchReader = ArrowRowReader.forBatch(batch, arrowReader);
                 return;
             }
         }
