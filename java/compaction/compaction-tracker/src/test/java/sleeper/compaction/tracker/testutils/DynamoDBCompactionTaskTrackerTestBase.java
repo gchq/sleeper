@@ -39,7 +39,7 @@ import static sleeper.compaction.tracker.task.DynamoDBCompactionTaskTracker.task
 import static sleeper.core.properties.instance.CommonProperty.ID;
 import static sleeper.core.properties.instance.CompactionProperty.COMPACTION_TASK_STATUS_TTL_IN_SECONDS;
 import static sleeper.core.properties.testutils.InstancePropertiesTestHelper.createTestInstanceProperties;
-import static sleeper.core.testutils.SupplierTestHelper.timePassesAMinuteAtATimeFrom;
+import static sleeper.core.testutils.SupplierTestHelper.timePassesAMinuteAtATime;
 
 public class DynamoDBCompactionTaskTrackerTestBase extends LocalAwsTestBase {
 
@@ -47,8 +47,7 @@ public class DynamoDBCompactionTaskTrackerTestBase extends LocalAwsTestBase {
             .withIgnoredFields("expiryDate").build();
     private final InstanceProperties instanceProperties = createTestInstanceProperties();
     private final String taskStatusTableName = taskStatusTableName(instanceProperties.get(ID));
-    protected final CompactionTaskTracker tracker = new DynamoDBCompactionTaskTracker(
-            dynamoClient, instanceProperties, timePassesAMinuteAtATimeFrom(Instant.parse("2026-12-04T15:00:00Z")));
+    protected final CompactionTaskTracker tracker = new DynamoDBCompactionTaskTracker(dynamoClient, instanceProperties, timePassesAMinuteAtATime());
 
     @BeforeEach
     public void setUp() {
