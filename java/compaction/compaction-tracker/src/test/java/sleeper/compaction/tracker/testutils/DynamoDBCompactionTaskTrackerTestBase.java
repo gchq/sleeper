@@ -20,7 +20,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import software.amazon.awssdk.services.dynamodb.model.DeleteTableRequest;
 
-import sleeper.compaction.tracker.task.CompactionTaskTrackerFactory;
 import sleeper.compaction.tracker.task.DynamoDBCompactionTaskTracker;
 import sleeper.compaction.tracker.task.DynamoDBCompactionTaskTrackerCreator;
 import sleeper.core.properties.instance.InstanceProperties;
@@ -40,6 +39,7 @@ import static sleeper.compaction.tracker.task.DynamoDBCompactionTaskTracker.task
 import static sleeper.core.properties.instance.CommonProperty.ID;
 import static sleeper.core.properties.instance.CompactionProperty.COMPACTION_TASK_STATUS_TTL_IN_SECONDS;
 import static sleeper.core.properties.testutils.InstancePropertiesTestHelper.createTestInstanceProperties;
+import static sleeper.core.testutils.SupplierTestHelper.timePassesAMinuteAtATimeFrom;
 
 public class DynamoDBCompactionTaskTrackerTestBase extends LocalAwsTestBase {
 
@@ -47,7 +47,8 @@ public class DynamoDBCompactionTaskTrackerTestBase extends LocalAwsTestBase {
             .withIgnoredFields("expiryDate").build();
     private final InstanceProperties instanceProperties = createTestInstanceProperties();
     private final String taskStatusTableName = taskStatusTableName(instanceProperties.get(ID));
-    protected final CompactionTaskTracker tracker = CompactionTaskTrackerFactory.getTracker(dynamoClient, instanceProperties);
+    protected final CompactionTaskTracker tracker = new DynamoDBCompactionTaskTracker(
+            dynamoClient, instanceProperties, timePassesAMinuteAtATimeFrom(Instant.parse("2026-12-04T15:00:00Z")));
 
     @BeforeEach
     public void setUp() {
