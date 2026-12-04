@@ -25,9 +25,9 @@ If you configure your IDE to run all Sleeper's unit tests, they should finish in
 should be a particular behaviour or scenario, rather than e.g. a specific method.
 
 A system test is a test that works with an instance of Sleeper deployed on AWS. These are JUnit tests found in the
-module `system-test/system-test-suite`. They use the class `SleeperSystemTest` as the entry point to work with an
-instance of Sleeper. This is the acceptance test suite we use to define releasability of the system. This is documented
-in the [system tests guide](system-tests.md#acceptance-tests).
+module `system-test/system-test-suite`. They use the class `SleeperDsl` as the entry point to work with an instance of
+Sleeper. This is the acceptance test suite we use to define releasability of the system. This is documented in the
+[system tests guide](system-tests.md#acceptance-tests).
 
 An integration test is any test which does not meet the definition of a unit test or a system test. Usually it uses
 external dependencies with Testcontainers, tests network calls with WireMock, or uses the local file system.
