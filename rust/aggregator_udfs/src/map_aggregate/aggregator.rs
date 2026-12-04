@@ -33,6 +33,7 @@
  * limitations under the License.
  */
 use crate::map_aggregate::{
+    UdfMapAggregatorOp,
     accumulator::{
         byte_accumulator::ByteMapAccumulator, prim_accumulator::PrimMapAccumulator,
         string_accumulator::StringMapAccumulator,
@@ -42,18 +43,17 @@ use crate::map_aggregate::{
         prim_group_accumulator::PrimGroupMapAccumulator,
         string_group_accumulator::StringGroupMapAccumulator,
     },
-    UdfMapAggregatorOp,
 };
 use datafusion::{
     arrow::{
-        array::{downcast_integer, ArrowPrimitiveType, PrimitiveBuilder},
+        array::{ArrowPrimitiveType, PrimitiveBuilder, downcast_integer},
         datatypes::{DataType, Fields},
     },
     common::{exec_err, plan_err},
     error::Result,
     logical_expr::{
-        function::AccumulatorArgs, utils::AggregateOrderSensitivity, Accumulator, AggregateUDFImpl,
-        GroupsAccumulator, ReversedUDAF, SetMonotonicity, Signature, Volatility,
+        Accumulator, AggregateUDFImpl, GroupsAccumulator, ReversedUDAF, SetMonotonicity, Signature,
+        Volatility, function::AccumulatorArgs, utils::AggregateOrderSensitivity,
     },
 };
 use std::fmt::Debug;
@@ -276,7 +276,7 @@ pub mod map_test_common {
 
 #[cfg(test)]
 mod tests {
-    use super::{validate_map_struct_type, MapAggregator, PrimBuilderType, UdfMapAggregatorOp};
+    use super::{MapAggregator, PrimBuilderType, UdfMapAggregatorOp, validate_map_struct_type};
     use crate::{assert_error, map_aggregate::aggregator::map_test_common::make_map_datatype};
     use datafusion::{
         arrow::{
@@ -287,7 +287,7 @@ mod tests {
             datatypes::{DataType, Field, Fields, Schema},
         },
         error::DataFusionError,
-        logical_expr::{function::AccumulatorArgs, AggregateUDFImpl},
+        logical_expr::{AggregateUDFImpl, function::AccumulatorArgs},
         physical_expr::PhysicalSortExpr,
     };
     use std::sync::Arc;
@@ -486,10 +486,11 @@ mod tests {
         let agg = MapAggregator::try_new(&map_type, UdfMapAggregatorOp::Sum)?;
 
         // Then
-        assert!(agg
-            .return_field(&[Arc::new(Field::new("", DataType::Boolean, true))])
-            .expect("shouldn't happen")
-            .is_nullable());
+        assert!(
+            agg.return_field(&[Arc::new(Field::new("", DataType::Boolean, true))])
+                .expect("shouldn't happen")
+                .is_nullable()
+        );
         Ok(())
     }
 
@@ -705,8 +706,8 @@ mod tests {
     }
 
     #[test]
-    fn should_error_on_group_accumulator_binary_value_type_string_key(
-    ) -> Result<(), DataFusionError> {
+    fn should_error_on_group_accumulator_binary_value_type_string_key()
+    -> Result<(), DataFusionError> {
         // Given
         let map_type = make_map_datatype(DataType::Utf8, DataType::LargeBinary);
         let agg = MapAggregator::try_new(&map_type, UdfMapAggregatorOp::Sum)?;
@@ -724,8 +725,8 @@ mod tests {
     }
 
     #[test]
-    fn should_error_on_group_accumulator_binary_value_type_binary_key(
-    ) -> Result<(), DataFusionError> {
+    fn should_error_on_group_accumulator_binary_value_type_binary_key()
+    -> Result<(), DataFusionError> {
         // Given
         let map_type = make_map_datatype(DataType::Binary, DataType::LargeBinary);
         let agg = MapAggregator::try_new(&map_type, UdfMapAggregatorOp::Sum)?;
