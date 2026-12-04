@@ -25,6 +25,7 @@ import software.amazon.awssdk.services.emr.model.MarketType;
 
 import sleeper.bulkimport.core.configuration.BulkImportPlatformSpec;
 import sleeper.core.properties.instance.InstanceProperties;
+import sleeper.core.properties.model.EmrMarketType;
 
 import java.util.List;
 import java.util.Random;
@@ -63,8 +64,8 @@ public class EmrInstanceGroups implements EmrInstanceConfiguration {
                                 .instanceRole(InstanceRoleType.CORE)
                                 .instanceCount(platformSpec.getInt(BULK_IMPORT_EMR_INITIAL_EXECUTOR_CAPACITY))
                                 .ebsConfiguration(ebsConfiguration)
-                                .market(MarketType.fromValue(platformSpec.getOrDefault(
-                                        BULK_IMPORT_EMR_EXECUTOR_MARKET_TYPE, "SPOT")))
+                                .market(MarketType.fromValue(platformSpec.getEnumValue(
+                                        BULK_IMPORT_EMR_EXECUTOR_MARKET_TYPE, EmrMarketType.class).name()))
                                 .build(),
                         InstanceGroupConfig.builder()
                                 .name("Driver")

@@ -16,14 +16,14 @@
 package sleeper.bulkimport.core.configuration;
 
 import sleeper.bulkimport.core.job.BulkImportJob;
-import sleeper.core.properties.model.SleeperPropertyValueUtils;
+import sleeper.core.properties.SleeperPropertiesInvalidException;
+import sleeper.core.properties.SleeperPropertyValues;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TableProperty;
 
-import java.util.List;
 import java.util.Map;
 
-public class BulkImportPlatformSpec {
+public class BulkImportPlatformSpec implements SleeperPropertyValues<TableProperty> {
 
     private final TableProperties tableProperties;
     private final Map<String, String> platformSpec;
@@ -33,6 +33,7 @@ public class BulkImportPlatformSpec {
         this.platformSpec = job.getPlatformSpec();
     }
 
+    @Override
     public String get(TableProperty property) {
         if (null == platformSpec) {
             return tableProperties.get(property);
@@ -40,25 +41,18 @@ public class BulkImportPlatformSpec {
         return platformSpec.getOrDefault(property.getPropertyName(), tableProperties.get(property));
     }
 
-    public boolean getBoolean(TableProperty property) {
-        return Boolean.parseBoolean(get(property));
-    }
-
-    public int getInt(TableProperty property) {
-        return Integer.parseInt(get(property));
-    }
-
-    public List<String> getList(TableProperty property) {
-        return SleeperPropertyValueUtils.readList(get(property));
-    }
-
-    public String getOrDefault(TableProperty property, String defaultValue) {
-        String value = get(property);
-        if (value == null) {
-            return defaultValue;
-        } else {
-            return value;
+    /**
+     * Validates the table properties with any overrides from the bulk import job applied.
+     *
+     * @throws SleeperPropertiesInvalidException if any value is invalid
+     */
+    public void validate() throws SleeperPropertiesInvalidException {
+        TableProperties withOverrides = TableProperties.copyOf(tableProperties);
+        if (null != platformSpec) {
+            platformSpec.forEach((name, value) -> TableProperty.getIndex().getByName(name)
+                    .ifPresent(property -> withOverrides.set(property, value)));
         }
+        withOverrides.validate();
     }
 
     public TableProperties getTableProperties() {
