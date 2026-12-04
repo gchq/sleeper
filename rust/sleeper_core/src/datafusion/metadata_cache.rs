@@ -107,8 +107,7 @@ pub async fn prepopulate_metadata_cache(
     metadata_size_hint: Option<usize>,
     page_index_policy: PageIndexPolicy,
 ) -> Result<u64, DataFusionError> {
-    let file_metadata_cache: Arc<FileMetadataCache> =
-        ctx.runtime_env().cache_manager.get_file_metadata_cache();
+    let file_metadata_cache = ctx.runtime_env().cache_manager.get_file_metadata_cache();
 
     let mut handles = Vec::new();
     for (meta, url) in object_metas.iter().zip(input_files) {
