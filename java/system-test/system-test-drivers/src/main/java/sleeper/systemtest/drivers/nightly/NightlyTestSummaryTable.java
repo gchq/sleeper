@@ -26,8 +26,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
 import sleeper.clients.util.ClientsGsonConfig;
+import sleeper.clients.util.tablewriter.InMemoryTableWriter;
 import sleeper.clients.util.tablewriter.TableField;
-import sleeper.clients.util.tablewriter.TableWriter;
 import sleeper.clients.util.tablewriter.TableWriterFactory;
 import sleeper.systemtest.drivers.nightly.failures.LastRunFailedException;
 import sleeper.systemtest.drivers.nightly.failures.NoRecentRunException;
@@ -144,7 +144,7 @@ public class NightlyTestSummaryTable {
         TableField startTimeField = tableDefinitionBuilder.addField("START_TIME");
         Map<String, TableField> fieldByTestName = addTestFieldsToTable(tableDefinitionBuilder);
 
-        TableWriter.Builder tableBuilder = tableDefinitionBuilder.build().tableBuilder();
+        InMemoryTableWriter.Builder tableBuilder = tableDefinitionBuilder.build().inMemoryTableBuilder();
 
         addDataToTable(startTimeField, fieldByTestName, tableBuilder);
 
@@ -159,7 +159,7 @@ public class NightlyTestSummaryTable {
     }
 
     private void addDataToTable(
-            TableField startTimeField, Map<String, TableField> fieldByTestName, TableWriter.Builder tableBuilder) {
+            TableField startTimeField, Map<String, TableField> fieldByTestName, InMemoryTableWriter.Builder tableBuilder) {
         executions.forEach(execution -> tableBuilder.row(rowBuilder -> {
             rowBuilder.value(startTimeField, execution.startTime);
             execution.tests.forEach(test -> rowBuilder.value(fieldByTestName.get(test.name), getTestStatus(test.exitCode)));

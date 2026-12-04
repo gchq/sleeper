@@ -18,7 +18,7 @@ package sleeper.clients.deploy.documentation;
 import org.apache.commons.io.file.PathUtils;
 
 import sleeper.clients.deploy.properties.SleeperPropertyMarkdownTable;
-import sleeper.clients.util.tablewriter.TableWriter;
+import sleeper.clients.util.tablewriter.InMemoryTableWriter;
 import sleeper.core.properties.PropertyGroup;
 import sleeper.core.properties.SleeperProperty;
 import sleeper.core.properties.instance.CdkDefinedInstanceProperty;
@@ -125,7 +125,7 @@ public class GeneratePropertiesDocumentation {
     }
 
     private static <T extends SleeperProperty> void writePropertiesMarkdownFile(
-            OutputStream output, String groupNamePrefix, PropertyGroup group, String groupNameSuffix, boolean writeDetails, TableWriter tableWriter) {
+            OutputStream output, String groupNamePrefix, PropertyGroup group, String groupNameSuffix, boolean writeDetails, InMemoryTableWriter tableWriter) {
         PrintStream out = printStream(output);
         out.println("## " + groupNamePrefix + group.getName() + groupNameSuffix);
         out.println();
