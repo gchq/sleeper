@@ -7,6 +7,7 @@ on:
       - '.github/config/chunks.yaml'
       - 'code-style/checkstyle*.xml'
       - 'code-style/spotbugs*.xml'
+      - 'java/.mvn/wrapper/maven-wrapper.properties'
       - 'java/pom.xml'
       - 'java/ingest/pom.xml'
       - 'java/bulk-import/pom.xml'
