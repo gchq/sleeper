@@ -37,6 +37,8 @@ import sleeper.statestore.StateStoreFactory;
 
 import java.util.Map;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 /**
  * A TableProvider that allows a Sleeper table to be treated as a Spark table.
  */
@@ -89,15 +91,15 @@ public class SleeperTableProvider implements TableProvider, DataSourceRegister {
 
     private void loadClients() {
         if (null == accountName) {
-            try (StsClient stsClient = StsClient.create()) {
+            try (StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
                 accountName = stsClient.getCallerIdentity().account();
             }
         }
         if (null == s3Client) {
-            s3Client = S3Client.create();
+            s3Client = buildAwsV2Client(S3Client.builder());
         }
         if (null == dynamoDbClient) {
-            dynamoDbClient = DynamoDbClient.create();
+            dynamoDbClient = buildAwsV2Client(DynamoDbClient.builder());
         }
     }
 }

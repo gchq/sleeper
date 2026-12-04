@@ -42,6 +42,7 @@ import sleeper.statestore.StateStoreFactory;
 
 import java.util.stream.Stream;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CompactionProperty.COMPACTION_TRACKER_ASYNC_COMMIT_UPDATES_ENABLED;
 
@@ -60,8 +61,8 @@ public class TransactionLogFollowerLambda implements RequestHandler<DynamodbEven
 
     public TransactionLogFollowerLambda() {
         String s3Bucket = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
-        S3Client s3Client = S3Client.create();
-        DynamoDbClient dynamoClient = DynamoDbClient.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
         instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, s3Bucket);
         tablePropertiesProvider = S3TableProperties.createProvider(instanceProperties, s3Client, dynamoClient);
         stateStoreProvider = StateStoreFactory.createProvider(instanceProperties, s3Client, dynamoClient);

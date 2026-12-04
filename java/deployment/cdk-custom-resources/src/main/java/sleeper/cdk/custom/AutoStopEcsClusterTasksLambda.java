@@ -26,6 +26,7 @@ import sleeper.core.util.ThreadSleep;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.util.RateLimitUtils.sleepForSustainedRatePerSecond;
 
 /** Deletes an ECS cluster. */
@@ -37,7 +38,7 @@ public class AutoStopEcsClusterTasksLambda {
     private final int maxResults;
 
     public AutoStopEcsClusterTasksLambda() {
-        this(EcsClient.create(), Thread::sleep, 100);
+        this(buildAwsV2Client(EcsClient.builder()), Thread::sleep, 100);
     }
 
     public AutoStopEcsClusterTasksLambda(EcsClient ecsClient, ThreadSleep sleep, int maxResults) {

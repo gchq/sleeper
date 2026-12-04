@@ -28,6 +28,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.model.SleeperInternalCdkApp;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CommonProperty.EXCLUDED_RESOURCES_FROM_TAGS;
 import static sleeper.core.properties.instance.CommonProperty.ID;
 
@@ -44,9 +45,9 @@ public class SleeperCdkApp {
                 .analyticsReporting(false)
                 .build());
 
-        try (S3Client s3Client = S3Client.create();
-                EcrClient ecrClient = EcrClient.create();
-                DynamoDbClient dynamoClient = DynamoDbClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                EcrClient ecrClient = buildAwsV2Client(EcrClient.builder());
+                DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder())) {
             SleeperInstanceProps props = SleeperInstanceProps.builderFromContext(app, s3Client, ecrClient, dynamoClient)
                     .sleeperCdkApp(SleeperInternalCdkApp.STANDARD)
                     .build();

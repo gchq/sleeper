@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.STATESTORE_COMMITTER_QUEUE_URL;
 
@@ -66,7 +67,10 @@ public class SplitPartitionLambda implements RequestHandler<SQSEvent, SQSBatchRe
     private final Supplier<String> idSupplier;
 
     public SplitPartitionLambda() {
-        this(S3Client.builder().build(), DynamoDbClient.builder().build(), SqsClient.builder().build());
+        this(
+                buildAwsV2Client(S3Client.builder()),
+                buildAwsV2Client(DynamoDbClient.builder()),
+                buildAwsV2Client(SqsClient.builder()));
     }
 
     private SplitPartitionLambda(S3Client s3Client, DynamoDbClient dynamoDBClient, SqsClient sqsClient) {

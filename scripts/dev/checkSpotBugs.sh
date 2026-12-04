@@ -29,7 +29,7 @@ shift
 
 pushd "${PROJECT_ROOT}/java"
 
-mvn install -am -pl "$MODULES" -Pquick,skipShade -Drust.skip
-mvn verify -Pstyle,skipShade -Drust.skip -pl "$MODULES" "$@"
+./mvnw install -am -pl "$MODULES" -Pquick,skipShade -Drust.skip
+./mvnw verify -Pstyle,skipShade -Drust.skip -pl "$MODULES" "$@"
 
 popd

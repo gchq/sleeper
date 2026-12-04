@@ -49,6 +49,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.COMPACTION_CLUSTER;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
@@ -70,8 +71,8 @@ public class SafeTerminationLambda implements RequestStreamHandler {
     public SafeTerminationLambda() {
         String s3Bucket = validateParameter(CONFIG_BUCKET.toEnvironmentVariable());
 
-        S3Client s3Client = S3Client.create();
-        this.ecsClient = EcsClient.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        this.ecsClient = buildAwsV2Client(EcsClient.builder());
 
         // Find the instance properties from S3
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, s3Bucket);
