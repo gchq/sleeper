@@ -1,7 +1,5 @@
 //! `DataFusion` configuration facilities. Used to configure Parquet writing options and setting default
 //! session configuration options.
-use std::str::FromStr;
-
 /*
  * Copyright 2022-2026 Crown Copyright
  *
@@ -29,6 +27,7 @@ use datafusion::{
     parquet::basic::{BrotliLevel, GzipLevel, ZstdLevel},
 };
 use log::error;
+use std::str::FromStr;
 
 /// Keeps an ownerless reference to [`SleeperParquetOptions`].
 ///
