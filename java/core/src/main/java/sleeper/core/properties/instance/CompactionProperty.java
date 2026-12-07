@@ -165,7 +165,7 @@ public interface CompactionProperty {
                     "This must be less than the values of " +
                     "sleeper.compaction.task.progress.first.update.timeout.seconds and " +
                     "sleeper.compaction.task.progress.stall.timeout.seconds.")
-            .defaultValue("30")
+            .defaultValue("60")
             .validationPredicate(SleeperPropertyValueUtils::isPositiveInteger)
             .propertyGroup(InstancePropertyGroup.COMPACTION).build();
     UserDefinedInstanceProperty COMPACTION_JOB_CREATION_LAMBDA_PERIOD_IN_MINUTES = Index.propertyBuilder("sleeper.compaction.job.creation.period.minutes")
