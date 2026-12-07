@@ -90,13 +90,8 @@ public class InMemoryTableWriter {
         }
 
         public <T> Builder itemsAndWriter(List<T> items, BiConsumer<T, TableRow.Builder> writer) {
-            items.forEach(item -> itemAndWriter(item, writer));
+            items.forEach(item -> row(builder -> writer.accept(item, builder)));
             return this;
-        }
-
-        @Override
-        public <T> Builder itemAndWriter(T item, BiConsumer<T, TableRow.Builder> converter) {
-            return row(builder -> converter.accept(item, builder));
         }
 
         public <T> Builder itemsAndSplittingWriter(List<T> items, BiConsumer<T, Builder> writer) {

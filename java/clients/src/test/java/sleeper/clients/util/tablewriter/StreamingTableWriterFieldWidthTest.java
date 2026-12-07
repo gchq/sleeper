@@ -50,32 +50,32 @@ class StreamingTableWriterFieldWidthTest {
         @Test
         void shouldUseHeaderLengthWhenWidthIsShorterThanHeader() throws Exception {
             // Given
-            TableField field = factoryBuilder.addField("Field");
+            TableField field = factoryBuilder.addField("Long header");
 
             // When
             try (StreamingTableWriter table = tableBuilder()
-                    .fieldWidth(field, 2)
+                    .fieldWidth(field, 5)
                     .build(output.getPrintStream())) {
-                table.row(row -> row.value(field, "Value"));
+                table.row(row -> row.value(field, "Val"));
             }
 
             // Then
-            assertThat(output).hasToString(example("reports/table/singleField.txt"));
+            assertThat(output).hasToString(example("reports/table/streaming/widthFromHeader.txt"));
         }
 
         @Test
         void shouldUseHeaderLengthWhenNoWidthIsSet() throws Exception {
             // Given
-            TableField field = factoryBuilder.addField("Field");
+            TableField field = factoryBuilder.addField("Long header");
 
             // When
             try (StreamingTableWriter table = tableBuilder()
                     .build(output.getPrintStream())) {
-                table.row(row -> row.value(field, "Value"));
+                table.row(row -> row.value(field, "Val"));
             }
 
             // Then
-            assertThat(output).hasToString(example("reports/table/singleField.txt"));
+            assertThat(output).hasToString(example("reports/table/streaming/widthFromHeader.txt"));
         }
 
         @Test

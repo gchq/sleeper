@@ -64,6 +64,7 @@ Docker image for each lambda jar.
 | query-`<version-number>`.jar                         | query-lambda                      | true                 |
 | cdk-artefact-custom-resources-`<version-number>`.jar | artefact-custom-resources-lambda  | false                |
 | cdk-custom-resources-`<version-number>`.jar          | custom-resources-lambda           | false                |
+| cdk-vpc-check-lambda-`<version-number>`.jar          | vpc-check-lambda                  | false                |
 | metrics-`<version-number>`.jar                       | metrics-lambda                    | false                |
 | statestore-lambda-`<version-number>`.jar             | statestore-lambda                 | false                |
 | rest-api-`<version-number>`.jar                      | rest-api-lambda                   | false                |
