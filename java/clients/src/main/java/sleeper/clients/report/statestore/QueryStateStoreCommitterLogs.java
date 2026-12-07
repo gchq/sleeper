@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Set;
 
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.STATESTORE_COMMITTER_LOG_GROUP;
 
 /**
@@ -158,9 +159,9 @@ public class QueryStateStoreCommitterLogs {
         Input input = gson.fromJson(Files.readString(inputFile), Input.class);
         LOGGER.info("{}", input);
 
-        try (S3Client s3Client = S3Client.create();
-                CloudWatchLogsClient cwClient = CloudWatchLogsClient.create();
-                StsClient stsClient = StsClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                CloudWatchLogsClient cwClient = buildAwsV2Client(CloudWatchLogsClient.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
             String accountName = stsClient.getCallerIdentity().account();
             InstanceProperties instanceProperties = S3InstanceProperties.loadGivenAccountAndInstanceId(s3Client, accountName, input.instanceId);
             QueryStateStoreCommitterLogs queryLogs = new QueryStateStoreCommitterLogs(instanceProperties, cwClient);

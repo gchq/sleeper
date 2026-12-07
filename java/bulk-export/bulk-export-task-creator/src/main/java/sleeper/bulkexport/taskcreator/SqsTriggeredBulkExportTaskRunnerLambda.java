@@ -28,6 +28,7 @@ import sleeper.common.task.RunDataProcessingTasks;
 import sleeper.configuration.properties.S3InstanceProperties;
 import sleeper.core.properties.instance.InstanceProperties;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -43,9 +44,9 @@ public class SqsTriggeredBulkExportTaskRunnerLambda {
 
     public SqsTriggeredBulkExportTaskRunnerLambda() {
         String s3Bucket = validateParameter(CONFIG_BUCKET.toEnvironmentVariable());
-        SqsClient sqsClient = SqsClient.create();
-        S3Client s3Client = S3Client.create();
-        EcsClient ecsClient = EcsClient.create();
+        SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        EcsClient ecsClient = buildAwsV2Client(EcsClient.builder());
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, s3Bucket);
 
         this.runTasks = RunDataProcessingTasks.createForBulkExport(instanceProperties, ecsClient);

@@ -21,11 +21,11 @@ PROJECT_ROOT=$(dirname "$(dirname "${THIS_DIR}")")
 
 pushd "${PROJECT_ROOT}/java"
 echo "Compiling..."
-mvn compile -Pquick -q -pl build -am
+./mvnw compile -Pquick -q -pl build -am
 
 pushd build
 echo "Running..."
-mvn exec:java -q \
+../mvnw exec:java -q \
   -Dexec.mainClass="sleeper.build.maven.ShowInternalDependencies" \
   -Dexec.args="$PROJECT_ROOT"
 

@@ -1,28 +1,33 @@
 //! `DataFusion` configuration facilities. Used to configure Parquet writing options and setting default
 //! session configuration options.
 /*
-* Copyright 2022-2026 Crown Copyright
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*     http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
+ * Copyright 2022-2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 use crate::{CommonConfig, SleeperParquetOptions};
 use datafusion::{
-    common::{DFSchema, parquet_config::DFParquetWriterVersion},
+    common::{
+        DFSchema,
+        parquet_config::{DFParquetCompression, DFParquetWriterVersion},
+    },
     config::TableParquetOptions,
+    error::DataFusionError,
     execution::config::SessionConfig,
     parquet::basic::{BrotliLevel, GzipLevel, ZstdLevel},
 };
 use log::error;
+use std::str::FromStr;
 
 /// Keeps an ownerless reference to [`SleeperParquetOptions`].
 ///
@@ -35,12 +40,15 @@ pub struct ParquetWriterConfigurer<'a> {
 
 impl ParquetWriterConfigurer<'_> {
     /// Configure a given configuration with Sleeper Parquet writing options.
-    pub fn apply_parquet_config(&self, mut cfg: SessionConfig) -> SessionConfig {
+    pub fn apply_parquet_config(
+        &self,
+        mut cfg: SessionConfig,
+    ) -> Result<SessionConfig, DataFusionError> {
         cfg.options_mut().execution.parquet.max_row_group_size =
             self.parquet_options.max_row_group_size;
         cfg.options_mut().execution.parquet.data_pagesize_limit =
             self.parquet_options.max_page_size;
-        cfg.options_mut().execution.parquet.compression = Some(self.get_compression());
+        cfg.options_mut().execution.parquet.compression = Some(self.get_compression()?);
         cfg.options_mut().execution.parquet.writer_version = self.get_parquet_writer_version();
         cfg.options_mut()
             .execution
@@ -50,7 +58,7 @@ impl ParquetWriterConfigurer<'_> {
             .execution
             .parquet
             .statistics_truncate_length = Some(self.parquet_options.stats_truncate_length);
-        cfg
+        Ok(cfg)
     }
 
     /// Configure the per column dictionary encoding based on the input configuration.
@@ -80,21 +88,30 @@ impl ParquetWriterConfigurer<'_> {
     }
 
     /// Convert a Sleeper compression codec string to one `DataFusion` understands.
-    fn get_compression(&self) -> String {
-        match self.parquet_options.compression.to_lowercase().as_str() {
-            x @ ("uncompressed" | "snappy" | "lzo" | "lz4") => x.into(),
-            "gzip" => format!("gzip({})", GzipLevel::default().compression_level()),
-            "brotli" => format!("brotli({})", BrotliLevel::default().compression_level()),
-            "zstd" => format!("zstd({})", ZstdLevel::default().compression_level()),
-            x => {
-                error!(
-                    "Unknown compression {x}, valid values: uncompressed, snappy, lzo, lz4, gzip, brotli, zstd"
-                );
-                unimplemented!(
-                    "Unknown compression {x}, valid values: uncompressed, snappy, lzo, lz4, gzip, brotli, zstd"
-                );
-            }
-        }
+    fn get_compression(&self) -> Result<DFParquetCompression, DataFusionError> {
+        Ok(
+            match self.parquet_options.compression.to_lowercase().as_str() {
+                x @ ("uncompressed" | "snappy" | "lz4") => DFParquetCompression::from_str(x)?,
+                "gzip" => DFParquetCompression::Gzip(GzipLevel::default().compression_level()),
+                "brotli" => {
+                    DFParquetCompression::Brotli(BrotliLevel::default().compression_level())
+                }
+                "zstd" => {
+                    // Zstd allows for negative compression levels, but DF doesn't so clamp negative
+                    // values to zero
+                    let zstd_default_level = ZstdLevel::default().compression_level();
+                    DFParquetCompression::Zstd(u32::try_from(zstd_default_level).unwrap_or(0))
+                }
+                x => {
+                    error!(
+                        "Unknown compression {x}, valid values: uncompressed, snappy, lz4, gzip, brotli, zstd"
+                    );
+                    unimplemented!(
+                        "Unknown compression {x}, valid values: uncompressed, snappy, lz4, gzip, brotli, zstd"
+                    );
+                }
+            },
+        )
     }
 
     /// Convert a Sleeper Parquet version to one `DataFusion` understands.

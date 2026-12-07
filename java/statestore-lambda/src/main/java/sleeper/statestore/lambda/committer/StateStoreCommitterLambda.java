@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -64,8 +65,8 @@ public class StateStoreCommitterLambda implements RequestHandler<SQSEvent, SQSBa
     private final PollWithRetries throttlingRetriesConfig;
 
     public StateStoreCommitterLambda() {
-        S3Client s3Client = S3Client.create();
-        DynamoDbClient dynamoDBClient = DynamoDbClient.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        DynamoDbClient dynamoDBClient = buildAwsV2Client(DynamoDbClient.builder());
         String s3Bucket = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
 
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, s3Bucket);

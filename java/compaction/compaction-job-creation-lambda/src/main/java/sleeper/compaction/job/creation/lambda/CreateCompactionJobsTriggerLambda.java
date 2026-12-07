@@ -35,6 +35,7 @@ import sleeper.invoke.tables.InvokeForTables;
 
 import java.time.Instant;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.COMPACTION_JOB_CREATION_QUEUE_URL;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
@@ -45,13 +46,13 @@ import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG
 public class CreateCompactionJobsTriggerLambda implements RequestHandler<ScheduledEvent, Void> {
     private static final Logger LOGGER = LoggerFactory.getLogger(CreateCompactionJobsTriggerLambda.class);
 
-    private final DynamoDbClient dynamoClient = DynamoDbClient.create();
-    private final SqsClient sqsClient = SqsClient.create();
+    private final DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
+    private final SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
     private final InstanceProperties instanceProperties;
     private final PropertiesReloader propertiesReloader;
 
     public CreateCompactionJobsTriggerLambda() {
-        S3Client s3Client = S3Client.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
         String configBucketName = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
         instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, configBucketName);
         propertiesReloader = S3PropertiesReloader.ifConfigured(s3Client, instanceProperties);

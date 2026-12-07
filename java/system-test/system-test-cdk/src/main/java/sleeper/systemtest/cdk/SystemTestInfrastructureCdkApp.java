@@ -34,6 +34,7 @@ import sleeper.systemtest.configuration.SystemTestStandaloneProperties;
 
 import java.nio.file.Path;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.systemtest.configuration.SystemTestProperty.SYSTEM_TEST_ACCOUNT;
 import static sleeper.systemtest.configuration.SystemTestProperty.SYSTEM_TEST_CLUSTER_ENABLED;
 import static sleeper.systemtest.configuration.SystemTestProperty.SYSTEM_TEST_ID;
@@ -68,8 +69,8 @@ public class SystemTestInfrastructureCdkApp extends Stack {
         SystemTestStandaloneProperties systemTestProperties = SystemTestStandaloneProperties.fromFile(propertiesFile);
         systemTestProperties.getPropertiesIndex().getCdkDefined().forEach(systemTestProperties::unset);
 
-        try (S3Client s3Client = S3Client.create();
-                EcrClient ecrClient = EcrClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                EcrClient ecrClient = buildAwsV2Client(EcrClient.builder())) {
             SleeperInstanceArtefacts artefacts = SleeperArtefacts.fromProperties(s3Client, ecrClient).forInstance(systemTestProperties.toInstancePropertiesForCdkUtils());
 
             String id = systemTestProperties.get(SYSTEM_TEST_ID);

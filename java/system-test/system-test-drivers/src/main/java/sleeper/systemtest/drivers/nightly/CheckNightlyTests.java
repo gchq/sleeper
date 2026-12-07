@@ -17,6 +17,8 @@ package sleeper.systemtest.drivers.nightly;
 
 import software.amazon.awssdk.services.s3.S3Client;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 public class CheckNightlyTests {
 
     private CheckNightlyTests() {
@@ -28,7 +30,7 @@ public class CheckNightlyTests {
         }
         String bucketName = args[0];
 
-        try (S3Client s3Client = S3Client.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder())) {
             NightlyTestSummaryTable.fromS3(s3Client, bucketName)
                     .checkPassedRecentlyOrExit();
         }

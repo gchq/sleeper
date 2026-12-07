@@ -52,6 +52,7 @@ import sleeper.core.schema.type.Type;
 import sleeper.parquet.utils.HadoopConfigurationProvider;
 
 import static sleeper.athena.metadata.SleeperMetadataHandler.SOURCE_TYPE;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -65,7 +66,7 @@ public abstract class SleeperRecordHandler extends RecordHandler {
     private final InstanceProperties instanceProperties;
 
     public SleeperRecordHandler() {
-        this(S3Client.create(), DynamoDbClient.create(),
+        this(buildAwsV2Client(S3Client.builder()), buildAwsV2Client(DynamoDbClient.builder()),
                 System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
     }
 

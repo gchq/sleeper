@@ -28,6 +28,7 @@ import sleeper.common.task.RunDataProcessingTasks;
 import sleeper.configuration.properties.S3InstanceProperties;
 import sleeper.core.properties.instance.InstanceProperties;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -39,11 +40,11 @@ public class RunCompactionTasksLambda {
 
     public RunCompactionTasksLambda() {
         String s3Bucket = validateParameter(CONFIG_BUCKET.toEnvironmentVariable());
-        SqsClient sqsClient = SqsClient.create();
-        EcsClient ecsClient = EcsClient.create();
-        S3Client s3Client = S3Client.create();
-        AutoScalingClient asClient = AutoScalingClient.create();
-        Ec2Client ec2Client = Ec2Client.create();
+        SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
+        EcsClient ecsClient = buildAwsV2Client(EcsClient.builder());
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        AutoScalingClient asClient = buildAwsV2Client(AutoScalingClient.builder());
+        Ec2Client ec2Client = buildAwsV2Client(Ec2Client.builder());
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, s3Bucket);
         this.runTasks = RunDataProcessingTasks.createForCompactions(instanceProperties, ecsClient, asClient, ec2Client);
         this.queueMessageCount = QueueMessageCount.withSqsClient(sqsClient);

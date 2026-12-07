@@ -47,6 +47,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Function;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CommonProperty.ARTEFACTS_DEPLOYMENT_ID;
 import static sleeper.core.properties.instance.CommonProperty.ECR_REPOSITORY_PREFIX;
 import static sleeper.core.properties.instance.CommonProperty.JARS_BUCKET;
@@ -140,9 +141,9 @@ public class UploadArtefacts {
     public static void main(String[] rawArgs) throws IOException, InterruptedException {
         Arguments args = CommandArguments.parseAndValidateOrExit(USAGE, rawArgs, arguments -> readArguments(arguments, LoadLocalProperties::loadInstancePropertiesNoValidation));
 
-        try (S3Client s3Client = S3Client.create();
-                EcrClient ecrClient = EcrClient.create();
-                StsClient stsClient = StsClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                EcrClient ecrClient = buildAwsV2Client(EcrClient.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
 
             String accountName = stsClient.getCallerIdentity().account();
             Region region = DefaultAwsRegionProviderChain.builder().build().getRegion();

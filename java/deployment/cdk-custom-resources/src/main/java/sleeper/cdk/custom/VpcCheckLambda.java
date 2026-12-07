@@ -24,11 +24,13 @@ import software.amazon.awssdk.services.ec2.model.VpcEndpoint;
 import java.util.List;
 import java.util.Map;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 public class VpcCheckLambda {
     private final Ec2Client vpcClient;
 
     public VpcCheckLambda() {
-        this(Ec2Client.create());
+        this(buildAwsV2Client(Ec2Client.builder()));
     }
 
     public VpcCheckLambda(Ec2Client vpcClient) {

@@ -46,6 +46,7 @@ import sleeper.statestore.StateStoreFactory;
 
 import java.time.Instant;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -60,9 +61,9 @@ public class BulkImportStarterLambda implements RequestHandler<SQSEvent, Void> {
     private final IngestJobMessageHandler<BulkImportJob> ingestJobMessageHandler;
 
     public BulkImportStarterLambda() {
-        S3Client s3 = S3Client.create();
+        S3Client s3 = buildAwsV2Client(S3Client.builder());
 
-        DynamoDbClient dynamo = DynamoDbClient.create();
+        DynamoDbClient dynamo = buildAwsV2Client(DynamoDbClient.builder());
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3, System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
         TablePropertiesProvider tablePropertiesProvider = S3TableProperties.createProvider(instanceProperties, s3, dynamo);
         PlatformExecutor platformExecutor = PlatformExecutor.fromEnvironment(

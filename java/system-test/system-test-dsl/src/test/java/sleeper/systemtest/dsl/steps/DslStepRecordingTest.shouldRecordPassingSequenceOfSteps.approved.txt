@@ -1,0 +1,5 @@
+Steps:
+  Create 1 compaction job(s): passed
+  Wait for 1 compaction task(s) to start: passed
+  Wait for compaction jobs to finish: passed
+Test passed
