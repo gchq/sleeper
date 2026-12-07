@@ -16,6 +16,7 @@
 
 package sleeper.systemtest.dsl.compaction;
 
+import io.qameta.allure.Step;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -75,12 +76,14 @@ public class CompactionDsl {
                 PollWithRetries.intervalAndPollingTimeout(Duration.ofSeconds(1), Duration.ofMinutes(1)));
     }
 
+    @Step("Create {expectedJobs} compaction job(s)")
     public CompactionDsl createJobs(int expectedJobs, PollWithRetries poll) {
         lastJobIds = waitForJobCreation.createJobsGetIds(expectedJobs, pollDriver.poll(poll),
                 () -> driver.triggerCreateJobs(instance.streamTableProperties().map(TableProperties::getStatus)));
         return this;
     }
 
+    @Step("Create {expectedJobs} compaction job(s) for the given tables")
     public CompactionDsl createJobsForTablesByDescriptor(int expectedJobs, Stream<String> tableDescriptors) {
         PollWithRetries poll = PollWithRetries.intervalAndPollingTimeout(Duration.ofSeconds(1), Duration.ofMinutes(1));
         lastJobIds = waitForJobCreation.createJobsGetIds(expectedJobs, pollDriver.poll(poll),
@@ -88,6 +91,7 @@ public class CompactionDsl {
         return this;
     }
 
+    @Step("Put tables online until {expectedJobs} compaction job(s) are created")
     public CompactionDsl putCurrentTablesOnlineUntilJobsAreCreated(int expectedJobs) {
         putCurrentTablesOnlineWaitForJobCreation(expectedJobs);
         instance.updateTableProperties(Map.of(TABLE_ONLINE, "false"));
@@ -99,18 +103,21 @@ public class CompactionDsl {
                 PollWithRetries.intervalAndPollingTimeout(Duration.ofSeconds(15), Duration.ofMinutes(2)));
     }
 
+    @Step("Put tables online and wait for {expectedJobs} compaction job(s) to be created")
     public CompactionDsl putCurrentTablesOnlineWaitForJobCreation(int expectedJobs, PollWithRetries poll) {
         lastJobIds = waitForJobCreation.createJobsGetIds(expectedJobs, pollDriver.poll(poll),
                 () -> instance.updateTableProperties(Map.of(TABLE_ONLINE, "true")));
         return this;
     }
 
+    @Step("Put tables online and wait for at least {expectedJobs} compaction job(s) to be created")
     public CompactionDsl putCurrentTablesOnlineWaitForMinJobCreation(int expectedJobs, PollWithRetries poll) {
         lastJobIds = waitForJobCreation.createMinJobsGetIds(expectedJobs, pollDriver.poll(poll),
                 () -> instance.updateTableProperties(Map.of(TABLE_ONLINE, "true")));
         return this;
     }
 
+    @Step("Force creation of {expectedJobs} compaction job(s)")
     public CompactionDsl forceCreateJobs(int expectedJobs) {
         lastJobIds = waitForJobCreation.createJobsGetIds(expectedJobs,
                 pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(1), Duration.ofMinutes(1)),
@@ -118,6 +125,7 @@ public class CompactionDsl {
         return this;
     }
 
+    @Step("Split files into child partitions with {expectedJobs} compaction job(s)")
     public CompactionDsl splitFilesAndRunJobs(int expectedJobs) {
         forceCreateJobs(expectedJobs).waitForTasks(1).waitForJobsToFinishThenCommit(
                 pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(5), Duration.ofMinutes(30)),
@@ -125,6 +133,7 @@ public class CompactionDsl {
         return this;
     }
 
+    @Step("Create separate compaction jobs for original and duplicate files")
     public CompactionDsl createSeparateCompactionsForOriginalAndDuplicates(DataFileDuplications duplications) {
         CompactionJobFactory factory = new CompactionJobFactory(instance.getInstanceProperties(), instance.getTableProperties());
         List<CompactionJob> jobs = duplications.createSeparateCompactionsForOriginalAndDuplicates(factory);
@@ -138,51 +147,61 @@ public class CompactionDsl {
         return waitForTasks(expectedTasks, pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(10), Duration.ofMinutes(6)));
     }
 
+    @Step("Wait for {expectedTasks} compaction task(s) to start")
     public CompactionDsl waitForTasks(int expectedTasks, PollWithRetries poll) {
         new WaitForTasks(driver.getJobTracker())
                 .waitUntilNumTasksStartedAJob(expectedTasks, lastJobIds, pollDriver.poll(poll));
         return this;
     }
 
+    @Step("Wait for compaction jobs to finish")
     public CompactionDsl waitForJobs() {
         waitForJobs.waitForJobs(lastJobIds);
         return this;
     }
 
+    @Step("Wait for compaction jobs to finish")
     public CompactionDsl waitForJobs(PollWithRetries poll) {
         waitForJobs.waitForJobs(lastJobIds, poll);
         return this;
     }
 
+    @Step("Wait for compaction jobs to finish, then commit")
     public CompactionDsl waitForJobsToFinishThenCommit(
             PollWithRetries pollUntilFinished, PollWithRetries pollUntilCommitted) {
-        waitForJobs.waitForJobs(lastJobIds, pollUntilFinished, pollUntilCommitted);
+        waitForJobs.waitForJobsAllowingRetries(lastJobIds, pollUntilFinished, pollUntilCommitted);
         return this;
     }
 
+    @Step("Wait for compaction jobs to commit")
     public CompactionDsl waitForJobsToCommit() {
         waitForJobs.waitForJobsToCommit(lastJobIds);
         return this;
     }
 
+    @Step("Wait for compaction jobs to commit")
     public CompactionDsl waitForJobsToCommit(PollWithRetries poll) {
         waitForJobs.waitForJobsToCommit(lastJobIds, poll);
         return this;
     }
 
+    @Step("Wait for all compaction jobs to commit")
     public CompactionDsl waitForAllJobsToCommit(PollWithRetries poll) {
         waitForJobs.waitForAllJobsToCommit(poll);
         return this;
     }
 
+    @Step("Drain {expectedJobs} compaction job(s) from the queue")
     public FoundCompactionJobs drainJobsQueueForWholeInstance(int expectedJobs) {
         return FoundCompactionJobs.from(sourceFiles, baseDriver.drainJobsQueueForWholeInstance(expectedJobs));
     }
 
+    @Step("Scale compaction to zero")
     public void scaleToZero() {
         driver.scaleToZero();
     }
 
+    @Step("Send fake compaction commits")
     public CompactionDsl sendFakeCommits(StreamFakeCompactions compactions) {
         baseDriver.sendCompactionCommits(
                 compactions.streamCommitMessages(instance.getTableProperties().get(TABLE_ID))
@@ -191,6 +210,7 @@ public class CompactionDsl {
         return this;
     }
 
+    @Step("Send fake compaction commits interleaved with invalid messages")
     public CompactionDsl sendFakeCommitsInterleavedWithInvalid(StreamFakeCompactions compactions, List<String> invalidMessages) {
         baseDriver.sendCompactionCommits(StreamUtils.interleave(
                 compactions.streamCommitMessages(instance.getTableProperties().get(TABLE_ID))
@@ -200,6 +220,7 @@ public class CompactionDsl {
         return this;
     }
 
+    @Step("Send a compaction batch with job {jobId}")
     public CompactionDsl sendSingleCompactionBatch(String jobId, List<FileReference> inputFiles) {
         CompactionJobFactory jobFactory = new CompactionJobFactory(instance.getInstanceProperties(), instance.getTableProperties());
         CompactionJob job = jobFactory.createCompactionJob(jobId, inputFiles, inputFiles.get(0).getPartitionId());
@@ -207,6 +228,7 @@ public class CompactionDsl {
         return this;
     }
 
+    @Step("Wait for the compaction batch to reach the dead letter queue")
     public CompactionDsl waitForCompactionBatchOnDeadLetterQueue() throws Exception {
         Set<String> remainingBatchKeys = new HashSet<>(lastBatchKeys);
         pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(1), Duration.ofSeconds(30))
@@ -219,6 +241,7 @@ public class CompactionDsl {
         return this;
     }
 
+    @Step("Wait for {expectedFileReferences} file reference(s) after compaction")
     public CompactionDsl waitForTotalFileReferences(int expectedFileReferences, PollWithRetries poll) {
         try {
             poll.pollUntil("file references are compacted", () -> {

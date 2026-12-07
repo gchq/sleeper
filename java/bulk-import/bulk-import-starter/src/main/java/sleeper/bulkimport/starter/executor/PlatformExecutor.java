@@ -26,6 +26,8 @@ import sleeper.bulkimport.starter.executor.persistent.ReturnBulkImportJobToQueue
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.table.TablePropertiesProvider;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 public interface PlatformExecutor {
     String PLATFORM_ENV_VARIABLE = "BULK_IMPORT_PLATFORM";
 
@@ -46,8 +48,9 @@ public interface PlatformExecutor {
             case PersistentEMR:
                 return new PersistentEmrPlatformExecutor(
                         BulkImportStarterRetryStrategy.overrideAndBuildAwsClient(EmrClient.builder()),
-                        ReturnBulkImportJobToQueue.forFullPersistentEmrCluster(instanceProperties, SqsClient.create()),
-                        instanceProperties);
+                        ReturnBulkImportJobToQueue.forFullPersistentEmrCluster(instanceProperties,
+                                buildAwsV2Client(SqsClient.builder())),
+                        instanceProperties, tablePropertiesProvider);
             case EMRServerless:
                 return new EmrServerlessPlatformExecutor(
                         BulkImportStarterRetryStrategy.overrideAndBuildAwsClient(EmrServerlessClient.builder()),

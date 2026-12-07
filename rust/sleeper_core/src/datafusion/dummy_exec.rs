@@ -21,7 +21,7 @@ use datafusion::{
         metrics::{Count, ExecutionPlanMetricsSet, MetricBuilder, MetricsSet},
     },
 };
-use std::{any::Any, sync::Arc};
+use std::sync::Arc;
 
 /// An implementation of an execution plan stage, purely for testing. Invoking most
 /// functions will cause a panic.
@@ -57,10 +57,6 @@ impl ExecutionPlan for DummyExec {
         "DummyExec"
     }
 
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-
     fn properties(&self) -> &Arc<PlanProperties> {
         unimplemented!()
     }
@@ -86,5 +82,14 @@ impl ExecutionPlan for DummyExec {
 
     fn metrics(&self) -> Option<MetricsSet> {
         Some(self.0.clone_inner())
+    }
+
+    fn apply_expressions(
+        &self,
+        _: &mut dyn FnMut(
+            &Arc<dyn datafusion::physical_plan::PhysicalExpr>,
+        ) -> Result<datafusion::common::tree_node::TreeNodeRecursion>,
+    ) -> Result<datafusion::common::tree_node::TreeNodeRecursion> {
+        unimplemented!()
     }
 }

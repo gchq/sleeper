@@ -18,13 +18,13 @@ package sleeper.query.runner.output;
 import com.google.common.collect.Lists;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.parquet.hadoop.ParquetFileReader;
-import org.apache.parquet.hadoop.ParquetReader;
 import org.apache.parquet.hadoop.metadata.ParquetMetadata;
 import org.apache.parquet.hadoop.util.HadoopInputFile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import sleeper.core.iterator.closeable.CloseableIterator;
 import sleeper.core.iterator.closeable.WrappedIterator;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.table.TableProperties;
@@ -39,7 +39,9 @@ import sleeper.core.schema.type.StringType;
 import sleeper.parquet.row.ParquetRowReaderFactory;
 import sleeper.query.core.model.Query;
 import sleeper.query.core.model.QueryOrLeafPartitionQuery;
+import sleeper.query.core.model.QueryProcessingConfig;
 import sleeper.query.core.output.ResultsOutput;
+import sleeper.query.core.output.ResultsOutputInfo;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -105,6 +107,37 @@ class S3ResultsOutputIT {
     }
 
     @Test
+    void shouldOutputResultsWhenSubsetOfValuesFieldsRequested() throws Exception {
+        // Given
+        Query queryWithRequestedValueFields = Query.builder()
+                .tableName("table")
+                .queryId("query-id")
+                .regions(List.of())
+                .processingConfig(QueryProcessingConfig.none().withRequestedValueFields(List.of("count")))
+                .build();
+        List<Row> narrowedRows = rowList.stream()
+                .map(row -> {
+                    Row narrowedRow = new Row(row);
+                    narrowedRow.remove("map");
+                    narrowedRow.remove("str");
+                    narrowedRow.remove("list");
+                    return narrowedRow;
+                })
+                .collect(Collectors.toList());
+        ResultsOutput resultsOutput = new S3ResultsOutput(instanceProperties, tableProperties, new Configuration(), new HashMap<>());
+
+        // When
+        ResultsOutputInfo outputInfo = resultsOutput.publish(
+                new QueryOrLeafPartitionQuery(queryWithRequestedValueFields), new WrappedIterator<>(narrowedRows.iterator()));
+
+        // Then
+        assertThat(outputInfo.getError()).isNull();
+        assertThat(outputInfo.getRowCount()).isEqualTo(rowList.size());
+        String pathToResultsFile = getParquetFilesWithinDirPath(outputDir);
+        assertThat(getRowsFromOutput(pathToResultsFile)).as("Results list matches rows").isEqualTo(narrowedRows);
+    }
+
+    @Test
     void testPassingPageSizeAsParam() throws Exception {
         // Given
         Map<String, String> config = new HashMap<>();
@@ -164,15 +197,9 @@ class S3ResultsOutputIT {
 
     private List<Row> getRowsFromOutput(String path) {
         List<Row> rows = new ArrayList<>();
-        try {
-            ParquetReader<Row> reader = ParquetRowReaderFactory.parquetRowReaderBuilder(new org.apache.hadoop.fs.Path(path), schema).build();
-
-            Row row = reader.read();
-            while (null != row) {
-                rows.add(new Row(row));
-                row = reader.read();
-            }
-            reader.close();
+        try (CloseableIterator<Row> iterator = ParquetRowReaderFactory.parquetGenericRowIterator(
+                new org.apache.hadoop.fs.Path(path), new Configuration())) {
+            iterator.forEachRemaining(rows::add);
         } catch (IOException ex) {
             throw new RuntimeException(ex);
         }

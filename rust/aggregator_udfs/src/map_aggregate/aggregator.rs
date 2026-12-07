@@ -154,10 +154,6 @@ macro_rules! key_type_helper {
 }
 
 impl AggregateUDFImpl for MapAggregator {
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-
     fn name(&self) -> &'static str {
         "map_agg"
     }
@@ -280,6 +276,8 @@ pub mod map_test_common {
 
 #[cfg(test)]
 mod tests {
+    use super::{MapAggregator, PrimBuilderType, UdfMapAggregatorOp, validate_map_struct_type};
+    use crate::{assert_error, map_aggregate::aggregator::map_test_common::make_map_datatype};
     use datafusion::{
         arrow::{
             array::{
@@ -293,10 +291,6 @@ mod tests {
         physical_expr::PhysicalSortExpr,
     };
     use std::sync::Arc;
-
-    use crate::{assert_error, map_aggregate::aggregator::map_test_common::make_map_datatype};
-
-    use super::{MapAggregator, PrimBuilderType, UdfMapAggregatorOp, validate_map_struct_type};
 
     fn append<T>(mut builder: T, v: <T::ArrowType as ArrowPrimitiveType>::Native)
     where
@@ -492,7 +486,11 @@ mod tests {
         let agg = MapAggregator::try_new(&map_type, UdfMapAggregatorOp::Sum)?;
 
         // Then
-        assert!(agg.is_nullable());
+        assert!(
+            agg.return_field(&[Arc::new(Field::new("", DataType::Boolean, true))])
+                .expect("shouldn't happen")
+                .is_nullable()
+        );
         Ok(())
     }
 

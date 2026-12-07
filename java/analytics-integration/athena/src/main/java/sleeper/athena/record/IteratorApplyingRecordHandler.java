@@ -67,6 +67,7 @@ import java.util.stream.Collectors;
 
 import static sleeper.athena.metadata.IteratorApplyingMetadataHandler.ROW_KEY_PREFIX_TEST;
 import static sleeper.athena.metadata.SleeperMetadataHandler.RELEVANT_FILES_FIELD;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -83,7 +84,7 @@ public class IteratorApplyingRecordHandler extends SleeperRecordHandler {
     private final ObjectFactory objectFactory;
 
     public IteratorApplyingRecordHandler() {
-        this(S3Client.create(), DynamoDbClient.create(),
+        this(buildAwsV2Client(S3Client.builder()), buildAwsV2Client(DynamoDbClient.builder()),
                 System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
     }
 

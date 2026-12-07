@@ -34,6 +34,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.function.Consumer;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 public class ECSSystemTestTask {
     public static final Logger LOGGER = LoggerFactory.getLogger(ECSSystemTestTask.class);
 
@@ -48,8 +50,8 @@ public class ECSSystemTestTask {
     }
 
     public static void main(String[] args) {
-        try (StsClient stsClient = StsClient.create();
-                S3Client s3Client = S3Client.create()) {
+        try (StsClient stsClient = buildAwsV2Client(StsClient.builder());
+                S3Client s3Client = buildAwsV2Client(S3Client.builder())) {
             CommandLineFactory factory = new CommandLineFactory(stsClient, s3Client);
             if (args.length > 4 || args.length < 3) {
                 throw new RuntimeException(

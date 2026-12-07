@@ -1,19 +1,19 @@
 //! Sleeper `DataFusion` utility functions.
 /*
-* Copyright 2022-2026 Crown Copyright
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*     http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
+ * Copyright 2022-2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 use crate::datafusion::{cast_udf::CastUDF, metrics::RowCounts};
 use datafusion::{
     arrow::{datatypes::DataType, util::pretty::pretty_format_batches},
@@ -33,7 +33,7 @@ use datafusion::{
         sorts::{sort::SortExec, sort_preserving_merge::SortPreservingMergeExec},
     },
 };
-use log::debug;
+use log::{debug, info, warn};
 use num_format::{Locale, ToFormattedString};
 use object_store::{ObjectMeta, ObjectStoreExt};
 use objectstore_ext::s3::ObjectStoreFactory;
@@ -96,6 +96,53 @@ pub fn calculate_upload_size(total_input_size: u64) -> Result<usize, DataFusionE
     Ok(upload_size)
 }
 
+/// The maximum number of row groups we want to have in a single output Parquet file. The maximum number is 32767, we
+/// leave some headroom below that.
+pub const MAX_ROW_GROUPS_PER_FILE: u64 = 30_000;
+/// Name of the Sleeper table property that sets the maximum rows per row group. Used in log messages.
+const ROW_GROUP_SIZE_TABLE_PROPERTY: &str = "sleeper.table.parquet.rowgroup.rows.max";
+
+/// Calculate the maximum rows per row group to use when writing an output file, given the total number of input rows.
+///
+/// The configured value is treated as a hint. It is used unless it would produce more than [`MAX_ROW_GROUPS_PER_FILE`]
+/// row groups, in which case it is increased so that all input rows fit in that many row groups.
+pub fn calculate_max_row_group_size(configured: usize, total_input_rows: u64) -> usize {
+    let required =
+        usize::try_from(total_input_rows.div_ceil(MAX_ROW_GROUPS_PER_FILE)).unwrap_or(usize::MAX);
+    if required > configured {
+        warn!(
+            "Using max row group size of {} rows. Overrode the table property {} value of {} rows, as {} input rows \
+            would produce more than {} row groups in the output file",
+            required.to_formatted_string(&Locale::en),
+            ROW_GROUP_SIZE_TABLE_PROPERTY,
+            configured.to_formatted_string(&Locale::en),
+            total_input_rows.to_formatted_string(&Locale::en),
+            MAX_ROW_GROUPS_PER_FILE.to_formatted_string(&Locale::en)
+        );
+        required
+    } else {
+        info!(
+            "Using max row group size of {} rows from table property {}",
+            configured.to_formatted_string(&Locale::en),
+            ROW_GROUP_SIZE_TABLE_PROPERTY
+        );
+        configured
+    }
+}
+
+/// Increases the maximum rows per Parquet row group in the session config if needed, so the output file will not exceed
+/// the Parquet limit on the number of row groups in a file. The configured maximum is treated as a hint.
+///
+/// This must be called before the [`DataFrame`] is created, as the frame takes a copy of the session state, which
+/// the Parquet writer options are read from.
+pub fn apply_max_row_group_size(ctx: &SessionContext, total_input_rows: u64) {
+    let state = ctx.state_ref();
+    let mut state = state.write();
+    let parquet = &mut state.config_mut().options_mut().execution.parquet;
+    parquet.max_row_group_size =
+        calculate_max_row_group_size(parquet.max_row_group_size, total_input_rows);
+}
+
 /// Calculate the metadata size hint to use based on the largest file size. This value will be clamped
 /// between [`MIN_METADATA_SIZE_HINT`] and [`MAX_METADATA_SIZE_HINT`].
 #[allow(
@@ -118,8 +165,7 @@ pub fn calculate_metadata_size_hint(largest_file: u64) -> u64 {
 /// # Errors
 /// If a `SortExec` stage is found in the given plan.
 pub fn check_for_sort_exec(plan: &Arc<dyn ExecutionPlan>) -> Result<(), DataFusionError> {
-    let contains_sort_exec =
-        plan.exists(|node| Ok(node.as_any().downcast_ref::<SortExec>().is_some()))?;
+    let contains_sort_exec = plan.exists(|node| Ok(node.downcast_ref::<SortExec>().is_some()))?;
     if contains_sort_exec {
         plan_err!("Physical plan contains SortExec stage. Please file a bug report.")
     } else {
@@ -139,11 +185,11 @@ pub fn find_topmost_sort_ordering(plan: &Arc<dyn ExecutionPlan>) -> Option<LexOr
     let mut result = None;
     let _ = plan.clone().transform_down(|node| {
         if result.is_none() {
-            if let Some(sort) = node.as_any().downcast_ref::<SortExec>() {
+            if let Some(sort) = node.downcast_ref::<SortExec>() {
                 result = Some(sort.expr().clone());
                 return Ok(Transformed::new(node, false, TreeNodeRecursion::Stop));
             }
-            if let Some(sort_merge) = node.as_any().downcast_ref::<SortPreservingMergeExec>() {
+            if let Some(sort_merge) = node.downcast_ref::<SortPreservingMergeExec>() {
                 result = Some(sort_merge.expr().clone());
                 return Ok(Transformed::new(node, false, TreeNodeRecursion::Stop));
             }
@@ -165,7 +211,7 @@ pub fn remove_non_schema_columns_from_ordering(
     let filtered_exprs = ordering
         .iter()
         .filter(|sort_expr| {
-            if let Some(col) = sort_expr.expr.as_any().downcast_ref::<Column>() {
+            if let Some(col) = sort_expr.expr.downcast_ref::<Column>() {
                 schema.field_with_name(col.name()).is_ok()
             } else {
                 false
@@ -267,7 +313,7 @@ pub fn remove_coalesce_physical_stage(
 ) -> Result<Arc<dyn ExecutionPlan>, DataFusionError> {
     physical_plan
         .transform_down(|plan_node| {
-            let Some(coalesce) = plan_node.as_any().downcast_ref::<CoalescePartitionsExec>() else {
+            let Some(coalesce) = plan_node.downcast_ref::<CoalescePartitionsExec>() else {
                 return Ok(Transformed::no(plan_node));
             };
 
@@ -310,8 +356,7 @@ pub fn apply_full_sort_ordering(
 ) -> Result<Arc<dyn ExecutionPlan>, DataFusionError> {
     physical_plan
         .transform_down(|plan_node| {
-            let Some(sort_preserve) = plan_node.as_any().downcast_ref::<SortPreservingMergeExec>()
-            else {
+            let Some(sort_preserve) = plan_node.downcast_ref::<SortPreservingMergeExec>() else {
                 return Ok(Transformed::no(plan_node));
             };
 
@@ -346,6 +391,7 @@ pub fn output_partition_count(plan: &Arc<dyn ExecutionPlan>) -> usize {
         Partitioning::Hash(_, count)
         | Partitioning::RoundRobinBatch(count)
         | Partitioning::UnknownPartitioning(count) => *count,
+        Partitioning::Range(ranges) => ranges.partition_count(),
     }
 }
 
@@ -396,8 +442,9 @@ pub fn add_numeric_casts(
 #[cfg(test)]
 mod tests {
     use crate::datafusion::util::{
-        MIN_PUT_SIZE, add_numeric_casts, apply_full_sort_ordering, calculate_metadata_size_hint,
-        calculate_upload_size, find_topmost_sort_ordering, remove_coalesce_physical_stage,
+        MAX_ROW_GROUPS_PER_FILE, MIN_PUT_SIZE, add_numeric_casts, apply_full_sort_ordering,
+        calculate_max_row_group_size, calculate_metadata_size_hint, calculate_upload_size,
+        find_topmost_sort_ordering, remove_coalesce_physical_stage,
         remove_non_schema_columns_from_ordering,
     };
     use color_eyre::eyre::Error;
@@ -523,12 +570,7 @@ mod tests {
 
         // Then
         let contains_sort_preserving_merge = result
-            .exists(|node| {
-                Ok(node
-                    .as_any()
-                    .downcast_ref::<SortPreservingMergeExec>()
-                    .is_some())
-            })
+            .exists(|node| Ok(node.downcast_ref::<SortPreservingMergeExec>().is_some()))
             .unwrap();
         assert!(
             contains_sort_preserving_merge,
@@ -572,19 +614,11 @@ mod tests {
 
         // Then
         let contains_coalesce_inner = result
-            .exists(|node| {
-                Ok(node
-                    .as_any()
-                    .downcast_ref::<CoalescePartitionsExec>()
-                    .is_some())
-            })
+            .exists(|node| Ok(node.downcast_ref::<CoalescePartitionsExec>().is_some()))
             .unwrap();
         assert!(contains_coalesce_inner, "Inner coalesce should remain");
 
-        let root_is_coalesce = result
-            .as_any()
-            .downcast_ref::<CoalescePartitionsExec>()
-            .is_some();
+        let root_is_coalesce = result.downcast_ref::<CoalescePartitionsExec>().is_some();
         assert!(!root_is_coalesce, "Outer root should not be coalesce");
         Ok(())
     }
@@ -639,7 +673,7 @@ mod tests {
         let contains_partial_sort = result
             .exists(|node| {
                 Ok(
-                    if let Some(stage) = node.as_any().downcast_ref::<SortPreservingMergeExec>() {
+                    if let Some(stage) = node.downcast_ref::<SortPreservingMergeExec>() {
                         // Does this stage only contain the original partial ordering?
                         *stage.expr() != full_ordering
                     } else {
@@ -712,6 +746,38 @@ mod tests {
 
         // Then
         assert_eq!(metadata_size, 10 * 1024 * 1024);
+    }
+
+    #[test]
+    fn should_use_configured_row_group_size_when_input_is_small() {
+        assert_eq!(calculate_max_row_group_size(100_000, 1_000_000), 100_000);
+    }
+
+    #[test]
+    fn should_use_configured_row_group_size_with_no_input() {
+        assert_eq!(calculate_max_row_group_size(100_000, 0), 100_000);
+    }
+
+    #[test]
+    fn should_use_configured_row_group_size_at_row_group_limit() {
+        let rows = 100_000 * MAX_ROW_GROUPS_PER_FILE;
+        assert_eq!(calculate_max_row_group_size(100_000, rows), 100_000);
+    }
+
+    #[test]
+    fn should_increase_row_group_size_when_input_exceeds_row_group_limit() {
+        // If there are more rows in the file than the number of rows per row group multiplied by the maximum
+        // number of row groups then the row group size should increase
+        let rows = 100_000 * MAX_ROW_GROUPS_PER_FILE + 1;
+        assert_eq!(calculate_max_row_group_size(100_000, rows), 100_001);
+    }
+
+    #[test]
+    fn should_scale_row_group_size_to_fit_large_input() {
+        let rows = 10_000_000_000u64;
+        let size = calculate_max_row_group_size(100_000, rows);
+        assert_eq!(size, 333_334);
+        assert!(rows.div_ceil(size as u64) <= MAX_ROW_GROUPS_PER_FILE);
     }
 
     #[test]

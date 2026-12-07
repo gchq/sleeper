@@ -31,6 +31,7 @@ import sleeper.core.row.serialiser.JSONResultsBatchSerialiser;
 
 import java.io.IOException;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.QUERY_RESULTS_QUEUE_URL;
 
 /**
@@ -85,13 +86,13 @@ public class QueryResultsSQSQueuePoller {
         String instanceId = args[0];
 
         InstanceProperties instanceProperties;
-        try (S3Client s3Client = S3Client.create();
-                StsClient stsClient = StsClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
             String accountName = stsClient.getCallerIdentity().account();
             instanceProperties = S3InstanceProperties.loadGivenAccountAndInstanceId(s3Client, accountName, instanceId);
         }
 
-        try (SqsClient sqsClient = SqsClient.create()) {
+        try (SqsClient sqsClient = buildAwsV2Client(SqsClient.builder())) {
             QueryResultsSQSQueuePoller poller = new QueryResultsSQSQueuePoller(sqsClient, instanceProperties.get(QUERY_RESULTS_QUEUE_URL));
             poller.run();
         }

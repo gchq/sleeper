@@ -1,19 +1,19 @@
 //! [`GroupsAccumulator`] implementations for primitive group map aggregation.
 /*
-* Copyright 2022-2026 Crown Copyright
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*     http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
+ * Copyright 2022-2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 use crate::map_aggregate::{UdfMapAggregatorOp, aggregator::PrimBuilderType, state::MapNullState};
 use datafusion::{
     arrow::{
@@ -23,9 +23,9 @@ use datafusion::{
         },
         datatypes::{DataType, Field},
     },
-    common::{HashMap, exec_err, plan_err},
+    common::{HashMap, exec_err, not_impl_err, plan_err},
     error::Result,
-    logical_expr::{EmitTo, GroupsAccumulator},
+    logical_expr::{AggregateMetrics, EmitTo, GroupSelection, GroupsAccumulator},
 };
 use nohash::{BuildNoHashHasher, IsEnabled};
 use num_traits::NumAssign;
@@ -208,10 +208,9 @@ where
         &mut self,
         values: &[ArrayRef],
         group_indices: &[usize],
-        opt_filter: Option<&BooleanArray>,
         total_num_groups: usize,
     ) -> Result<()> {
-        self.update_batch(values, group_indices, opt_filter, total_num_groups)
+        self.update_batch(values, group_indices, None, total_num_groups)
     }
 
     fn size(&self) -> usize {
@@ -249,9 +248,25 @@ where
         grouper.state(EmitTo::All)
     }
 
-    fn supports_convert_to_state(&self) -> bool {
-        true
+    fn set_metrics(&mut self, _metrics: Arc<dyn AggregateMetrics>) {}
+
+    fn evaluate_preserving(&mut self, _selection: GroupSelection<'_>) -> Result<ArrayRef> {
+        not_impl_err!("Preserving grouped evaluation is not implemented")
     }
+
+    fn supports_evaluate_preserving(&self) -> bool {
+        false
+    }
+
+    fn state_preserving(&mut self, _selection: GroupSelection<'_>) -> Result<Vec<ArrayRef>> {
+        not_impl_err!("Preserving grouped state is not implemented")
+    }
+
+    fn supports_state_preserving(&self) -> bool {
+        false
+    }
+
+    fn shrink_to_fit(&mut self) {}
 }
 
 #[cfg(test)]

@@ -23,6 +23,9 @@ import software.amazon.awssdk.retries.api.BackoffStrategy;
 
 import java.net.URI;
 
+/**
+ * A test helper to point AWS SDK clients to run against WireMock.
+ */
 public class WiremockAwsV2ClientHelper {
 
     public static final String WIREMOCK_ACCESS_KEY = "wiremock-access-key";
@@ -31,12 +34,31 @@ public class WiremockAwsV2ClientHelper {
     private WiremockAwsV2ClientHelper() {
     }
 
+    /**
+     * Creates AWS SDK v2 client to run against WireMock.
+     *
+     * @param  <B>         the builder type
+     * @param  <T>         the client type
+     * @param  runtimeInfo the WireMock runtime info
+     * @param  builder     the builder for the client
+     * @return             the client
+     */
     public static <B extends software.amazon.awssdk.awscore.client.builder.AwsClientBuilder<B, T>, T> T wiremockAwsV2Client(WireMockRuntimeInfo runtimeInfo, B builder) {
-        return configure(runtimeInfo, builder).build();
+        return wiremockAwsV2ClientBuilder(runtimeInfo, builder).build();
     }
 
+    /**
+     * Creates AWS SDK v2 client to run against WireMock with a certain number of retry attempts.
+     *
+     * @param  <B>         the builder type
+     * @param  <T>         the client type
+     * @param  attempts    the number of attempts for the retry strategy
+     * @param  runtimeInfo the WireMock runtime info
+     * @param  builder     the builder for the client
+     * @return             the client
+     */
     public static <B extends software.amazon.awssdk.awscore.client.builder.AwsClientBuilder<B, T>, T> T wiremockAwsV2ClientWithRetryAttempts(int attempts, WireMockRuntimeInfo runtimeInfo, B builder) {
-        return configure(runtimeInfo, builder)
+        return wiremockAwsV2ClientBuilder(runtimeInfo, builder)
                 .overrideConfiguration(config -> config
                         .retryStrategy(retry -> retry
                                 .maxAttempts(attempts)
@@ -45,7 +67,16 @@ public class WiremockAwsV2ClientHelper {
                 .build();
     }
 
-    private static <B extends software.amazon.awssdk.awscore.client.builder.AwsClientBuilder<B, T>, T> B configure(WireMockRuntimeInfo runtimeInfo, B builder) {
+    /**
+     * Configures an AWS SDK v2 client builder to run against WireMock.
+     *
+     * @param  <B>         the builder type
+     * @param  <T>         the client type
+     * @param  runtimeInfo the WireMock runtime info
+     * @param  builder     the builder
+     * @return             the builder
+     */
+    public static <B extends software.amazon.awssdk.awscore.client.builder.AwsClientBuilder<B, T>, T> B wiremockAwsV2ClientBuilder(WireMockRuntimeInfo runtimeInfo, B builder) {
         return builder
                 .endpointOverride(URI.create(runtimeInfo.getHttpBaseUrl()))
                 .region(Region.AWS_GLOBAL)

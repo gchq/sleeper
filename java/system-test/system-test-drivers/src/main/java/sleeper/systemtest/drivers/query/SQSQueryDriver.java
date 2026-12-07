@@ -24,7 +24,6 @@ import software.amazon.awssdk.services.s3.paginators.ListObjectsV2Iterable;
 import software.amazon.awssdk.services.sqs.SqsClient;
 
 import sleeper.core.row.Row;
-import sleeper.core.schema.Schema;
 import sleeper.core.util.PollWithRetries;
 import sleeper.query.core.model.Query;
 import sleeper.query.core.model.QuerySerDe;
@@ -32,6 +31,7 @@ import sleeper.query.core.tracker.QueryState;
 import sleeper.query.core.tracker.QueryTrackerException;
 import sleeper.query.core.tracker.QueryTrackerStore;
 import sleeper.query.core.tracker.TrackedQuery;
+import sleeper.query.runner.S3QueryJsonStore;
 import sleeper.query.runner.tracker.DynamoDBQueryTracker;
 import sleeper.systemtest.drivers.util.ReadRowsFromS3;
 import sleeper.systemtest.drivers.util.SystemTestClients;
@@ -75,7 +75,9 @@ public class SQSQueryDriver implements QuerySendAndWaitDriver {
     public void send(Query query) {
         sqsClient.sendMessage(request -> request
                 .queueUrl(instance.getInstanceProperties().get(QUERY_QUEUE_URL))
-                .messageBody(new QuerySerDe(new SchemaLoaderFromInstanceContext(instance)).toJson(query)));
+                .messageBody(S3QueryJsonStore.createUploader(instance.getInstanceProperties(),
+                        new QuerySerDe(new SchemaLoaderFromInstanceContext(instance)), s3Client)
+                        .serialiseAndUploadIfTooBig(query)));
     }
 
     @Override
@@ -108,12 +110,11 @@ public class SQSQueryDriver implements QuerySendAndWaitDriver {
     @Override
     public List<Row> getResults(Query query) {
         LOGGER.info("Loading results for query: {}", query.getQueryId());
-        Schema schema = instance.getTablePropertiesByDeployedName(query.getTableName()).orElseThrow().getSchema();
         String bucketName = instance.getInstanceProperties().get(QUERY_RESULTS_BUCKET);
         ListObjectsV2Iterable response = s3Client.listObjectsV2Paginator(
                 request -> request.bucket(bucketName).prefix("query-" + query.getQueryId()));
         return response.contents().stream()
-                .flatMap(object -> ReadRowsFromS3.getRows(bucketName, object.key(), schema, clients.createHadoopConf()))
+                .flatMap(object -> ReadRowsFromS3.getRows(bucketName, object.key(), clients.createHadoopConf()))
                 .toList();
     }
 }

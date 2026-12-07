@@ -25,6 +25,7 @@ import sleeper.core.iterator.closeable.CloseableIterator;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.row.Row;
+import sleeper.core.schema.Schema;
 import sleeper.core.util.LoggedDuration;
 import sleeper.parquet.row.ParquetRowWriterFactory;
 import sleeper.query.core.model.QueryOrLeafPartitionQuery;
@@ -85,7 +86,7 @@ public class S3ResultsOutput implements ResultsOutput {
 
         LOGGER.info("Opening writer for results of query {} to {}", query.getQueryId(), outputFile);
         long count = 0L;
-        try (ParquetWriter<Row> writer = buildParquetWriter(new Path(outputFile))) {
+        try (ParquetWriter<Row> writer = buildParquetWriter(new Path(outputFile), query)) {
             Instant startTime = Instant.now();
             while (results.hasNext()) {
                 writer.write(results.next());
@@ -105,13 +106,17 @@ public class S3ResultsOutput implements ResultsOutput {
         }
     }
 
-    private ParquetWriter<Row> buildParquetWriter(Path path) throws IOException {
+    private ParquetWriter<Row> buildParquetWriter(Path path, QueryOrLeafPartitionQuery query) throws IOException {
         String defaultRowGroupSize = instanceProperties.get(DEFAULT_RESULTS_ROW_GROUP_SIZE);
         String defaultPageSize = instanceProperties.get(DEFAULT_RESULTS_PAGE_SIZE);
-        ParquetRowWriterFactory.Builder builder = parquetRowWriterBuilder(path, tableProperties).withConf(hadoopConf)
+        ParquetRowWriterFactory.Builder builder = parquetRowWriterBuilder(path, writerSchema(query), tableProperties).withConf(hadoopConf)
                 .withRowGroupSize(Long.parseLong(config.getOrDefault(ROW_GROUP_SIZE, defaultRowGroupSize)))
                 .withPageSize(Integer.parseInt(config.getOrDefault(PAGE_SIZE, defaultPageSize)));
         Optional.ofNullable(config.get(COMPRESSION_CODEC)).ifPresent(builder::withCompressionCodec);
         return builder.build();
+    }
+
+    private Schema writerSchema(QueryOrLeafPartitionQuery query) {
+        return query.getProcessingConfig().narrowToRequestedValueFields(tableProperties.getSchema());
     }
 }

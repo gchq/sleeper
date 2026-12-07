@@ -19,7 +19,7 @@
     <parent>
         <artifactId>aws</artifactId>
         <groupId>sleeper</groupId>
-        <version>0.38.3-SNAPSHOT</version>
+        <version>0.39.1-SNAPSHOT</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -29,6 +29,7 @@
     <modules>
         <module>cdk</module>
         <module>cdk-custom-resources</module>
+        <module>cdk-vpc-check-lambda</module>
         <module>cdk-environment</module>
         <module>build-uptime-lambda</module>
         <module>container-images</module>

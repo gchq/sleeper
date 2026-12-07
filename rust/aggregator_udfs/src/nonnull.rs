@@ -1,20 +1,20 @@
 //! Contains code and functions for implementation of a non-nullable wrapper
 //! for aggregate UDF that may be nullable.
 /*
-* Copyright 2022-2026 Crown Copyright
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*     http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
+ * Copyright 2022-2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 use datafusion::{
     arrow::{
         array::{Array, ArrayRef, BooleanArray},
@@ -28,8 +28,9 @@ use datafusion::{
         sum::sum_udaf,
     },
     logical_expr::{
-        Accumulator, AggregateUDF, AggregateUDFImpl, Documentation, EmitTo, Expr,
-        GroupsAccumulator, ReversedUDAF, SetMonotonicity, Signature, StatisticsArgs,
+        Accumulator, AggregateMetrics, AggregateUDF, AggregateUDFImpl, Documentation, EmitTo, Expr,
+        GroupSelection, GroupsAccumulator, ReversedUDAF, SetMonotonicity, Signature,
+        StatisticsArgs,
         expr::{AggregateFunction, AggregateFunctionParams},
         function::{AccumulatorArgs, AggregateFunctionSimplification, StateFieldsArgs},
         simplify::SimplifyContext,
@@ -38,7 +39,6 @@ use datafusion::{
     scalar::ScalarValue,
 };
 use std::{
-    any::Any,
     hash::{Hash, Hasher},
     sync::{Arc, LazyLock},
 };
@@ -196,10 +196,6 @@ impl Hash for NonNullable {
 }
 
 impl AggregateUDFImpl for NonNullable {
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-
     fn name(&self) -> &str {
         &self.func_name
     }
@@ -225,11 +221,6 @@ impl AggregateUDFImpl for NonNullable {
             field.data_type().clone(),
             false,
         )))
-    }
-
-    /// This aggregation function doesn't contain nullable values.
-    fn is_nullable(&self) -> bool {
-        false
     }
 
     fn state_fields(&self, args: StateFieldsArgs) -> Result<Vec<Arc<Field>>> {
@@ -421,11 +412,9 @@ impl GroupsAccumulator for NonNullableGroupsAccumulator {
         &mut self,
         values: &[ArrayRef],
         group_indices: &[usize],
-        opt_filter: Option<&BooleanArray>,
         total_num_groups: usize,
     ) -> Result<()> {
-        self.0
-            .merge_batch(values, group_indices, opt_filter, total_num_groups)
+        self.0.merge_batch(values, group_indices, total_num_groups)
     }
 
     fn size(&self) -> usize {
@@ -444,8 +433,28 @@ impl GroupsAccumulator for NonNullableGroupsAccumulator {
         self.0.convert_to_state(nullable_check(values)?, opt_filter)
     }
 
-    fn supports_convert_to_state(&self) -> bool {
-        self.0.supports_convert_to_state()
+    fn set_metrics(&mut self, metrics: Arc<dyn AggregateMetrics>) {
+        self.0.set_metrics(metrics);
+    }
+
+    fn evaluate_preserving(&mut self, selection: GroupSelection<'_>) -> Result<ArrayRef> {
+        self.0.evaluate_preserving(selection)
+    }
+
+    fn supports_evaluate_preserving(&self) -> bool {
+        self.0.supports_evaluate_preserving()
+    }
+
+    fn state_preserving(&mut self, selection: GroupSelection<'_>) -> Result<Vec<ArrayRef>> {
+        self.0.state_preserving(selection)
+    }
+
+    fn supports_state_preserving(&self) -> bool {
+        self.0.supports_state_preserving()
+    }
+
+    fn shrink_to_fit(&mut self) {
+        self.0.shrink_to_fit();
     }
 }
 
@@ -472,8 +481,9 @@ mod tests {
             sum::{sum, sum_udaf},
         },
         logical_expr::{
-            Accumulator, AggregateUDFImpl, Documentation, EmitTo, Expr, GroupsAccumulator,
-            ReversedUDAF, SetMonotonicity, Signature, StatisticsArgs, Volatility,
+            Accumulator, AggregateMetric, AggregateMetrics, AggregateUDFImpl, Documentation,
+            EmitTo, Expr, GroupSelection, GroupsAccumulator, ReversedUDAF, SetMonotonicity,
+            Signature, StatisticsArgs, Volatility,
             expr::{AggregateFunction, AggregateFunctionParams, WindowFunctionParams},
             function::{AccumulatorArgs, AggregateFunctionSimplification, StateFieldsArgs},
             lit,
@@ -485,7 +495,6 @@ mod tests {
     use mockall::predicate::*;
     use mockall::*;
     use std::{
-        any::Any,
         collections::HashMap,
         hash::{Hash, Hasher},
         sync::Arc,
@@ -497,7 +506,6 @@ mod tests {
         #[derive(Debug)]
         UDFImpl {}
         impl AggregateUDFImpl for UDFImpl {
-            fn as_any(&self) -> &dyn Any;
             fn name(&self) -> &str;
             fn signature(&self) -> &Signature;
             fn return_type(&self, arg_types: &[DataType]) -> Result<DataType>;
@@ -584,35 +592,33 @@ mod tests {
         UDFGroupAcc{}
         #[allow(clippy::ref_option_ref)]
         impl GroupsAccumulator for UDFGroupAcc{
-            fn update_batch<'a>(
+            fn set_metrics(&mut self, metrics: Arc<dyn AggregateMetrics>);
+            fn update_batch<'a>(&mut self, values: &[ArrayRef], group_indices: &[usize], opt_filter: Option<&'a BooleanArray>, total_num_groups: usize) -> Result<(), DataFusionError>;
+            fn evaluate(&mut self, emit_to: EmitTo) -> Result<ArrayRef>;
+            fn evaluate_preserving<'a>(
                 &mut self,
-                values: &[Arc<dyn Array>],
+                selection: GroupSelection<'a>,
+            ) -> Result<ArrayRef>;
+            fn supports_evaluate_preserving(&self) -> bool;
+            fn state(&mut self, emit_to: EmitTo) -> Result<Vec<ArrayRef>>;
+            fn state_preserving<'a>(
+                &mut self,
+                selection: GroupSelection<'a>,
+            ) -> Result<Vec<ArrayRef>>;
+            fn supports_state_preserving(&self) -> bool;
+            fn merge_batch(
+                &mut self,
+                values: &[ArrayRef],
                 group_indices: &[usize],
-                opt_filter: Option<&'a BooleanArray>,
                 total_num_groups: usize,
-            ) -> Result<(), DataFusionError>;
-            fn evaluate(
-                &mut self,
-                emit_to: EmitTo,
-            ) -> Result<Arc<dyn Array>, DataFusionError>;
-            fn state(
-                &mut self,
-                emit_to: EmitTo,
-            ) -> Result<Vec<Arc<dyn Array>>, DataFusionError>;
-            fn merge_batch<'a>(
-                &mut self,
-                values: &[Arc<dyn Array>],
-                group_indices: &[usize],
-                opt_filter: Option<&'a BooleanArray>,
-                total_num_groups: usize,
-            ) -> Result<(), DataFusionError>;
-            fn size(&self) -> usize;
+            ) -> Result<()>;
             fn convert_to_state<'a>(
                 &self,
                 values: &[ArrayRef],
                 opt_filter: Option<&'a BooleanArray>,
             ) -> Result<Vec<ArrayRef>>;
-            fn supports_convert_to_state(&self) -> bool;
+            fn size(&self) -> usize;
+            fn shrink_to_fit(&mut self);
         }
     }
 
@@ -629,7 +635,6 @@ mod tests {
         let expect_nonnullable = aggregate.func;
         let inner_func = expect_nonnullable
             .inner()
-            .as_any()
             .downcast_ref::<NonNullable>()
             .expect("Inner implementation should be NonNullable")
             .inner
@@ -654,7 +659,6 @@ mod tests {
         let expect_nonnullable = aggregate.func;
         let inner_func = expect_nonnullable
             .inner()
-            .as_any()
             .downcast_ref::<NonNullable>()
             .expect("Inner implementation should be NonNullable")
             .inner
@@ -679,7 +683,6 @@ mod tests {
         let expect_nonnullable = aggregate.func;
         let inner_func = expect_nonnullable
             .inner()
-            .as_any()
             .downcast_ref::<NonNullable>()
             .expect("Inner implementation should be NonNullable")
             .inner
@@ -718,7 +721,6 @@ mod tests {
         let actual = non_nullable(&aggregate);
         let non_nullable = actual
             .inner()
-            .as_any()
             .downcast_ref::<NonNullable>()
             .expect("Inner implementation should be NonNullable");
         let inner_func = non_nullable.inner.clone();
@@ -779,24 +781,6 @@ mod tests {
             DataFusionError::Execution,
             "Null found in array index 1 in an non-nullable aggregation operator. Array datatype is Int64, length 3, logical null count 1, null count 1"
         );
-    }
-
-    #[test]
-    fn should_not_call_as_any() {
-        // Given
-        let mut mock_udf = MockUDFImpl::new();
-        let mock_any = Box::new("test") as Box<dyn Any>;
-        mock_udf.expect_as_any().never().return_const(mock_any);
-        mock_udf.expect_name().return_const("mockudf".to_owned());
-
-        let nonnull = NonNullable::new(Arc::new(mock_udf));
-
-        // When
-        let any = nonnull.as_any();
-
-        // Then
-        any.downcast_ref::<NonNullable>()
-            .expect("couldn't downcast to NonNullable");
     }
 
     #[test]
@@ -906,12 +890,22 @@ mod tests {
     #[test]
     fn is_nullable_should_be_false() {
         // Given
+        let field = Field::new("", DataType::Boolean, true);
+        let field_clone = field.clone();
+
         let mut mock_udf = MockUDFImpl::new();
         mock_udf.expect_name().return_const("mockudf".to_owned());
+        mock_udf
+            .expect_return_field()
+            .once()
+            .return_once(move |_| Result::Ok(Arc::new(field_clone)));
         let nonnull = NonNullable::new(Arc::new(mock_udf));
 
         // When
-        let f = nonnull.is_nullable();
+        let f = nonnull
+            .return_field(&[Arc::new(field.clone())])
+            .expect("should return a field")
+            .is_nullable();
 
         // Then
         assert!(!f);
@@ -1112,7 +1106,6 @@ mod tests {
         {
             let nonnull = func
                 .inner()
-                .as_any()
                 .downcast_ref::<NonNullable>()
                 .expect("Should be a nonnullable intance");
 
@@ -1503,11 +1496,11 @@ mod tests {
         mock_group_acc
             .expect_merge_batch()
             .once()
-            .return_once(|_, _, _, _| Ok(()));
+            .return_once(|_, _, _| Ok(()));
         let mut group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
 
         // When
-        let _ = group_acc.merge_batch(&[], &[], None, 1);
+        let _ = group_acc.merge_batch(&[], &[], 1);
 
         // Then - test will panic if inner mock object not called the correct number of times
     }
@@ -1560,20 +1553,166 @@ mod tests {
         assert!(result.is_err());
     }
 
+    /// Minimal [`AggregateMetrics`] implementation for testing metrics pass-through.
+    #[derive(Debug)]
+    struct TestMetrics;
+
+    impl AggregateMetrics for TestMetrics {
+        fn metric(&self, _subphase: &'static str) -> Arc<dyn AggregateMetric> {
+            unimplemented!("not called in tests")
+        }
+    }
+
     #[test]
-    fn groups_accumulator_should_call_supports_convert_to_state_return_true() {
+    fn groups_accumulator_should_call_set_metrics() {
+        // Given
+        let mut mock_group_acc = MockUDFGroupAcc::new();
+        mock_group_acc.expect_set_metrics().once().return_const(());
+        let mut group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
+
+        // When
+        group_acc.set_metrics(Arc::new(TestMetrics));
+
+        // Then - test will panic if inner mock object not called the correct number of times
+    }
+
+    #[test]
+    fn groups_accumulator_should_call_evaluate_preserving() {
         // Given
         let mut mock_group_acc = MockUDFGroupAcc::new();
         mock_group_acc
-            .expect_supports_convert_to_state()
+            .expect_evaluate_preserving()
+            .once()
+            .return_once(|_| Ok(Arc::new(Int64Builder::new().finish())));
+        let mut group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
+
+        // When
+        let result = group_acc.evaluate_preserving(GroupSelection::all(0));
+
+        // Then
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn groups_accumulator_should_propagate_evaluate_preserving_error() {
+        // Given
+        let mut mock_group_acc = MockUDFGroupAcc::new();
+        mock_group_acc
+            .expect_evaluate_preserving()
+            .once()
+            .return_once(|_| internal_err!("inner failure"));
+        let mut group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
+
+        // When
+        let result = group_acc.evaluate_preserving(GroupSelection::all(0));
+
+        // Then
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn groups_accumulator_should_call_supports_evaluate_preserving_true() {
+        // Given
+        let mut mock_group_acc = MockUDFGroupAcc::new();
+        mock_group_acc
+            .expect_supports_evaluate_preserving()
             .once()
             .return_const(true);
         let group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
 
+        // When / Then
+        assert!(group_acc.supports_evaluate_preserving());
+    }
+
+    #[test]
+    fn groups_accumulator_should_call_supports_evaluate_preserving_false() {
+        // Given
+        let mut mock_group_acc = MockUDFGroupAcc::new();
+        mock_group_acc
+            .expect_supports_evaluate_preserving()
+            .once()
+            .return_const(false);
+        let group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
+
+        // When / Then
+        assert!(!group_acc.supports_evaluate_preserving());
+    }
+
+    #[test]
+    fn groups_accumulator_should_call_state_preserving() {
+        // Given
+        let mut mock_group_acc = MockUDFGroupAcc::new();
+        mock_group_acc
+            .expect_state_preserving()
+            .once()
+            .return_once(|_| Ok(vec![]));
+        let mut group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
+
         // When
-        let result = group_acc.supports_convert_to_state();
+        let result = group_acc.state_preserving(GroupSelection::all(0));
 
         // Then
-        assert!(result);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn groups_accumulator_should_propagate_state_preserving_error() {
+        // Given
+        let mut mock_group_acc = MockUDFGroupAcc::new();
+        mock_group_acc
+            .expect_state_preserving()
+            .once()
+            .return_once(|_| internal_err!("inner failure"));
+        let mut group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
+
+        // When
+        let result = group_acc.state_preserving(GroupSelection::all(0));
+
+        // Then
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn groups_accumulator_should_call_supports_state_preserving_true() {
+        // Given
+        let mut mock_group_acc = MockUDFGroupAcc::new();
+        mock_group_acc
+            .expect_supports_state_preserving()
+            .once()
+            .return_const(true);
+        let group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
+
+        // When / Then
+        assert!(group_acc.supports_state_preserving());
+    }
+
+    #[test]
+    fn groups_accumulator_should_call_supports_state_preserving_false() {
+        // Given
+        let mut mock_group_acc = MockUDFGroupAcc::new();
+        mock_group_acc
+            .expect_supports_state_preserving()
+            .once()
+            .return_const(false);
+        let group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
+
+        // When / Then
+        assert!(!group_acc.supports_state_preserving());
+    }
+
+    #[test]
+    fn groups_accumulator_should_call_shrink_to_fit() {
+        // Given
+        let mut mock_group_acc = MockUDFGroupAcc::new();
+        mock_group_acc
+            .expect_shrink_to_fit()
+            .once()
+            .return_const(());
+        let mut group_acc = NonNullableGroupsAccumulator(Box::new(mock_group_acc));
+
+        // When
+        group_acc.shrink_to_fit();
+
+        // Then - test will panic if inner mock object not called the correct number of times
     }
 }

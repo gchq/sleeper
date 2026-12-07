@@ -17,7 +17,6 @@ FROM ${DEPENDENCIES_IMAGE}
 
 RUN apt-get update && apt-get install -y \
     java-21-amazon-corretto-jdk \
-    maven \
     git \
     python3 \
     python3-pip \
@@ -28,9 +27,7 @@ RUN apt-get update && apt-get install -y \
     sudo \
     rsync \
     # Rust build time dependencies
-    build-essential pkg-config libssl-dev \
-    # Clang installation dependencies
-    lsb-release wget software-properties-common gnupg \
+    build-essential pkg-config libssl-dev clang-20 \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Trivy for vulnerability scanning
@@ -41,12 +38,18 @@ RUN apt-get update && apt-get install -y \
     trivy \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Clang 20
-RUN wget -qO- https://apt.llvm.org/llvm.sh | bash -s -- 20 \
-    && rm -rf /var/lib/apt/lists/*
-
 # VS Code Java extension requires Java 21, so we install that but set the preferred version to match AWS EMR.
 RUN update-java-alternatives --set java-17-amazon-corretto
+
+# Pre-fetch Maven with the wrapper.
+# Requires a maven-wrapper build context set to the directory in the Git repository containing the Maven project.
+# We usually mount ~/.m2 from the host to persist the Maven cache, so we create a separate cache directory for this, and
+# make it writable for when the Maven version changes. MAVEN_USER_HOME is only used by the wrapper.
+ENV MAVEN_USER_HOME=/maven
+RUN --mount=type=bind,from=maven-wrapper,source=mvnw,target=/tmp/maven-wrapper/mvnw \
+    --mount=type=bind,from=maven-wrapper,source=.mvn/wrapper,target=/tmp/maven-wrapper/.mvn/wrapper \
+    /tmp/maven-wrapper/mvnw --version \
+    && chmod -R a+rwX $MAVEN_USER_HOME
 
 # Install Rust
 # Change install location because the default is in the home directory, which is overwritten by Dev Containers.
@@ -78,7 +81,9 @@ RUN chmod -R a+rw $CARGO_HOME
 # Create non-root user
 RUN adduser --disabled-password --gecos "" sleeper \
     && usermod -aG sudo,docker,rust sleeper \
-    && passwd -d sleeper
+    && passwd -d sleeper \
+    && echo "sleeper ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/sleeper \
+    && chmod 0440 /etc/sudoers.d/sleeper
 USER sleeper
 
 # Set command line prompt to show you're in the builder Docker container

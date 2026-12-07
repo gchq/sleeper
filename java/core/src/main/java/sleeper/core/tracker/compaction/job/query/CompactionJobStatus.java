@@ -78,23 +78,26 @@ public class CompactionJobStatus {
     }
 
     /**
-     * Creates a list of compaction job statuses from a stream of status update records held in a tracker.
+     * Creates a list of compaction job statuses from a stream of status update records held in a tracker, where all
+     * records for each job are consecutive. Jobs are returned in the order they occur in the input.
      *
-     * @param  records the records held in the tracker
+     * @param  records the records held in the tracker, grouped by job
      * @return         the compaction job statuses
      */
     public static List<CompactionJobStatus> listFrom(Stream<JobStatusUpdateRecord> records) {
-        return streamFrom(records).toList();
+        return streamFromRecordsGroupedByJob(records).toList();
     }
 
     /**
-     * Reads compaction job statuses from a stream of status update records held in a tracker.
+     * Reads compaction job statuses from a stream of status update records held in a tracker, where all records for
+     * each job are consecutive. Only the records for one job are held in memory at a time. Jobs are returned in the
+     * order they occur in the input.
      *
-     * @param  records the records held in the tracker
+     * @param  records the records held in the tracker, grouped by job
      * @return         the compaction job statuses
      */
-    public static Stream<CompactionJobStatus> streamFrom(Stream<JobStatusUpdateRecord> records) {
-        return JobStatusUpdates.streamFrom(records)
+    public static Stream<CompactionJobStatus> streamFromRecordsGroupedByJob(Stream<JobStatusUpdateRecord> records) {
+        return JobStatusUpdates.streamFromRecordsGroupedByJob(records)
                 .map(CompactionJobStatus::from);
     }
 
@@ -223,12 +226,30 @@ public class CompactionJobStatus {
      */
     public boolean isInPeriod(Instant windowStartTime, Instant windowEndTime) {
         TimeWindowQuery timeWindowQuery = new TimeWindowQuery(windowStartTime, windowEndTime);
+        Instant firstUpdateTime = getFirstUpdateTime();
         if (isUnstartedOrInProgress()) {
-            return timeWindowQuery.isUnfinishedJobInWindow(createUpdateTime);
+            return timeWindowQuery.isUnfinishedJobInWindow(firstUpdateTime);
         } else {
             return timeWindowQuery.isFinishedJobInWindow(
-                    createUpdateTime, jobRuns.lastTime().orElseThrow());
+                    firstUpdateTime, jobRuns.lastTime().orElseThrow());
         }
+    }
+
+    /**
+     * Retrieves the time of the first status update for the job. This is the time the job was created, unless the
+     * created update is not present in the tracker, in which case it is the first update in any run of the job.
+     *
+     * @return the time of the first status update
+     */
+    private Instant getFirstUpdateTime() {
+        if (createUpdateTime != null) {
+            return createUpdateTime;
+        }
+        return jobRuns.firstTime().orElseThrow();
+    }
+
+    public Instant getLastUpdateTime() {
+        return jobRuns.lastTime().orElse(createUpdateTime);
     }
 
     public List<CompactionJobRun> getRunsLatestFirst() {
@@ -243,7 +264,7 @@ public class CompactionJobStatus {
      * A builder for compaction job statuses. Note that this will usually only be used internally in this class,
      * mapping from {@link JobStatusUpdateRecord} objects.
      *
-     * @see CompactionJobStatus#streamFrom
+     * @see CompactionJobStatus#streamFromRecordsGroupedByJob
      * @see CompactionJobStatus#listFrom
      */
     public static final class Builder {

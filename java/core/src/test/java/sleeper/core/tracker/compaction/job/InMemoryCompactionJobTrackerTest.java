@@ -207,18 +207,18 @@ class InMemoryCompactionJobTrackerTest {
         void shouldGetMultipleJobs() {
             // Given
             Instant time1 = Instant.parse("2023-03-29T12:27:42Z");
-            CompactionJobCreatedEvent job1 = addCreatedJob(time1);
+            CompactionJobCreatedEvent job2 = addCreatedJob("job-2", time1);
             Instant time2 = Instant.parse("2023-03-29T12:27:43Z");
-            CompactionJobCreatedEvent job2 = addCreatedJob(time2);
+            CompactionJobCreatedEvent job3 = addCreatedJob("job-3", time2);
             Instant time3 = Instant.parse("2023-03-29T12:27:44Z");
-            CompactionJobCreatedEvent job3 = addCreatedJob(time3);
+            CompactionJobCreatedEvent job1 = addCreatedJob("job-1", time3);
 
             // When / Then
             assertThat(tracker.getAllJobs(tableId))
                     .containsExactly(
-                            compactionJobCreated(job3, time3),
-                            compactionJobCreated(job2, time2),
-                            compactionJobCreated(job1, time1));
+                            compactionJobCreated(job1, time3),
+                            compactionJobCreated(job2, time1),
+                            compactionJobCreated(job3, time2));
         }
 
         @Test
@@ -494,6 +494,18 @@ class InMemoryCompactionJobTrackerTest {
 
     private CompactionJobCreatedEvent addCreatedJob(Instant createdTime) {
         CompactionJobCreatedEvent job = defaultJob();
+        tracker.fixUpdateTime(createdTime);
+        tracker.jobCreated(job);
+        return job;
+    }
+
+    private CompactionJobCreatedEvent addCreatedJob(String jobId, Instant createdTime) {
+        CompactionJobCreatedEvent job = CompactionJobCreatedEvent.builder()
+                .jobId(jobId)
+                .tableId(tableId)
+                .partitionId("root")
+                .inputFilesCount(1)
+                .build();
         tracker.fixUpdateTime(createdTime);
         tracker.jobCreated(job);
         return job;

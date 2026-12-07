@@ -36,6 +36,7 @@ import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.model.SleeperInternalCdkApp;
 import sleeper.systemtest.configuration.SystemTestProperties;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.ACCOUNT;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.REGION;
 import static sleeper.core.properties.instance.CommonProperty.ID;
@@ -87,9 +88,9 @@ public class SleeperDemonstrationCdkApp extends Stack {
                 .analyticsReporting(false)
                 .build());
 
-        try (S3Client s3Client = S3Client.create();
-                EcrClient ecrClient = EcrClient.create();
-                DynamoDbClient dynamoClient = DynamoDbClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                EcrClient ecrClient = buildAwsV2Client(EcrClient.builder());
+                DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder())) {
             SleeperInstanceProps props = SleeperInstanceProps.builderFromContext(app, s3Client, ecrClient, dynamoClient)
                     .sleeperCdkApp(SleeperInternalCdkApp.DEMONSTRATION)
                     .build();

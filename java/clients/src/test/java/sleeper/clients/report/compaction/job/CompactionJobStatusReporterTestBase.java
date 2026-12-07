@@ -31,10 +31,11 @@ import sleeper.core.tracker.job.run.RowsProcessed;
 import java.io.PrintStream;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static sleeper.clients.report.StatusReporterTestHelper.job;
 import static sleeper.clients.report.StatusReporterTestHelper.task;
@@ -56,6 +57,21 @@ public abstract class CompactionJobStatusReporterTestBase {
 
     protected static String partition(String letter) {
         return exampleUUID("partn", letter);
+    }
+
+    /**
+     * Orders compaction job statuses as they would be returned from the compaction job tracker, sorted by job ID. This
+     * is the order returned by both the DynamoDB tracker and the in-memory tracker, verified in QueryAllCompactionJobsIT
+     * and InMemoryCompactionJobTrackerTest. The compaction job status reports do not reorder jobs, so this is the order
+     * they are reported in.
+     *
+     * @param  statuses the statuses
+     * @return          the statuses in the order they would be returned from the tracker
+     */
+    protected static List<CompactionJobStatus> inTrackerOrder(CompactionJobStatus... statuses) {
+        return Stream.of(statuses)
+                .sorted(Comparator.comparing(CompactionJobStatus::getJobId))
+                .toList();
     }
 
     protected static List<CompactionJobStatus> mixedJobStatuses() {
@@ -100,7 +116,7 @@ public abstract class CompactionJobStatusReporterTestBase {
                 jobRunOnTask(task(1),
                         compactionStartedStatus(Instant.parse("2022-09-22T13:34:12.001Z")),
                         compactionCommittedStatus(Instant.parse("2022-09-22T13:36:12.001Z"))));
-        return Arrays.asList(status6, status5, status4, status3, status2, status1);
+        return inTrackerOrder(status6, status5, status4, status3, status2, status1);
     }
 
     protected static List<CompactionJobStatus> mixedUnfinishedJobStatuses() {
@@ -138,7 +154,7 @@ public abstract class CompactionJobStatusReporterTestBase {
                         Instant.parse("2022-10-12T10:01:00.001Z"), Duration.ofSeconds(30), 300L, 150L),
                         Instant.parse("2022-10-12T10:01:45.001Z")));
 
-        return List.of(twoFinishedRunsOneInProgress, failedThenInProgress, succeededThenFailed);
+        return inTrackerOrder(twoFinishedRunsOneInProgress, failedThenInProgress, succeededThenFailed);
     }
 
     protected static List<CompactionJobStatus> jobsWithLargeAndDecimalStatistics() {
@@ -156,7 +172,7 @@ public abstract class CompactionJobStatusReporterTestBase {
         Instant startedTime2 = Instant.parse("2022-10-13T12:01:10.000Z");
         Instant committedTime2 = Instant.parse("2022-10-13T14:01:30.000Z");
 
-        return Arrays.asList(
+        return inTrackerOrder(
                 compactionJobCreated(job2, creationTime2, finishedCompactionRun("task-id",
                         summary(startedTime2, Duration.ofHours(2), 1000600, 500300),
                         committedTime2)),

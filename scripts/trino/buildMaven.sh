@@ -40,8 +40,8 @@ echo "--------------------------------------------------------------------------
 echo "Started at $(recorded_time_str "$START_TIME")"
 
 pushd "$MAVEN_MODULE_DIR"
-VERSION=$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)
-mvn "${MAVEN_PARAMS[@]}"
+VERSION=$(../mvnw -q -DforceStdout help:evaluate -Dexpression=project.version)
+../mvnw "${MAVEN_PARAMS[@]}"
 popd
 
 mkdir -p "$JARS_DIR"

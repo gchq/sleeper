@@ -27,7 +27,8 @@ import sleeper.core.properties.table.TableProperties;
 import static sleeper.core.properties.PropertiesUtils.loadProperties;
 
 /**
- * Allows readers to be created for partitions of the Spark DataFrame.
+ * Allows readers to be created for partitions of the Spark DataFrame. Only columnar reads are supported as the Spark
+ * integration always uses DataFusion to read the data.
  *
  * This class will be shipped to the Spark executors for execution, and hence needs to be Serializable.
  * For this reason, the instance and table properties are stored internally as {@link String}s.
@@ -52,9 +53,7 @@ public class SleeperPartitionReaderFactory implements PartitionReaderFactory {
 
     @Override
     public PartitionReader<InternalRow> createReader(InputPartition partition) {
-        InstanceProperties instanceProperties = InstanceProperties.createWithoutValidation(loadProperties(instancePropertiesAsString));
-        TableProperties tableProperties = new TableProperties(instanceProperties, loadProperties(tablePropertiesAsString));
-        return new SleeperRowPartitionReader(instanceProperties, tableProperties, partition);
+        throw new UnsupportedOperationException("Row-based reads are not supported; use createColumnarReader instead");
     }
 
     @Override

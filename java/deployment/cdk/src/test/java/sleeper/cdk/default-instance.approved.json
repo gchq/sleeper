@@ -4515,6 +4515,17 @@
             ]
           }
         },
+        "VpcCheckLambdaCurrentVersion75EDC33F93b561b586bec876e07314519c7d9973": {
+          "Type": "AWS::Lambda::Version",
+          "Metadata": {
+            "aws:cdk:do-not-refactor": true
+          },
+          "Properties": {
+            "FunctionName": {
+              "Ref": "VpcCheckLambda1278DA75"
+            }
+          }
+        },
         "VpcCustomResourceProviderframeworkonEventA10A7F3E": {
           "Type": "AWS::Lambda::Function",
           "DependsOn": [
@@ -4541,7 +4552,7 @@
             "Environment": {
               "Variables": {
                 "USER_ON_EVENT_FUNCTION_ARN": {
-                  "Ref": "VpcCheckLambdaCurrentVersion75EDC33Fde21e44459b637c3714e7e7042a662c0"
+                  "Ref": "VpcCheckLambdaCurrentVersion75EDC33F93b561b586bec876e07314519c7d9973"
                 }
               }
             },
@@ -4625,11 +4636,11 @@
                 "Ref": "referencetoTestInstanceLoggingNestedStackLoggingNestedStackResourceF6F78B9BOutputsTestInstanceLoggingvpccheck75B1AA4CRef"
               }
             },
-            "Handler": "sleeper.cdk.custom.VpcCheckLambda::handleEvent",
+            "Handler": "sleeper.cdk.vpc.check.VpcCheckLambda::handleEvent",
             "Code": {
-              "S3ObjectVersion": "cdk-custom-resources-test-version",
+              "S3ObjectVersion": "cdk-vpc-check-lambda-test-version",
               "S3Bucket": "sleeper-test-instance-jars-test-account",
-              "S3Key": "cdk-custom-resources-1.2.3.jar"
+              "S3Key": "cdk-vpc-check-lambda-1.2.3.jar"
             },
             "Tags": [
               {
@@ -4643,17 +4654,6 @@
             ]
           }
         },
-        "VpcCheckLambdaCurrentVersion75EDC33Fde21e44459b637c3714e7e7042a662c0": {
-          "Type": "AWS::Lambda::Version",
-          "Metadata": {
-            "aws:cdk:do-not-refactor": true
-          },
-          "Properties": {
-            "FunctionName": {
-              "Ref": "VpcCheckLambda1278DA75"
-            }
-          }
-        },
         "VpcCustomResourceProviderframeworkonEventServiceRoleDefaultPolicyB3561E00": {
           "Type": "AWS::IAM::Policy",
           "Properties": {
@@ -4665,14 +4665,14 @@
                   "Action": "lambda:InvokeFunction",
                   "Effect": "Allow",
                   "Resource": {
-                    "Ref": "VpcCheckLambdaCurrentVersion75EDC33Fde21e44459b637c3714e7e7042a662c0"
+                    "Ref": "VpcCheckLambdaCurrentVersion75EDC33F93b561b586bec876e07314519c7d9973"
                   }
                 },
                 {
                   "Action": "lambda:GetFunction",
                   "Effect": "Allow",
                   "Resource": {
-                    "Ref": "VpcCheckLambdaCurrentVersion75EDC33Fde21e44459b637c3714e7e7042a662c0"
+                    "Ref": "VpcCheckLambdaCurrentVersion75EDC33F93b561b586bec876e07314519c7d9973"
                   }
                 }
               ]
@@ -15825,7 +15825,7 @@
               "Enabled": true
             },
             "Type": "Spark",
-            "Architecture": "X86_64",
+            "Architecture": "ARM64",
             "InitialCapacity": [],
             "AutoStopConfiguration": {
               "Enabled": true,
@@ -22782,6 +22782,43 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "Action": [
+                    "s3:GetObject*",
+                    "s3:GetBucket*",
+                    "s3:List*",
+                    "s3:DeleteObject*",
+                    "s3:PutObject",
+                    "s3:PutObjectLegalHold",
+                    "s3:PutObjectRetention",
+                    "s3:PutObjectTagging",
+                    "s3:PutObjectVersionTagging",
+                    "s3:Abort*"
+                  ],
+                  "Effect": "Allow",
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "QueryResultsBucketA33A3E24",
+                        "Arn"
+                      ]
+                    },
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          {
+                            "Fn::GetAtt": [
+                              "QueryResultsBucketA33A3E24",
+                              "Arn"
+                            ]
+                          },
+                          "/*"
+                        ]
+                      ]
+                    }
+                  ]
                 }
               ]
             },
@@ -23048,47 +23085,6 @@
             ]
           }
         },
-        "QueryExecutorLambdaServiceRoleA47BCEB3": {
-          "Type": "AWS::IAM::Role",
-          "Properties": {
-            "ManagedPolicyArns": [
-              {
-                "Fn::Join": [
-                  "",
-                  [
-                    "arn:",
-                    {
-                      "Ref": "AWS::Partition"
-                    },
-                    ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-                  ]
-                ]
-              }
-            ],
-            "AssumeRolePolicyDocument": {
-              "Version": "2012-10-17",
-              "Statement": [
-                {
-                  "Action": "sts:AssumeRole",
-                  "Effect": "Allow",
-                  "Principal": {
-                    "Service": "lambda.amazonaws.com"
-                  }
-                }
-              ]
-            },
-            "Tags": [
-              {
-                "Key": "DeploymentStack",
-                "Value": "Query"
-              },
-              {
-                "Key": "InstanceID",
-                "Value": "test-instance"
-              }
-            ]
-          }
-        },
         "QueryResultsBucketA33A3E24": {
           "Type": "AWS::S3::Bucket",
           "DeletionPolicy": "Retain",
@@ -23115,6 +23111,47 @@
                 {
                   "ExpirationInDays": 7,
                   "Status": "Enabled"
+                }
+              ]
+            },
+            "Tags": [
+              {
+                "Key": "DeploymentStack",
+                "Value": "Query"
+              },
+              {
+                "Key": "InstanceID",
+                "Value": "test-instance"
+              }
+            ]
+          }
+        },
+        "QueryExecutorLambdaServiceRoleA47BCEB3": {
+          "Type": "AWS::IAM::Role",
+          "Properties": {
+            "ManagedPolicyArns": [
+              {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition"
+                    },
+                    ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+                  ]
+                ]
+              }
+            ],
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Action": "sts:AssumeRole",
+                  "Effect": "Allow",
+                  "Principal": {
+                    "Service": "lambda.amazonaws.com"
+                  }
                 }
               ]
             },

@@ -43,6 +43,10 @@
             <outputDirectory>scripts/utility</outputDirectory>
         </fileSet>
         <fileSet>
+            <directory>${project.basedir}/../../scripts/maintenance</directory>
+            <outputDirectory>scripts/maintenance</outputDirectory>
+        </fileSet>
+        <fileSet>
             <directory>${project.basedir}/../../scripts/templates</directory>
             <outputDirectory>./scripts/templates</outputDirectory>
         </fileSet>
@@ -266,6 +270,13 @@
             </source>
             <outputDirectory>scripts/jars</outputDirectory>
             <destName>cdk-custom-resources-${project.version}.jar</destName>
+        </file>
+        <file>
+            <source>
+                ${project.basedir}/../deployment/cdk-vpc-check-lambda/target/cdk-vpc-check-lambda-${project.version}-utility.jar
+            </source>
+            <outputDirectory>scripts/jars</outputDirectory>
+            <destName>cdk-vpc-check-lambda-${project.version}.jar</destName>
         </file>
         <file>
             <source>
