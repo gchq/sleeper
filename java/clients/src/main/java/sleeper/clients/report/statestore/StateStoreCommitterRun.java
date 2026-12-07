@@ -74,6 +74,23 @@ public class StateStoreCommitterRun {
                 .max(Comparator.naturalOrder());
     }
 
+    /**
+     * Creates a view of this run that only includes commits to the given Sleeper table.
+     *
+     * @param  tableId the Sleeper table ID
+     * @return         the run with only commits to the given table
+     */
+    public StateStoreCommitterRun forTable(String tableId) {
+        return builder()
+                .logStream(logStream)
+                .start(start)
+                .finish(finish)
+                .commits(commits.stream()
+                        .filter(commit -> tableId.equals(commit.getTableId()))
+                        .toList())
+                .build();
+    }
+
     public String getLogStream() {
         return logStream;
     }

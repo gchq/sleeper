@@ -27,6 +27,7 @@ import sleeper.trino.remotesleeperconnection.HadoopConfigurationProviderForDeplo
 import sleeper.trino.remotesleeperconnection.SleeperConnectionAsTrino;
 
 import static io.airlift.configuration.ConfigBinder.configBinder;
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 
 /**
  * The Guice module configuration. This is used by Guice to create singleton classes and bind the sleeper.properties
@@ -62,9 +63,9 @@ public class SleeperModule implements Module {
         //        binder.bind(S3AsyncClient.class).toInstance(s3AsyncClient);
         // This does not appear to offer any performance improvements. Note that an additional Maven dependency
         // is required to support this.
-        binder.bind(S3Client.class).toInstance(S3Client.create());
-        binder.bind(S3AsyncClient.class).toInstance(S3AsyncClient.create());
-        binder.bind(DynamoDbClient.class).toInstance(DynamoDbClient.create());
+        binder.bind(S3Client.class).toInstance(buildAwsV2Client(S3Client.builder()));
+        binder.bind(S3AsyncClient.class).toInstance(buildAwsV2Client(S3AsyncClient.builder()));
+        binder.bind(DynamoDbClient.class).toInstance(buildAwsV2Client(DynamoDbClient.builder()));
 
         // Bind the Hadoop configuration provider which is used when reading and writing Parquet files to S3
         binder.bind(HadoopConfigurationProvider.class).toInstance(new HadoopConfigurationProviderForDeployedS3Instance());

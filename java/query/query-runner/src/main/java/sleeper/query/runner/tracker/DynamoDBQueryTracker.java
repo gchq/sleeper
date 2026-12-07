@@ -54,6 +54,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.QUERY_TRACKER_TABLE_NAME;
 import static sleeper.core.properties.instance.QueryProperty.QUERY_TRACKER_ITEM_TTL_IN_DAYS;
 
@@ -99,7 +100,7 @@ public class DynamoDBQueryTracker implements QueryStatusReportListener, QueryTra
         this.trackerTableName = destinationConfig.get(QUERY_TRACKER_TABLE_NAME.getPropertyName());
         String ttl = destinationConfig.get(QUERY_TRACKER_ITEM_TTL_IN_DAYS.getPropertyName());
         this.queryTrackerTTL = Long.parseLong(ttl != null ? ttl : QUERY_TRACKER_ITEM_TTL_IN_DAYS.getDefaultValue());
-        this.dynamoClient = DynamoDbClient.create();
+        this.dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
         this.transactionConflictBackoff = new ExponentialBackoffWithJitter(TRANSACTION_CONFLICT_WAIT_RANGE);
     }
 

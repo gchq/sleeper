@@ -39,6 +39,7 @@ import sleeper.statestore.transactionlog.snapshots.DynamoDBTransactionLogSnapsho
 import java.util.List;
 import java.util.Map;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.configuration.utils.BucketUtils.deleteAllObjectsInBucketWithPrefix;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.DATA_BUCKET;
@@ -57,7 +58,10 @@ public class TableDefinerLambda extends AbstractCustomResourceHandler {
     private final String bucketName;
 
     public TableDefinerLambda() {
-        this(S3Client.create(), DynamoDbClient.create(), System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
+        this(
+                buildAwsV2Client(S3Client.builder()),
+                buildAwsV2Client(DynamoDbClient.builder()),
+                System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
     }
 
     public TableDefinerLambda(S3Client s3Client, DynamoDbClient dynamoClient, String bucketName) {

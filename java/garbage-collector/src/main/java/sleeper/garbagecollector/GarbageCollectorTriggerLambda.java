@@ -35,6 +35,7 @@ import sleeper.invoke.tables.InvokeForTables;
 
 import java.time.Instant;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.GARBAGE_COLLECTOR_QUEUE_URL;
 import static sleeper.core.properties.instance.GarbageCollectionProperty.GARBAGE_COLLECT_OFFLINE_TABLES;
@@ -45,14 +46,14 @@ import static sleeper.core.properties.instance.GarbageCollectionProperty.GARBAGE
 public class GarbageCollectorTriggerLambda implements RequestHandler<ScheduledEvent, Void> {
     private static final Logger LOGGER = LoggerFactory.getLogger(GarbageCollectorTriggerLambda.class);
 
-    private final DynamoDbClient dynamoClient = DynamoDbClient.create();
-    private final SqsClient sqsClient = SqsClient.create();
+    private final DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
+    private final SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
     private final InstanceProperties instanceProperties;
     private final PropertiesReloader propertiesReloader;
 
     public GarbageCollectorTriggerLambda() {
         String configBucketName = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
-        S3Client s3Client = S3Client.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
         instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, configBucketName);
         propertiesReloader = S3PropertiesReloader.ifConfigured(s3Client, instanceProperties);
     }

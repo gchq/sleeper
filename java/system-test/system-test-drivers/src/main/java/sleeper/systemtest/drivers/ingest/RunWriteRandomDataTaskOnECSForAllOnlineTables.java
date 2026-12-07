@@ -35,6 +35,8 @@ import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.List;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 public class RunWriteRandomDataTaskOnECSForAllOnlineTables {
     private static final Logger LOGGER = LoggerFactory.getLogger(RunWriteRandomDataTaskOnECSForAllOnlineTables.class);
 
@@ -76,10 +78,10 @@ public class RunWriteRandomDataTaskOnECSForAllOnlineTables {
         String instanceId = args[0];
 
         try (
-                S3Client s3Client = S3Client.create();
-                DynamoDbClient dynamoClient = DynamoDbClient.create();
-                EcsClient ecsClient = EcsClient.create();
-                StsClient stsClient = StsClient.create()) {
+                S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
+                EcsClient ecsClient = buildAwsV2Client(EcsClient.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
             String accountName = stsClient.getCallerIdentity().account();
             SystemTestProperties systemTestProperties = SystemTestProperties.loadFromS3GivenAccountAndInstanceId(s3Client, accountName, instanceId);
 

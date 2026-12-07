@@ -46,10 +46,13 @@ public class StateStoreCommitterRuns {
     }
 
     /**
-     * Indexes runs of the state store committer according to which Sleeper tables were included in that run.
+     * Indexes runs of the state store committer according to which Sleeper tables were included in that run. If a run
+     * commits to multiple Sleeper tables, it is split into views so that each index entry only includes commits for
+     * that table.
      *
      * @param  runs the state store committer runs
-     * @return      a map from Sleeper table ID to runs that committed to that table
+     * @return      a map from Sleeper table ID to runs that committed to that table, only including commits to that
+     *              table
      */
     public static Map<String, List<StateStoreCommitterRun>> indexRunsByTableId(List<StateStoreCommitterRun> runs) {
         Map<String, List<StateStoreCommitterRun>> runsByTableId = new HashMap<>();
@@ -59,7 +62,7 @@ public class StateStoreCommitterRuns {
                     .collect(toSet());
             for (String tableId : tableIds) {
                 runsByTableId.computeIfAbsent(tableId, id -> new ArrayList<>())
-                        .add(run);
+                        .add(run.forTable(tableId));
             }
         }
         return runsByTableId;

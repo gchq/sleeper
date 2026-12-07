@@ -114,7 +114,7 @@
         OkHttp, as a dependency of Spark, declares an old version of Kotlin with vulnerabilities.
         Managed from a conflict.
         -->
-        <kotlin.version>2.4.21</kotlin.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <!--
         OkHttp, as a dependency of Spark, declares an old version of Okio with vulnerabilities.
         Managed from a conflict within Spark, and with Trino.
@@ -124,7 +124,7 @@
         Spark declares an old version of RoaringBitmap with vulnerabilities. We have upgraded the version
         ahead of the Spark version to address detected vulnerabilities.
         -->
-        <roaringbitmap.version>1.6.30</roaringbitmap.version>
+        <roaringbitmap.version>1.6.31</roaringbitmap.version>
         <!-- Trino testing declares an old version. Managed from 1.2.3. -->
         <!-- jungrapht-visualization-samples also declares an old version, which is a dependency of the build module. -->
         <logback.version>1.6.8</logback.version>
@@ -141,7 +141,7 @@
         Spark and Hadoop disagree on the version of Dropwizard Metrics to use.
         -->
         <dropwizard-metrics-4.version>4.2.40</dropwizard-metrics-4.version>
-        <aws-java-sdk-v2.version>2.59.11</aws-java-sdk-v2.version>
+        <aws-java-sdk-v2.version>2.59.13</aws-java-sdk-v2.version>
         <!--
         EMR Serverless has a version of the AWS SDK built into it that we can't easily change.
         It's not compatible with the latest version, so we match the version that it provides.
@@ -206,6 +206,7 @@
         <slf4j.version>2.0.20</slf4j.version>
         <reload4j.version>1.2.26</reload4j.version>
         <aspectj.version>1.9.27</aspectj.version>
+        <allure.version>3.1.1</allure.version>
         <pty4j.version>0.14.0</pty4j.version>
         <java-websocket.version>1.6.0</java-websocket.version>
         <bouncycastle.version>1.87</bouncycastle.version>
@@ -233,7 +234,7 @@
         <jnr.ffi.version>2.3.7</jnr.ffi.version>
         <scijava.native.version>2.5.0</scijava.native.version>
         <docker-java.version>3.7.1</docker-java.version>
-        <jib.version>0.28.2</jib.version>
+        <jib.version>0.28.3</jib.version>
         <asm.version>9.11.1</asm.version>
         <!-- We match the version of Fabric8 used by Spark -->
         <fabric8.version>6.7.2</fabric8.version>
@@ -283,7 +284,7 @@
         <go-offline.plugin.version>1.2.8</go-offline.plugin.version>
         <dependency-check.plugin.version>13.0.0</dependency-check.plugin.version>
         <site.plugin.version>3.22.0</site.plugin.version>
-        <exec.plugin.version>3.7.0</exec.plugin.version>
+        <exec.plugin.version>3.8.0</exec.plugin.version>
         <resources.plugin.version>3.5.0</resources.plugin.version>
         <deploy.plugin.version>3.2.0</deploy.plugin.version>
         <source.plugin.version>3.4.0</source.plugin.version>
@@ -306,6 +307,13 @@
         </module.access.args>
         <!--  This is required for later correct replacement of argLine -->
         <argLine />
+        <!--
+        These are used to enable the Allure agent for modules that generate Allure test reports.
+        A module enables this by adding the allure-jupiter dependency and setting the property like this:
+        <test.agent.args>${aspectj.weaver.agent}</test.agent.args>
+        -->
+        <test.agent.args />
+        <aspectj.weaver.agent>-javaagent:${settings.localRepository}/org/aspectj/aspectjweaver/${aspectj.version}/aspectjweaver-${aspectj.version}.jar</aspectj.weaver.agent>
     </properties>
 
     <dependencyManagement>
@@ -330,6 +338,21 @@
                 <groupId>org.aspectj</groupId>
                 <artifactId>aspectjrt</artifactId>
                 <version>${aspectj.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.qameta.allure</groupId>
+                <artifactId>allure-java-commons</artifactId>
+                <version>${allure.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.qameta.allure</groupId>
+                <artifactId>allure-jupiter</artifactId>
+                <version>${allure.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.qameta.allure</groupId>
+                <artifactId>allure-junit-platform</artifactId>
+                <version>${allure.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.jetbrains.pty4j</groupId>
@@ -1825,6 +1848,8 @@
                                 <ignoredUnusedDeclaredDependency>org.apache.hadoop:hadoop-aws::</ignoredUnusedDeclaredDependency>
                                 <!-- AspectJ wants to be declared as a compile dependency -->
                                 <ignoredUnusedDeclaredDependency>org.aspectj:aspectjrt::</ignoredUnusedDeclaredDependency>
+                                <!-- Allure registers with JUnit through the service loader -->
+                                <ignoredUnusedDeclaredDependency>io.qameta.allure:allure-jupiter::</ignoredUnusedDeclaredDependency>
                                 <!-- Ignored due to false positive for dependency in local-aws-test -->
                                 <ignoredUnusedDeclaredDependency>com.github.tomakehurst:wiremock-jre8::</ignoredUnusedDeclaredDependency>
                             </ignoredUnusedDeclaredDependencies>
@@ -2088,16 +2113,32 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>${surefire.plugin.version}</version>
+                    <dependencies>
+                        <!-- Needed to use aspectj.weaver.agent property -->
+                        <dependency>
+                            <groupId>org.aspectj</groupId>
+                            <artifactId>aspectjweaver</artifactId>
+                            <version>${aspectj.version}</version>
+                        </dependency>
+                    </dependencies>
                     <configuration>
-                        <argLine>@{argLine} ${module.access.args}</argLine>
+                        <argLine>@{argLine} ${test.agent.args} ${module.access.args}</argLine>
                     </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-failsafe-plugin</artifactId>
                     <version>${failsafe.plugin.version}</version>
+                    <dependencies>
+                        <!-- Needed to use aspectj.weaver.agent property -->
+                        <dependency>
+                            <groupId>org.aspectj</groupId>
+                            <artifactId>aspectjweaver</artifactId>
+                            <version>${aspectj.version}</version>
+                        </dependency>
+                    </dependencies>
                     <configuration>
-                        <argLine>@{argLine} ${module.access.args}</argLine>
+                        <argLine>@{argLine} ${test.agent.args} ${module.access.args}</argLine>
                         <systemPropertyVariables>
                             <sleeper.system.test.short.id>${sleeper.system.test.short.id}</sleeper.system.test.short.id>
                             <sleeper.system.test.vpc.id>${sleeper.system.test.vpc.id}</sleeper.system.test.vpc.id>
@@ -2197,6 +2238,41 @@
         </pluginManagement>
     </build>
     <profiles>
+        <profile>
+            <!--
+            Write Allure results into the system test output directory when one is set.
+            -->
+            <id>allure-results-in-output-dir</id>
+            <activation>
+                <property>
+                    <name>sleeper.system.test.output.dir</name>
+                </property>
+            </activation>
+            <build>
+                <pluginManagement>
+                    <plugins>
+                        <plugin>
+                            <groupId>org.apache.maven.plugins</groupId>
+                            <artifactId>maven-surefire-plugin</artifactId>
+                            <configuration>
+                                <systemPropertyVariables>
+                                    <allure.results.directory>${sleeper.system.test.output.dir}/allure-results</allure.results.directory>
+                                </systemPropertyVariables>
+                            </configuration>
+                        </plugin>
+                        <plugin>
+                            <groupId>org.apache.maven.plugins</groupId>
+                            <artifactId>maven-failsafe-plugin</artifactId>
+                            <configuration>
+                                <systemPropertyVariables>
+                                    <allure.results.directory>${sleeper.system.test.output.dir}/allure-results</allure.results.directory>
+                                </systemPropertyVariables>
+                            </configuration>
+                        </plugin>
+                    </plugins>
+                </pluginManagement>
+            </build>
+        </profile>
         <profile>
             <id>quick</id>
             <properties>

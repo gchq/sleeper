@@ -49,15 +49,28 @@ public class StateStoreCommitterRunsByTableTest {
     @Test
     void shouldFindRunWithMultipleTables() {
         // Given
-        StateStoreCommitterRun run = finishedRunWithCommitsInTables("table-1", "table-2");
+        StateStoreCommitterLambdaRunStarted start = new StateStoreCommitterLambdaRunStarted(DEFAULT_LOG_STREAM, Instant.now(), Instant.now());
+        StateStoreCommitterLambdaRunFinished finish = new StateStoreCommitterLambdaRunFinished(DEFAULT_LOG_STREAM, Instant.now(), Instant.now());
+        StateStoreCommitSummary commit1 = commitWithTableId("table-1");
+        StateStoreCommitSummary commit2 = commitWithTableId("table-2");
+        add(StateStoreCommitterRun.builder()
+                .logStream(DEFAULT_LOG_STREAM).start(start).finish(finish)
+                .commits(List.of(commit1, commit2))
+                .build());
 
         // When
         Map<String, List<StateStoreCommitterRun>> runsByTableId = indexRunsByTableId();
 
         // Then
         assertThat(runsByTableId).isEqualTo(Map.of(
-                "table-1", List.of(run),
-                "table-2", List.of(run)));
+                "table-1", List.of(StateStoreCommitterRun.builder()
+                        .logStream(DEFAULT_LOG_STREAM).start(start).finish(finish)
+                        .commits(List.of(commit1))
+                        .build()),
+                "table-2", List.of(StateStoreCommitterRun.builder()
+                        .logStream(DEFAULT_LOG_STREAM).start(start).finish(finish)
+                        .commits(List.of(commit2))
+                        .build())));
     }
 
     @Test
@@ -102,8 +115,12 @@ public class StateStoreCommitterRunsByTableTest {
 
     private List<StateStoreCommitSummary> commitsWithTableIds(String... tableIds) {
         return Stream.of(tableIds)
-                .map(tableId -> new StateStoreCommitSummary(DEFAULT_LOG_STREAM, Instant.now(), tableId, "test-commit", Instant.now()))
+                .map(this::commitWithTableId)
                 .collect(toUnmodifiableList());
+    }
+
+    private StateStoreCommitSummary commitWithTableId(String tableId) {
+        return new StateStoreCommitSummary(DEFAULT_LOG_STREAM, Instant.now(), tableId, "test-commit", Instant.now());
     }
 
     private StateStoreCommitterRun add(StateStoreCommitterRun run) {

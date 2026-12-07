@@ -36,6 +36,7 @@ import sleeper.statestore.StateStoreFactory;
 
 import java.util.Optional;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -51,9 +52,9 @@ public class SqsBulkExportProcessorLambda implements RequestHandler<SQSEvent, Vo
     private final BulkExportQuerySerDe bulkExportQuerySerDe;
 
     public SqsBulkExportProcessorLambda() throws ObjectFactoryException {
-        this(SqsClient.create(),
-                S3Client.create(),
-                DynamoDbClient.create(), System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
+        this(buildAwsV2Client(SqsClient.builder()),
+                buildAwsV2Client(S3Client.builder()),
+                buildAwsV2Client(DynamoDbClient.builder()), System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
     }
 
     public SqsBulkExportProcessorLambda(

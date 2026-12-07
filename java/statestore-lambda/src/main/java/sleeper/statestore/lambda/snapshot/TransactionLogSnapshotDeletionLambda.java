@@ -45,6 +45,7 @@ import java.util.Map.Entry;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -59,8 +60,8 @@ public class TransactionLogSnapshotDeletionLambda implements RequestHandler<SQSE
     private final Consumer<TableProperties> deleteSnapshots;
 
     public TransactionLogSnapshotDeletionLambda() {
-        S3Client s3Client = S3Client.create();
-        DynamoDbClient dynamoClient = DynamoDbClient.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
         String configBucketName = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
         instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, configBucketName);
         tablePropertiesProvider = S3TableProperties.createProvider(instanceProperties, s3Client, dynamoClient);

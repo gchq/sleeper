@@ -36,6 +36,7 @@ import sleeper.statestore.commit.SqsFifoStateStoreCommitRequestSender;
 import java.util.ArrayList;
 import java.util.List;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -48,8 +49,8 @@ public class CompactionCommitBatcherLambda implements RequestHandler<SQSEvent, S
     private final CompactionCommitBatcher batcher;
 
     public CompactionCommitBatcherLambda() {
-        S3Client s3Client = S3Client.create();
-        SqsClient sqsClient = SqsClient.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
         String bucketName = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
         InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, bucketName);
         this.batcher = createBatcher(instanceProperties, sqsClient, s3Client);

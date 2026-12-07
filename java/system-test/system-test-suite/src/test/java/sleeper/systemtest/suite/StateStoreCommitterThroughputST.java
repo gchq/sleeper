@@ -148,7 +148,7 @@ public class StateStoreCommitterThroughputST {
         assertThat(sleeper.stateStore().commitsPerSecondByTable())
                 .hasSize(10)
                 .allSatisfy((table, commitsPerSecond) -> assertThat(commitsPerSecond)
-                        .satisfies(expectedCommitsPerSecondForTransactionLogAcrossTables()));
+                        .satisfies(expectedCommitsPerSecondForTransactionLogPerTable()));
     }
 
     @Test
@@ -302,7 +302,7 @@ public class StateStoreCommitterThroughputST {
         assertThat(sleeper.stateStore().commitsPerSecondByTable())
                 .hasSize(10)
                 .allSatisfy((table, commitsPerSecond) -> assertThat(commitsPerSecond)
-                        .satisfies(expectedCommitsPerSecondForTransactionLogAcrossTables()));
+                        .satisfies(expectedCommitsPerSecondForTransactionLogPerTable()));
     }
 
     private String filename(int i) {
@@ -331,7 +331,7 @@ public class StateStoreCommitterThroughputST {
                 .isGreaterThan(35.0);
     }
 
-    private static Consumer<Double> expectedCommitsPerSecondForTransactionLogAcrossTables() {
+    private static Consumer<Double> expectedCommitsPerSecondForTransactionLogPerTable() {
         return commitsPerSecond -> assertThat(commitsPerSecond)
                 .isGreaterThan(20.0);
     }
