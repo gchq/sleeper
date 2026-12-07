@@ -21,6 +21,8 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.tracker.ingest.task.IngestTaskTracker;
 
+import java.time.Instant;
+
 import static sleeper.core.properties.instance.IngestProperty.INGEST_TRACKER_ENABLED;
 
 public class IngestTaskTrackerFactory {
@@ -30,7 +32,7 @@ public class IngestTaskTrackerFactory {
 
     public static IngestTaskTracker getTracker(DynamoDbClient dynamoDB, InstanceProperties properties) {
         if (properties.getBoolean(INGEST_TRACKER_ENABLED)) {
-            return new DynamoDBIngestTaskTracker(dynamoDB, properties);
+            return new DynamoDBIngestTaskTracker(dynamoDB, properties, Instant::now);
         } else {
             return IngestTaskTracker.NONE;
         }

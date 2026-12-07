@@ -54,10 +54,6 @@ public class DynamoDBCompactionTaskTracker implements CompactionTaskTracker {
     private final String statusTableName;
     private final DynamoDBCompactionTaskStatusFormat format;
 
-    public DynamoDBCompactionTaskTracker(DynamoDbClient dynamoDB, InstanceProperties properties) {
-        this(dynamoDB, properties, Instant::now);
-    }
-
     public DynamoDBCompactionTaskTracker(
             DynamoDbClient dynamoDB, InstanceProperties properties, Supplier<Instant> getTimeNow) {
         this.dynamoDB = dynamoDB;

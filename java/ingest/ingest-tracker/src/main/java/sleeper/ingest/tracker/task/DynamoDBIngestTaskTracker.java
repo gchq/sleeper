@@ -55,10 +55,6 @@ public class DynamoDBIngestTaskTracker implements IngestTaskTracker {
     private final String statusTableName;
     private final DynamoDBIngestTaskStatusFormat format;
 
-    public DynamoDBIngestTaskTracker(DynamoDbClient dynamoDB, InstanceProperties properties) {
-        this(dynamoDB, properties, Instant::now);
-    }
-
     public DynamoDBIngestTaskTracker(
             DynamoDbClient dynamoDB, InstanceProperties properties, Supplier<Instant> getTimeNow) {
         this.dynamoDB = dynamoDB;
