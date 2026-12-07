@@ -15,7 +15,6 @@
  */
 package sleeper.clients.util.tablewriter;
 
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -31,16 +30,4 @@ public interface ReportTableRowWriter {
      * @return        this row writer
      */
     ReportTableRowWriter row(Consumer<TableRow.Builder> config);
-
-    /**
-     * Adds a row to the table based on an item.
-     *
-     * @param  <T>    the type of the item
-     * @param  item   the item
-     * @param  writer a function to set the values in the row based on the item
-     * @return        this row writer
-     */
-    default <T> ReportTableRowWriter itemAndWriter(T item, BiConsumer<T, TableRow.Builder> writer) {
-        return row(builder -> writer.accept(item, builder));
-    }
 }
