@@ -29,6 +29,7 @@
     <modules>
         <module>cdk</module>
         <module>cdk-custom-resources</module>
+        <module>cdk-vpc-check-lambda</module>
         <module>cdk-environment</module>
         <module>build-uptime-lambda</module>
         <module>container-images</module>

@@ -1915,6 +1915,12 @@
                             </includes>
                             <message>Log4j conflicts with reload4j, add an exclusion</message>
                         </bannedDependencies>
+                        <bannedDependencies>
+                            <excludes>
+                                <exclude>org.bouncycastle:bcprov-jdk15on</exclude>
+                            </excludes>
+                            <message>Old BouncyCastle provider conflicts with bcprov-jdk18on, add an exclusion</message>
+                        </bannedDependencies>
                         <dependencyConvergence />
                         <banDuplicatePomDependencyVersions />
                     </rules>

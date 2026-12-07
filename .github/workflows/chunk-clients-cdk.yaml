@@ -17,6 +17,7 @@ on:
       - 'java/deployment/cdk/**'
       - 'java/deployment/cdk-artefact-custom-resources/**'
       - 'java/deployment/cdk-custom-resources/**'
+      - 'java/deployment/cdk-vpc-check-lambda/**'
       - 'java/deployment/cdk-environment/**'
       - 'java/deployment/build-uptime-lambda/**'
       - 'java/deployment/container-images/**'

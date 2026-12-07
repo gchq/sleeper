@@ -273,6 +273,13 @@
         </file>
         <file>
             <source>
+                ${project.basedir}/../deployment/cdk-vpc-check-lambda/target/cdk-vpc-check-lambda-${project.version}-utility.jar
+            </source>
+            <outputDirectory>scripts/jars</outputDirectory>
+            <destName>cdk-vpc-check-lambda-${project.version}.jar</destName>
+        </file>
+        <file>
+            <source>
                 ${project.basedir}/../statestore-lambda/target/statestore-lambda-${project.version}-utility.jar
             </source>
             <outputDirectory>scripts/jars</outputDirectory>
