@@ -386,6 +386,9 @@ Option 5 seems appealing because of its simplicity. We'd need to be careful abou
 for this. It would also mean that if a transaction body file is lost for any other reason, we would lose data. This may
 be better or worse than a louder failure, and needs consideration.
 
+Option 9 also seems very simple, and doesn't come with the disadvantages of option 5. If we make the age off for the
+lifecycle rule configurable, we could still have the option to disable the age-off if we disable snapshots.
+
 In the case where phantom files are added back to the state store, option 5 would also mean that those are ignored if it
 used a transaction body file, and that has already been deleted. This could also mean that different processes would
 disagree on the state if the transaction body file is deleted for a transaction that has already been seen to add a
