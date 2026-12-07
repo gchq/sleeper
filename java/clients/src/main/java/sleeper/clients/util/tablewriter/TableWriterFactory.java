@@ -39,8 +39,8 @@ public class TableWriterFactory {
      *
      * @return the builder
      */
-    public InMemoryTableWriter.Builder inMemoryTableBuilder() {
-        return new InMemoryTableWriter.Builder(structure, fields);
+    public AutoSizeTableWriter.Builder inMemoryTableBuilder() {
+        return new AutoSizeTableWriter.Builder(structure, fields);
     }
 
     /**

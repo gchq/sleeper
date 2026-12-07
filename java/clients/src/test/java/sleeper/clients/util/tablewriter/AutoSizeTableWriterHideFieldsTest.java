@@ -22,7 +22,7 @@ import sleeper.clients.testutil.ToStringConsoleOutput;
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.clients.testutil.ClientTestUtils.example;
 
-class InMemoryTableWriterHideFieldsTest {
+class AutoSizeTableWriterHideFieldsTest {
 
     @Test
     void shouldHideFirstField() throws Exception {

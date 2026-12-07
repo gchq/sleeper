@@ -22,7 +22,7 @@ import sleeper.clients.testutil.ToStringConsoleOutput;
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.clients.testutil.ClientTestUtils.example;
 
-class InMemoryTableWriterFieldAlignmentTest {
+class AutoSizeTableWriterFieldAlignmentTest {
 
     @Test
     void shouldAlignFieldValuesToTheRight() throws Exception {

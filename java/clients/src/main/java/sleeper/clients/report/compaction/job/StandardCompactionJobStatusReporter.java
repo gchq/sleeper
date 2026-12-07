@@ -19,7 +19,7 @@ package sleeper.clients.report.compaction.job;
 import sleeper.clients.report.job.AverageRowRateReport;
 import sleeper.clients.report.job.StandardJobRunReporter;
 import sleeper.clients.report.job.query.JobQueryType;
-import sleeper.clients.util.tablewriter.InMemoryTableWriter;
+import sleeper.clients.util.tablewriter.AutoSizeTableWriter;
 import sleeper.clients.util.tablewriter.TableField;
 import sleeper.clients.util.tablewriter.TableFieldDefinition;
 import sleeper.clients.util.tablewriter.TableRow;
@@ -194,7 +194,7 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
                 .flatMap(job -> job.getRunsLatestFirst().stream()));
     }
 
-    private void writeJob(CompactionJobStatus job, InMemoryTableWriter.Builder table) {
+    private void writeJob(CompactionJobStatus job, AutoSizeTableWriter.Builder table) {
         if (job.getRunsLatestFirst().isEmpty()) {
             table.row(row -> {
                 row.value(stateField, job.getFurthestStatusType());

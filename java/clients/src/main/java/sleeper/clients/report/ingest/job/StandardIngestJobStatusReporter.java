@@ -23,7 +23,7 @@ import com.google.gson.JsonObject;
 import sleeper.clients.report.job.AverageRowRateReport;
 import sleeper.clients.report.job.StandardJobRunReporter;
 import sleeper.clients.report.job.query.JobQueryType;
-import sleeper.clients.util.tablewriter.InMemoryTableWriter;
+import sleeper.clients.util.tablewriter.AutoSizeTableWriter;
 import sleeper.clients.util.tablewriter.TableField;
 import sleeper.clients.util.tablewriter.TableRow;
 import sleeper.clients.util.tablewriter.TableWriterFactory;
@@ -218,7 +218,7 @@ public class StandardIngestJobStatusReporter implements IngestJobStatusReporter 
                 .flatMap(job -> job.getRunsLatestFirst().stream()));
     }
 
-    private void writeJob(IngestJobStatus job, InMemoryTableWriter.Builder table) {
+    private void writeJob(IngestJobStatus job, AutoSizeTableWriter.Builder table) {
         job.getRunsLatestFirst().forEach(run -> table.row(row -> {
             writeJobFields(job, row);
             row.value(stateField, run.getStatusType());

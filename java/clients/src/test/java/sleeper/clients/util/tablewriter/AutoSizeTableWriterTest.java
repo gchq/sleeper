@@ -24,7 +24,7 @@ import java.io.IOException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.clients.testutil.ClientTestUtils.example;
 
-class InMemoryTableWriterTest {
+class AutoSizeTableWriterTest {
 
     @Test
     void shouldOutputSingleField() throws Exception {

@@ -17,7 +17,7 @@ package sleeper.clients.deploy.documentation;
 
 import com.google.common.io.CharStreams;
 
-import sleeper.clients.util.tablewriter.InMemoryTableWriter;
+import sleeper.clients.util.tablewriter.AutoSizeTableWriter;
 import sleeper.clients.util.tablewriter.TableFieldDefinition;
 import sleeper.clients.util.tablewriter.TableStructure;
 import sleeper.clients.util.tablewriter.TableWriterFactory;
@@ -54,7 +54,7 @@ public class GenerateDockerImageDocumentation {
         Files.writeString(path, output);
     }
 
-    private static InMemoryTableWriter createDockerDeploymentTableWriter(List<DockerDeployment> deployments) {
+    private static AutoSizeTableWriter createDockerDeploymentTableWriter(List<DockerDeployment> deployments) {
         TableFieldDefinition name = TableFieldDefinition.field("Deployment Name");
         TableFieldDefinition optionalStack = TableFieldDefinition.field("Optional Stack");
         TableFieldDefinition multiplatform = TableFieldDefinition.field("Multiplatform");
@@ -72,7 +72,7 @@ public class GenerateDockerImageDocumentation {
                 }).build();
     }
 
-    private static InMemoryTableWriter createLambdaJarTableWriter(List<LambdaJar> deployments) {
+    private static AutoSizeTableWriter createLambdaJarTableWriter(List<LambdaJar> deployments) {
         TableFieldDefinition fileName = TableFieldDefinition.field("Filename");
         TableFieldDefinition imageName = TableFieldDefinition.field("Image Name");
         TableFieldDefinition isAlwaysDockerDeploy = TableFieldDefinition.field("Always Docker deploy");
@@ -98,7 +98,7 @@ public class GenerateDockerImageDocumentation {
         }
     }
 
-    private static String tableToString(InMemoryTableWriter tableWriter) {
+    private static String tableToString(AutoSizeTableWriter tableWriter) {
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         PrintStream printStream = new PrintStream(outputStream, false, StandardCharsets.UTF_8);
         tableWriter.write(printStream);

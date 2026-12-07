@@ -28,14 +28,14 @@ import java.util.stream.IntStream;
  * Writes a table to an output, holding all the rows in memory until the table is written. This allows the width of
  * each field to fit the longest value in that field. For large tables, see {@link StreamingTableWriter}.
  */
-public class InMemoryTableWriter {
+public class AutoSizeTableWriter {
 
     private final TableStructure structure;
     private final List<TableField> fields;
     private final List<TableRow> rows;
     private final HiddenTableFields hiddenFields;
 
-    private InMemoryTableWriter(Builder builder) {
+    private AutoSizeTableWriter(Builder builder) {
         this.structure = builder.structure;
         this.fields = builder.fields;
         this.rows = builder.rows;
@@ -121,8 +121,8 @@ public class InMemoryTableWriter {
             return showFields(showFields, Arrays.asList(fields));
         }
 
-        public InMemoryTableWriter build() {
-            return new InMemoryTableWriter(this);
+        public AutoSizeTableWriter build() {
+            return new AutoSizeTableWriter(this);
         }
     }
 }
