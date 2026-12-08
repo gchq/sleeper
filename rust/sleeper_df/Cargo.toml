@@ -31,7 +31,6 @@ test = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-aws-types = { workspace = true }
 chrono = { workspace = true }
 color-eyre = { workspace = true }
 datafusion = { workspace = true }

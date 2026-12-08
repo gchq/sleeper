@@ -645,10 +645,6 @@ serde_json (https://github.com/serde-rs/json)
 
 - Apache 2 License
 
-regex (https://github.com/serde-rs/json)
-
-- Apache 2 License
-
 async_trait (https://github.com/dtolnay/async-trait)
 
 - Apache 2 License
