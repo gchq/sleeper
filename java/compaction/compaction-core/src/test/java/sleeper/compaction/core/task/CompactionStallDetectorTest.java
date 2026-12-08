@@ -24,7 +24,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static sleeper.compaction.core.task.CompactionProgressTestData.rowsProcessedLastUpdateAndLastChange;
+import static sleeper.compaction.core.task.CompactionProgressTestData.rowsProcessedFromToLastUpdateAndLastChange;
 
 public class CompactionStallDetectorTest {
 
@@ -39,15 +39,14 @@ public class CompactionStallDetectorTest {
 
         @Test
         void shouldNotStallBeforeFirstUpdateTimeout() {
-            assertThat(detector.checkForStall(JOB_START, Optional.empty(),
-                    Instant.parse("2026-10-26T10:09:59Z")))
+            assertThat(checkWithNoUpdateAt(Instant.parse("2026-10-26T10:09:59Z")))
                     .isEmpty();
         }
 
         @Test
         void shouldStallAtFirstUpdateTimeout() {
             Instant now = Instant.parse("2026-10-26T10:10:00Z");
-            assertThat(detector.checkForStall(JOB_START, Optional.empty(), now))
+            assertThat(checkWithNoUpdateAt(now))
                     .contains(new CompactionStall(
                             "No progress update received in 10m 0s since compaction started, exceeding maximum of 10m 0s",
                             now));
@@ -60,28 +59,26 @@ public class CompactionStallDetectorTest {
 
         @Test
         void shouldNotStallWhenRowsChangedRecently() {
-            CompactionProgress progress = rowsProcessedLastUpdateAndLastChange(100,
+            CompactionProgress progress = rowsProcessedFromToLastUpdateAndLastChange(0, 100,
                     "2026-10-26T10:20:00Z", "2026-10-26T10:20:00Z");
-            assertThat(detector.checkForStall(JOB_START, Optional.of(progress),
-                    Instant.parse("2026-10-26T10:24:59Z")))
+            assertThat(checkWithProgressAt(progress, Instant.parse("2026-10-26T10:24:59Z")))
                     .isEmpty();
         }
 
         @Test
         void shouldIgnoreFirstUpdateTimeoutOnceUpdateReceived() {
-            CompactionProgress progress = rowsProcessedLastUpdateAndLastChange(100,
+            CompactionProgress progress = rowsProcessedFromToLastUpdateAndLastChange(0, 100,
                     "2026-10-26T10:15:00Z", "2026-10-26T10:15:00Z");
-            assertThat(detector.checkForStall(JOB_START, Optional.of(progress),
-                    Instant.parse("2026-10-26T10:16:00Z")))
+            assertThat(checkWithProgressAt(progress, Instant.parse("2026-10-26T10:16:00Z")))
                     .isEmpty();
         }
 
         @Test
         void shouldStallWhenRowsUnchangedWhileUpdatesContinue() {
-            CompactionProgress progress = rowsProcessedLastUpdateAndLastChange(100,
+            CompactionProgress progress = rowsProcessedFromToLastUpdateAndLastChange(100, 100,
                     "2026-10-26T10:24:55Z", "2026-10-26T10:20:00Z");
             Instant now = Instant.parse("2026-10-26T10:25:00Z");
-            assertThat(detector.checkForStall(JOB_START, Optional.of(progress), now))
+            assertThat(checkWithProgressAt(progress, now))
                     .contains(new CompactionStall(
                             "Rows processed unchanged at 100 for 5m 0s, exceeding maximum of 5m 0s. " +
                                     "Last progress update received 5s ago",
@@ -90,14 +87,22 @@ public class CompactionStallDetectorTest {
 
         @Test
         void shouldStallWhenUpdatesStop() {
-            CompactionProgress progress = rowsProcessedLastUpdateAndLastChange(100,
+            CompactionProgress progress = rowsProcessedFromToLastUpdateAndLastChange(0, 100,
                     "2026-10-26T10:20:00Z", "2026-10-26T10:20:00Z");
             Instant now = Instant.parse("2026-10-26T10:25:00Z");
-            assertThat(detector.checkForStall(JOB_START, Optional.of(progress), now))
+            assertThat(checkWithProgressAt(progress, now))
                     .contains(new CompactionStall(
                             "Rows processed unchanged at 100 for 5m 0s, exceeding maximum of 5m 0s. " +
                                     "Last progress update received 5m 0s ago",
                             now));
         }
+    }
+
+    private Optional<CompactionStall> checkWithNoUpdateAt(Instant now) {
+        return detector.checkForStall("test-job", JOB_START, Optional.empty(), now);
+    }
+
+    private Optional<CompactionStall> checkWithProgressAt(CompactionProgress progress, Instant now) {
+        return detector.checkForStall("test-job", JOB_START, Optional.of(progress), now);
     }
 }
