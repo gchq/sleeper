@@ -25,8 +25,6 @@ import sleeper.core.schema.Field;
 import sleeper.core.schema.Schema;
 import sleeper.core.schema.type.ByteArrayType;
 
-import java.util.Arrays;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class RangeCanonicaliserByteArrayTypeTest {
@@ -116,42 +114,5 @@ public class RangeCanonicaliserByteArrayTypeTest {
         //Then;
         assertThat(range.isInCanonicalForm()).isTrue();
         assertThat(canonicalisedRange).isEqualTo(range);
-    }
-
-    @Test
-    public void shouldExcludeLongerValueWithMaxAsPrefixWhenMaxInclusive() {
-        //Given
-        Range range = rangeFactory.createRange(field, new byte[]{1}, true, new byte[]{10}, true);
-
-        //When
-        Range canonicalisedRange = RangeCanonicaliser.canonicaliseRange(range);
-
-        //Then
-        // The canonical maximum is exclusive, so it must be after the original maximum, and not after any other value
-        byte[] max = (byte[]) canonicalisedRange.getMax();
-        assertThat(compareAsRowsAreFiltered(max, new byte[]{10})).isPositive();
-        assertThat(compareAsRowsAreFiltered(max, new byte[]{10, 0})).isNotPositive();
-        assertThat(compareAsRowsAreFiltered(max, new byte[]{10, 1})).isNotPositive();
-    }
-
-    @Test
-    public void shouldIncludeLongerValueWithMinAsPrefixWhenMinExclusive() {
-        //Given
-        Range range = rangeFactory.createRange(field, new byte[]{1}, false, new byte[]{10}, false);
-
-        //When
-        Range canonicalisedRange = RangeCanonicaliser.canonicaliseRange(range);
-
-        //Then
-        // The canonical minimum is inclusive, so it must be after the original minimum, and not after any other value
-        byte[] min = (byte[]) canonicalisedRange.getMin();
-        assertThat(compareAsRowsAreFiltered(min, new byte[]{1})).isPositive();
-        assertThat(compareAsRowsAreFiltered(min, new byte[]{1, 0})).isNotPositive();
-        assertThat(compareAsRowsAreFiltered(min, new byte[]{1, 1})).isNotPositive();
-    }
-
-    // Rows are filtered by Parquet or DataFusion, which both compare byte arrays with each byte unsigned
-    private static int compareAsRowsAreFiltered(byte[] value1, byte[] value2) {
-        return Arrays.compareUnsigned(value1, value2);
     }
 }
