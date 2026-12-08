@@ -119,7 +119,7 @@ public class CompactionWatchdog implements AutoCloseable {
             if (state.get() != State.RUNNING) {
                 return;
             }
-            Optional<CompactionStall> stall = detector.checkForStall(jobStartTime, monitor.getProgress(), timeSupplier.get());
+            Optional<CompactionStall> stall = detector.checkForStall(jobId, jobStartTime, monitor.getProgress(), timeSupplier.get());
             if (stall.isEmpty()) {
                 continue;
             }
