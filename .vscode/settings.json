@@ -37,6 +37,7 @@
     "sleeper.systemtest.configuration.SystemTestProperty.*",
     "sleeper.core.util.ExponentialBackoffWithJitterTestHelper.*",
     "sleeper.core.testutils.SupplierTestHelper.*",
+    "sleeper.core.testutils.ApprovalTestsHelper.*",
     "sleeper.systemtest.dsl.testutil.SystemTestPartitionsTestHelper.*",
     "sleeper.core.tracker.compaction.job.CompactionJobEventTestData",
     "sleeper.core.tracker.compaction.job.CompactionJobStatusTestData",
@@ -72,7 +73,8 @@
       "--add-opens",
       "java.base/java.util=ALL-UNNAMED",
       "--add-opens",
-      "java.base/java.lang.invoke=ALL-UNNAMED"
+      "java.base/java.lang.invoke=ALL-UNNAMED",
+      "-javaagent:${userHome}/.m2/repository/org/aspectj/aspectjweaver/1.9.27/aspectjweaver-1.9.27.jar"
     ],
     "filters": {
       "tags": [

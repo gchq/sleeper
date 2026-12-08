@@ -31,6 +31,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CommonProperty.ID;
 
 /**
@@ -236,7 +237,7 @@ public class TearDownInstance {
          * @throws InterruptedException if the process was interrupted while waiting for a stack to be deleted
          */
         public void tearDownWithDefaultClients() throws IOException, InterruptedException {
-            try (CloudFormationClient cloudFormationClient = CloudFormationClient.create()) {
+            try (CloudFormationClient cloudFormationClient = buildAwsV2Client(CloudFormationClient.builder())) {
                 cloudFormationClient(cloudFormationClient).build().tearDown();
             }
         }

@@ -38,7 +38,7 @@ public class CompactionProgressCheckSettingsTest {
     void shouldReadDefaults() {
         assertThat(CompactionProgressCheckSettings.from(instanceProperties))
                 .isEqualTo(new CompactionProgressCheckSettings(
-                        Duration.ofMinutes(10), Duration.ofMinutes(5), Duration.ofSeconds(30)));
+                        Duration.ofMinutes(10), Duration.ofMinutes(5), Duration.ofMinutes(1)));
     }
 
     @Test

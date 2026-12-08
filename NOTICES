@@ -271,7 +271,7 @@ Mockito (org.mockito:mockito-core:5.*)
 
 - MIT License
 
-ApprovalTests.Java (com.approvaltests:approvaltests:31.*)
+ApprovalTests.Java (com.approvaltests:approvaltests:32.*)
 
 - Apache License, Version 2.0
 
@@ -428,7 +428,7 @@ SciJava Native Library Loader (org.scijava:native-lib-loader:2.*)
 
 - Simplified BSD License
 
-AspectJ (org.aspectj:aspectjrt:1.*, org.aspectj:aspectjtools:1.*)
+AspectJ (org.aspectj:aspectjrt:1.*, org.aspectj:aspectjtools:1.*, org.aspectj:aspectjweaver:1.*)
 
 - Eclipse Public License (EPL) 2.0
 
@@ -465,6 +465,10 @@ Maven Plugins (org.apache.maven.plugins:maven-*-plugin:3.*)
 - Apache License, Version 2.0
 
 Exec Maven Plugin (org.codehaus.mojo:exec-maven-plugin:3.*)
+
+- Apache License, Version 2.0
+
+Allure (io.qameta.allure:allure-*:3.*)
 
 - Apache License, Version 2.0
 

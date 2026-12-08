@@ -23,7 +23,7 @@ NOTICES_FILE="$PROJECT_ROOT/NOTICES"
 
 pushd "$MAVEN_PROJECT/build"
 
-mvn compile exec:java -q -e -Dexec.mainClass=sleeper.build.notices.CheckNotices \
+../mvnw compile exec:java -q -e -Dexec.mainClass=sleeper.build.notices.CheckNotices \
             -Dexec.args="$NOTICES_FILE $MAVEN_PROJECT"
 
 popd

@@ -73,9 +73,9 @@ functions in a deployed environment, and help us understand whether changes to t
 performance. The tests sit in the Maven module `system-test/system-test-suite`. There are scripts to run these tests
 under `scripts/test/maven`. We run this test suite nightly.
 
-These tests run in JUnit, and use the class `SleeperSystemTest` as the entry point. That class defines the domain
-specific language (DSL) for working with a deployed instance of Sleeper in JUnit. Please review the comment at the top
-of that class, and look at the tests in that module for examples.
+These tests run in JUnit, and use the class `SleeperDsl` as the entry point. That class defines the domain specific
+language (DSL) for working with a deployed instance of Sleeper in JUnit. Please review the comment at the top of that
+class, and look at the tests in that module for examples.
 
 This test module contains several JUnit test suites:
 - QuickSystemTestSuite (the default)
@@ -199,6 +199,14 @@ less /tmp/sleeper/output/IngestPerformanceST.shouldMeetIngestPerformanceStandard
 less -R test.log # The -R option presents colours correctly. When it opens, use shift+F to follow output as it's written to the file.
 ```
 
+We're in the process of including Allure test reports in the output directory described above. These include details of
+steps that ran in each test. If you'd like an example, you could run a local test that also uses the DSL, e.g.
+CompactionTest, and then generate a report by pointing this script to the Maven target directory:
+
+```bash
+./scripts/test/maven/generateReport.sh ./scripts/generated/report ./java/system-test/system-test-dsl/target/allure-results
+```
+
 ### Nightly test scripts
 
 We run the acceptance test suite nightly. The scripts and crontab we use for this are available
@@ -270,3 +278,4 @@ results for each test will be at {NIGHTLY_TEST_BUCKET}/{DATE_OF_TEST}/{SUITE_NAM
 | 0.38.0         | 01/10/2026 | 177,804         | 3,756,396             | 176,789         |                 | 8,787,217       |
 | 0.38.1         | 11/10/2026 | 206,509         | 3,723,919             | 156,398         |                 | 9,332,289       |
 | 0.38.2         | 10/11/2026 | 179,487         | 3,701,070             | 187,611         |                 | 12,898,459      |
+| 0.38.0         | 23/11/2026 | 194,583         | 3,759,877             | 182,740         |                 | 12,924,618      |

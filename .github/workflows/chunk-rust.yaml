@@ -8,6 +8,7 @@ on:
       - 'code-style/checkstyle*.xml'
       - 'code-style/spotbugs*.xml'
       - 'rust/**'
+      - 'java/.mvn/wrapper/maven-wrapper.properties'
       - 'java/pom.xml'
       - 'java/query/pom.xml'
       - 'java/compaction/pom.xml'

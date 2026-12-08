@@ -92,6 +92,15 @@ Runs a single integration or unit test. Cannot be used with system tests.
 This will display a graph of the dependencies between Sleeper's Maven modules. You can use this to explore how the
 modules relate to one another.
 
+#### `updateMavenWrapper.sh`
+
+This updates the Maven wrapper script in the `java` directory to use the given version of Maven. It downloads Maven from
+Maven Central to set the checksum of the distribution. You can run it like this:
+
+```bash
+./scripts/dev/updateMavenWrapper.sh 3.9.12
+```
+
 #### `updateVendoredDataSketches.sh`
 
 This replaces the vendored copy of Apache DataSketches C++ under `vendored/datasketches-cpp` with the given release tag

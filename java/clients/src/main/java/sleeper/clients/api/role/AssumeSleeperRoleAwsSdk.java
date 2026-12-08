@@ -27,6 +27,8 @@ import sleeper.foreign.datafusion.DataFusionAwsConfig;
 import java.net.URI;
 import java.util.Map;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.configureRetries;
+
 /**
  * A factory for AWS SDK clients that will assume a role. Created with {@link AssumeSleeperRole}.
  */
@@ -50,7 +52,7 @@ public class AssumeSleeperRoleAwsSdk {
      * @return         the AWS client
      */
     public <T, B extends software.amazon.awssdk.awscore.client.builder.AwsClientBuilder<B, T>> T buildClient(B builder) {
-        builder.credentialsProvider(credentialsProvider).region(Region.of(region));
+        configureRetries(builder).credentialsProvider(credentialsProvider).region(Region.of(region));
         if (endpointUrl != null) {
             builder.endpointOverride(URI.create(endpointUrl));
         }

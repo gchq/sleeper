@@ -12,6 +12,7 @@ on:
       - '.github/workflows/docker-cli-image.yaml'
       - '.github/scripts/planCliBuild.sh'
       - 'scripts/cli/**'
+      - 'java/.mvn/wrapper/**'
       - 'code-style/.trivyignore.tools.yaml'
 
 jobs:

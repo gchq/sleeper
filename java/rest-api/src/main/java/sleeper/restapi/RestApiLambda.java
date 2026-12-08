@@ -32,6 +32,7 @@ import sleeper.statestore.StateStoreFactory;
 import java.util.HashMap;
 import java.util.Map;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 
 /**
@@ -50,8 +51,8 @@ public class RestApiLambda {
             throw new IllegalArgumentException(
                     "Couldn't get S3 bucket from environment variable " + CONFIG_BUCKET.toEnvironmentVariable());
         }
-        S3Client s3Client = S3Client.create();
-        DynamoDbClient dynamoClient = DynamoDbClient.create();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
+        DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
         InstanceProperties properties = S3InstanceProperties.loadFromBucket(s3Client, configBucket);
         registerRoutes(properties, new AddTable(
                 S3TableProperties.createStore(properties, s3Client, dynamoClient),

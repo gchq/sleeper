@@ -54,7 +54,7 @@ public class JobRunsTestHelper {
     }
 
     private static JobRuns runsFrom(TestJobStatusUpdateRecords records) {
-        List<JobStatusUpdates> built = JobStatusUpdates.streamFrom(records.stream())
+        List<JobStatusUpdates> built = JobStatusUpdates.streamFromRecordsGroupedByJob(records.stream())
                 .collect(Collectors.toList());
         if (built.size() != 1) {
             throw new IllegalStateException("Expected single status");
