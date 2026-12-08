@@ -106,6 +106,12 @@ jobs:
       imageName: custom-resources-lambda
       isLambda: true
       mavenOptions: -DskipRust
+  vpc-check-lambda:
+    uses: ./.github/workflows/docker-image-test.yaml
+    with:
+      imageName: vpc-check-lambda
+      isLambda: true
+      mavenOptions: -DskipRust
   metrics-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:

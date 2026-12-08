@@ -1,19 +1,19 @@
 //! Simple [`Accumulator`] implementations for primitive map aggregation.
 /*
-* Copyright 2022-2026 Crown Copyright
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*     http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
+ * Copyright 2022-2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 use crate::map_aggregate::{UdfMapAggregatorOp, aggregator::PrimBuilderType};
 use datafusion::{
     arrow::{
@@ -157,7 +157,7 @@ where
 
         let input = values[0].as_map();
         // For each map we get, feed it into our internal aggregated map
-        for map in input.iter() {
+        for map in input {
             update_primitive_map::<KBuilder, VBuilder>(map.as_ref(), &mut self.values, &self.op);
         }
         Ok(())

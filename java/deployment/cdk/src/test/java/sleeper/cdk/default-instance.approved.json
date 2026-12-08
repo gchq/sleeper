@@ -4515,6 +4515,17 @@
             ]
           }
         },
+        "VpcCheckLambdaCurrentVersion75EDC33F93b561b586bec876e07314519c7d9973": {
+          "Type": "AWS::Lambda::Version",
+          "Metadata": {
+            "aws:cdk:do-not-refactor": true
+          },
+          "Properties": {
+            "FunctionName": {
+              "Ref": "VpcCheckLambda1278DA75"
+            }
+          }
+        },
         "VpcCustomResourceProviderframeworkonEventA10A7F3E": {
           "Type": "AWS::Lambda::Function",
           "DependsOn": [
@@ -4541,7 +4552,7 @@
             "Environment": {
               "Variables": {
                 "USER_ON_EVENT_FUNCTION_ARN": {
-                  "Ref": "VpcCheckLambdaCurrentVersion75EDC33Fde21e44459b637c3714e7e7042a662c0"
+                  "Ref": "VpcCheckLambdaCurrentVersion75EDC33F93b561b586bec876e07314519c7d9973"
                 }
               }
             },
@@ -4625,11 +4636,11 @@
                 "Ref": "referencetoTestInstanceLoggingNestedStackLoggingNestedStackResourceF6F78B9BOutputsTestInstanceLoggingvpccheck75B1AA4CRef"
               }
             },
-            "Handler": "sleeper.cdk.custom.VpcCheckLambda::handleEvent",
+            "Handler": "sleeper.cdk.vpc.check.VpcCheckLambda::handleEvent",
             "Code": {
-              "S3ObjectVersion": "cdk-custom-resources-test-version",
+              "S3ObjectVersion": "cdk-vpc-check-lambda-test-version",
               "S3Bucket": "sleeper-test-instance-jars-test-account",
-              "S3Key": "cdk-custom-resources-1.2.3.jar"
+              "S3Key": "cdk-vpc-check-lambda-1.2.3.jar"
             },
             "Tags": [
               {
@@ -4643,17 +4654,6 @@
             ]
           }
         },
-        "VpcCheckLambdaCurrentVersion75EDC33Fde21e44459b637c3714e7e7042a662c0": {
-          "Type": "AWS::Lambda::Version",
-          "Metadata": {
-            "aws:cdk:do-not-refactor": true
-          },
-          "Properties": {
-            "FunctionName": {
-              "Ref": "VpcCheckLambda1278DA75"
-            }
-          }
-        },
         "VpcCustomResourceProviderframeworkonEventServiceRoleDefaultPolicyB3561E00": {
           "Type": "AWS::IAM::Policy",
           "Properties": {
@@ -4665,14 +4665,14 @@
                   "Action": "lambda:InvokeFunction",
                   "Effect": "Allow",
                   "Resource": {
-                    "Ref": "VpcCheckLambdaCurrentVersion75EDC33Fde21e44459b637c3714e7e7042a662c0"
+                    "Ref": "VpcCheckLambdaCurrentVersion75EDC33F93b561b586bec876e07314519c7d9973"
                   }
                 },
                 {
                   "Action": "lambda:GetFunction",
                   "Effect": "Allow",
                   "Resource": {
-                    "Ref": "VpcCheckLambdaCurrentVersion75EDC33Fde21e44459b637c3714e7e7042a662c0"
+                    "Ref": "VpcCheckLambdaCurrentVersion75EDC33F93b561b586bec876e07314519c7d9973"
                   }
                 }
               ]

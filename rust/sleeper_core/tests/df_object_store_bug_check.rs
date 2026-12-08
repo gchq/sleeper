@@ -22,10 +22,10 @@ use datafusion::{
         datatypes::{DataType, Field, Schema},
     },
     assert_batches_eq,
-    parquet::arrow::{AsyncArrowWriter, async_writer::ParquetObjectWriter},
+    parquet::arrow::AsyncArrowWriter,
     prelude::{ParquetReadOptions, SessionContext},
 };
-use object_store::{ObjectStore, memory::InMemory, path::Path};
+use object_store::{ObjectStore, buffered::BufWriter, memory::InMemory, path::Path};
 use std::sync::Arc;
 use url::Url;
 
@@ -159,7 +159,7 @@ async fn write_some_parquet<const N: usize>(
 ) -> Result<()> {
     let data_1 = batch_of_int_fields(schema.clone(), fields_data)?;
 
-    let object_store_writer = ParquetObjectWriter::new(store.clone(), Path::from(file_name));
+    let object_store_writer = BufWriter::new(store.clone(), Path::from(file_name));
     let mut writer = AsyncArrowWriter::try_new(object_store_writer, data_1.schema(), None).unwrap();
     writer.write(&data_1).await?;
     writer.close().await?;
