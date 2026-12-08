@@ -25,6 +25,11 @@
 
     <artifactId>system-test-drivers</artifactId>
 
+    <properties>
+        <!-- Records calls to the system test DSL as Allure steps -->
+        <test.agent.args>${aspectj.weaver.agent}</test.agent.args>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
@@ -180,6 +185,11 @@
             <artifactId>query-core</artifactId>
             <version>${project.parent.version}</version>
             <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

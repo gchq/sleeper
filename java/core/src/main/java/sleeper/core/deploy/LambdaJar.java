@@ -97,6 +97,9 @@ public class LambdaJar {
     public static final LambdaJar CUSTOM_RESOURCES = builder().filenameFormat("cdk-custom-resources-%s.jar")
             .imageName("custom-resources-lambda")
             .artifactId("cdk-custom-resources").add();
+    public static final LambdaJar VPC_CHECK = builder().filenameFormat("cdk-vpc-check-lambda-%s.jar")
+            .imageName("vpc-check-lambda")
+            .artifactId("cdk-vpc-check-lambda").add();
     public static final LambdaJar METRICS = builder().filenameFormat("metrics-%s.jar")
             .imageName("metrics-lambda")
             .artifactId("metrics").add();

@@ -83,4 +83,13 @@ impl ExecutionPlan for DummyExec {
     fn metrics(&self) -> Option<MetricsSet> {
         Some(self.0.clone_inner())
     }
+
+    fn apply_expressions(
+        &self,
+        _: &mut dyn FnMut(
+            &Arc<dyn datafusion::physical_plan::PhysicalExpr>,
+        ) -> Result<datafusion::common::tree_node::TreeNodeRecursion>,
+    ) -> Result<datafusion::common::tree_node::TreeNodeRecursion> {
+        unimplemented!()
+    }
 }

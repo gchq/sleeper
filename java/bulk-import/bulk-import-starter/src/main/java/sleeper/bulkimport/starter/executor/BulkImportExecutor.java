@@ -18,8 +18,11 @@ package sleeper.bulkimport.starter.executor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import sleeper.bulkimport.core.configuration.BulkImportPlatformSpec;
 import sleeper.bulkimport.core.job.BulkImportJob;
+import sleeper.core.properties.SleeperPropertiesInvalidException;
 import sleeper.core.properties.instance.InstanceProperties;
+import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TablePropertiesProvider;
 import sleeper.core.statestore.StateStoreProvider;
 import sleeper.core.tracker.ingest.job.IngestJobTracker;
@@ -114,6 +117,14 @@ public class BulkImportExecutor {
 
         if (null == bulkImportJob.getFiles() || bulkImportJob.getFiles().isEmpty()) {
             failedChecks.add("The input files must be set to a non-null and non-empty value.");
+        }
+
+        TableProperties tableProperties = tablePropertiesProvider.getByName(bulkImportJob.getTableName());
+        try {
+            new BulkImportPlatformSpec(tableProperties, bulkImportJob).validate();
+        } catch (SleeperPropertiesInvalidException e) {
+            e.getInvalidValues().forEach((property, value) -> failedChecks.add(
+                    "Property " + property + " was invalid. It was \"" + value + "\"."));
         }
 
         if (!failedChecks.isEmpty()) {

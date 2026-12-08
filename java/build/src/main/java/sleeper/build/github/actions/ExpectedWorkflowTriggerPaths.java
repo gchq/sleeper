@@ -35,7 +35,8 @@ public class ExpectedWorkflowTriggerPaths {
         List<String> paths = new ArrayList<>(Arrays.asList(
                 project.workflowPathInRepository(chunk).toString(),
                 actualWorkflow.getUsesWorkflowPath().normalize().toString(),
-                project.getChunksYamlRelative().toString()));
+                project.getChunksYamlRelative().toString(),
+                project.relativizeMavenPathInRepository(".mvn/wrapper/maven-wrapper.properties").toString()));
         maven.ancestorsForModules(chunk.getModules())
                 .map(module -> module.pomPathInRepository(project).toString())
                 .forEach(paths::add);
