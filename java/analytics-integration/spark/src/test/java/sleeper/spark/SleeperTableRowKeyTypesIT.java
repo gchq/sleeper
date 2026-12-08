@@ -266,10 +266,7 @@ public class SleeperTableRowKeyTypesIT extends SleeperTableITBase {
         }
 
         @Test
-        @Disabled("Fails with IllegalArgumentException: Could not read minimum value for field key. "
-                + "RangeIntersector cannot intersect two ranges on a byte array row key")
         void shouldFilterByRowKeyRangeWithinOnePartition() {
-            // This test will be enabled after https://github.com/gchq/sleeper/pull/8839 is merged
             // When
             Dataset<org.apache.spark.sql.Row> df = table().filter(col(KEY).gt(bytesKey(30, 1)).and(col(KEY).lt(bytesKey(50, 1))));
 
@@ -279,10 +276,7 @@ public class SleeperTableRowKeyTypesIT extends SleeperTableITBase {
         }
 
         @Test
-        @Disabled("Fails with IllegalArgumentException: Could not read minimum value for field key. "
-                + "RangeIntersector cannot intersect two ranges on a byte array row key")
         void shouldFilterByRowKeyRangeOverlappingBothPartitions() {
-            // This test will be enabled after https://github.com/gchq/sleeper/pull/8839 is merged
             // When
             Dataset<org.apache.spark.sql.Row> df = table().filter(col(KEY).geq(bytesKey(50, 1)).and(col(KEY).leq(bytesKey(70, 1))));
 
@@ -292,10 +286,7 @@ public class SleeperTableRowKeyTypesIT extends SleeperTableITBase {
         }
 
         @Test
-        @Disabled("Fails with IllegalArgumentException: Could not read minimum value for field key. "
-                + "RangeIntersector cannot intersect two ranges on a byte array row key")
         void shouldFilterByRowKeyInList() {
-            // This test will be enabled after https://github.com/gchq/sleeper/pull/8839 is merged
             // When
             Dataset<org.apache.spark.sql.Row> df = table().filter(col(KEY).isin(bytesKey(0, 1), bytesKey(65, 1), bytesKey(125, 1), bytesKey(5, 5)));
 
@@ -308,7 +299,6 @@ public class SleeperTableRowKeyTypesIT extends SleeperTableITBase {
                 + "[110, -128], which is the next value when bytes are compared as signed, but DataFusion compares bytes as unsigned. "
                 + "Currently fails earlier with an IllegalArgumentException, as RangeIntersector cannot intersect byte array ranges")
         void shouldFilterByRowKeyUpToInclusiveMaximumThatIsPrefixOfStoredKey() {
-            // Disabled pending investigation of a possible bug with querying via DataFusion with byte array row keys
             // When
             // - The key [110, 1] is greater than [110], so is outside of the range
             Dataset<org.apache.spark.sql.Row> df = table().filter(col(KEY).geq(bytesKey(100)).and(col(KEY).leq(bytesKey(110))));
@@ -322,7 +312,6 @@ public class SleeperTableRowKeyTypesIT extends SleeperTableITBase {
                 + "[30, -128], which is the next value when bytes are compared as signed, but DataFusion compares bytes as unsigned. "
                 + "Currently fails earlier with an IllegalArgumentException, as RangeIntersector cannot intersect byte array ranges")
         void shouldFilterByRowKeyFromExclusiveMinimumThatIsPrefixOfStoredKey() {
-            // Disabled pending investigation of a possible bug with querying via DataFusion with byte array row keys
             // When
             // - The key [30, 1] is greater than [30], so is inside the range
             Dataset<org.apache.spark.sql.Row> df = table().filter(col(KEY).gt(bytesKey(30)).and(col(KEY).lt(bytesKey(40))));
@@ -335,7 +324,6 @@ public class SleeperTableRowKeyTypesIT extends SleeperTableITBase {
         @Disabled("Fails as no rows are returned. Sleeper compares bytes as signed when assigning rows to partitions, so these "
                 + "keys are held in the left partition, but DataFusion compares bytes as unsigned when applying the partition region")
         void shouldReadRowsWithRowKeyBytesOf128OrMore() throws Exception {
-            // Disabled pending investigation of a possible bug with querying via DataFusion with byte array row keys
             // Given
             ingest(table, tableStateStore, List.of(byteKeyRow(130), byteKeyRow(200), byteKeyRow(250)));
 
