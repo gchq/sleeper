@@ -1424,9 +1424,9 @@ public class DataFusionLeafPartitionRowRetrieverIT {
     class ByteArrayRowKeyWithBoundAsPrefixOfKey {
         // The keys are 2 bytes long, and the bounds of the ranges are 1 byte long. A key sorts after its own first
         // byte, e.g. [30] < [30, 1] < [31].
-        private final Row row10 = byteArrayRow(10);
-        private final Row row30 = byteArrayRow(30);
-        private final Row row110 = byteArrayRow(110);
+        private final Row row10 = byteArrayRow(10, 1);
+        private final Row row30 = byteArrayRow(30, 1);
+        private final Row row110 = byteArrayRow(110, 1);
 
         @BeforeEach
         void setUp() throws Exception {
@@ -1501,8 +1501,8 @@ public class DataFusionLeafPartitionRowRetrieverIT {
             assertThat(results).containsExactly(row10, row30);
         }
 
-        private Row byteArrayRow(int firstByte) {
-            return new Row(Map.of("key", new byte[]{(byte) firstByte, 1}, "value", (long) firstByte));
+        private Row byteArrayRow(int firstByte, int secondByte) {
+            return new Row(Map.of("key", new byte[]{(byte) firstByte, (byte) secondByte}, "value", (long) firstByte));
         }
     }
 
