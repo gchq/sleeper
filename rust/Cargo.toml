@@ -63,7 +63,7 @@ object_store = { version = "0.14.2" }         # Remote cloud storage access
 predicates = { version = "3.1.4" }                  # Test assertions
 rand = { version = "0.10.4" }                       # Random number generation
 regex = { version = "1.12.4" }                      # Regular expressions
-serde_json = { version = "1.0.150" }                # Process metadata JSON
+serde_json = { version = "1.0.157" }                # Process metadata JSON
 tempfile = { version = "3.26.0" }                   # Create temporary files
 test-log = { version = "0.2.21" }
 testing_logger = { version = "0.1.1" }              # Assert on logger output in tests
