@@ -58,8 +58,7 @@ Bugfixes:
   partitions or files sorted in the wrong order, and queries could miss rows. Such tables should be reingested into a
   new table.
 - Queries on a range of byte array keys no longer return rows just past the end of the range.
-- A Spark query with two filters or an IN filter on a byte array row key no longer fails with an
-  `IllegalArgumentException`.
+- Queries via Spark no longer fail if a byte array row key has two filters or an IN filter.
 - Queries via Athena no longer fail due to a conflict between two versions of BouncyCastle.
 
 ## Version 0.39.0
