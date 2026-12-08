@@ -41,7 +41,7 @@ Reporting:
   their status in the compaction job tracker. See the script's help text.
 - The compaction job status report no longer sorts jobs by the order in which they were created. This is the first step
   in changes to save memory when running the report for many jobs. So far significant memory savings will only apply for
-  reports on unfinished jobs, by time period and by task.
+  reports by time period, by task and for unfinished jobs.
 
 State store:
 - The ECS state store committer now logs metrics of its requests to SQS.
