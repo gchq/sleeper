@@ -6,6 +6,62 @@ are available [here](docs/development/system-tests.md#performance-benchmarks). A
 available [here](docs/development/roadmap.md).
 
 
+## Version 0.39.1
+
+### 9th December 2026
+
+*Note: this may be a breaking change if you have a table with a byte array row key containing bytes of 0x80 or above,
+see below under Bugfixes.*
+
+This fixes AWS SDK retries, which were lowered in 0.39.0, and makes comparisons of byte array keys consistent. It
+also adds per-table dynamic resource allocation for persistent EMR, reporting on compaction jobs assigned in the state
+store, and support for queries too large for an SQS message.
+
+Bulk import:
+- Persistent EMR now uses Spark dynamic resource allocation by default. See the documentation for the
+  [table properties](docs/usage/properties/table/bulk_import.md) and
+  [instance properties](docs/usage/properties/instance/user/bulk_import.md)
+  that include `bulk.import.persistent.emr.spark.dynamic.allocation` in the name.
+- The EMR executor market type in `sleeper.table.bulk.import.emr.executor.market.type` is now validated, and may be
+  given in lower case. Previously any value other than `ON_DEMAND` was treated as `SPOT`.
+
+Query:
+- Queries sent to the query queue that are too large for an SQS message are now written to the query results bucket,
+  with the message holding the S3 key of the query. `SleeperClient` and the Python client do this automatically.
+  Queries can also be sent to the queue this way directly, see the documentation on [data retrieval](docs/usage/data-retrieval.md).
+
+Compaction:
+- Compaction tasks now log the progress of a running compaction each time they check whether it has stalled. The
+  default of `sleeper.compaction.task.progress.check.period.seconds` has been changed from 30 to 60.
+- DataFusion compactions now increase the Parquet row group size when needed to stay under the limit of 32767 row
+  groups in a file. Previously compactions of very large numbers of rows could fail.
+
+Reporting:
+- The file status report can now report the compaction jobs that files are assigned to in the state store, along with
+  their status in the compaction job tracker. See the script's help text.
+- The compaction job status report no longer sorts jobs by the order in which they were created. This is the first step
+  in changes to save memory when running the report for many jobs. So far significant memory savings will only apply for
+  reports on unfinished jobs, by time period and by task.
+
+State store:
+- The ECS state store committer now logs metrics of its requests to SQS.
+
+Build:
+- Added a Maven wrapper. The Java build can now be run with `./mvnw` in the `java` directory, without installing Maven.
+- Upgraded DataFusion to version 56.
+
+Bugfixes:
+- The AWS SDK now retries failed requests as many times as before 0.39.0. The upgrade to the AWS SDK in 0.39.0 lowered
+  the number of retries, which caused failures under load, e.g. in compaction tasks updating the job tracker.
+- Byte array keys are now compared as unsigned bytes everywhere. Previously some parts of Sleeper compared them as
+  signed bytes, so a table with byte array row keys containing bytes of 0x80 or above could have rows in the wrong
+  partitions or files sorted in the wrong order, and queries could miss rows. Such tables should be reingested into a
+  new table.
+- Queries on a range of byte array keys no longer return rows just past the end of the range.
+- A Spark query with two filters or an IN filter on a byte array row key no longer fails with an
+  `IllegalArgumentException`.
+- Queries via Athena no longer fail due to a conflict between two versions of BouncyCastle.
+
 ## Version 0.39.0
 
 ### 25th November 2026
