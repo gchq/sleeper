@@ -26,7 +26,16 @@
 
     <artifactId>system-test-dsl</artifactId>
 
+    <properties>
+        <!-- Records calls to the system test DSL as Allure steps -->
+        <test.agent.args>${aspectj.weaver.agent}</test.agent.args>
+    </properties>
+
     <dependencies>
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-java-commons</artifactId>
+        </dependency>
         <!-- Sleeper Dependencies -->
         <dependency>
             <groupId>sleeper</groupId>
@@ -148,6 +157,22 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-params</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Lets tests of step recording run tests with their own Allure listener -->
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-junit-platform</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

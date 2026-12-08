@@ -28,6 +28,7 @@ import sleeper.bulkimport.core.configuration.BulkImportPlatformSpec;
 import sleeper.bulkimport.core.configuration.SparkConfigurationUtils;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.model.EmrInstanceArchitecture;
+import sleeper.core.properties.model.EmrMarketType;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -84,7 +85,7 @@ public class EmrInstanceFleets implements EmrInstanceConfiguration {
                 .build();
 
         int initialExecutorCapacity = platformSpec.getInt(BULK_IMPORT_EMR_INITIAL_EXECUTOR_CAPACITY);
-        if ("ON_DEMAND".equals(platformSpec.get(BULK_IMPORT_EMR_EXECUTOR_MARKET_TYPE))) {
+        if (platformSpec.getEnumValue(BULK_IMPORT_EMR_EXECUTOR_MARKET_TYPE, EmrMarketType.class) == EmrMarketType.ON_DEMAND) {
             config = config.toBuilder().targetOnDemandCapacity(initialExecutorCapacity).build();
         } else {
             config = config.toBuilder().targetSpotCapacity(initialExecutorCapacity).build();
