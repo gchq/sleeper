@@ -27,7 +27,7 @@ import org.apache.arrow.vector.types.pojo.ArrowType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import sleeper.arrow.ArrowToRowConversionUtils;
+import sleeper.arrow.ArrowRowReader;
 import sleeper.arrow.RowIteratorFromArrowReader;
 import sleeper.core.iterator.closeable.CloseableIterator;
 import sleeper.core.iterator.closeable.MergingIterator;
@@ -334,8 +334,8 @@ public class ArrowRowBatch<INCOMINGDATATYPE> implements RowBatch<INCOMINGDATATYP
             // in our experiments.
             Type keySleeperType = ((MapType) sleeperType).getKeyType();
             Type valueSleeperType = ((MapType) sleeperType).getValueType();
-            Field keySleeperField = new Field(ArrowToRowConversionUtils.MAP_KEY_FIELD_NAME, keySleeperType);
-            Field valueSleeperField = new Field(ArrowToRowConversionUtils.MAP_VALUE_FIELD_NAME, valueSleeperType);
+            Field keySleeperField = new Field(ArrowRowReader.MAP_KEY_FIELD_NAME, keySleeperType);
+            Field valueSleeperField = new Field(ArrowRowReader.MAP_VALUE_FIELD_NAME, valueSleeperType);
             org.apache.arrow.vector.types.pojo.Field keyArrowField = convertSleeperPrimitiveFieldToArrowField(keySleeperField);
             org.apache.arrow.vector.types.pojo.Field valueArrowField = convertSleeperPrimitiveFieldToArrowField(valueSleeperField);
             org.apache.arrow.vector.types.pojo.Field elementArrowStructField = new org.apache.arrow.vector.types.pojo.Field(

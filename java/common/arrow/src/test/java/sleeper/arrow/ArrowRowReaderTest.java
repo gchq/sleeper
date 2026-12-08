@@ -17,6 +17,7 @@ package sleeper.arrow;
 
 import org.apache.arrow.memory.BufferAllocator;
 import org.apache.arrow.memory.RootAllocator;
+import org.apache.arrow.util.AutoCloseables;
 import org.apache.arrow.vector.BigIntVector;
 import org.apache.arrow.vector.BitVector;
 import org.apache.arrow.vector.DateDayVector;
@@ -50,6 +51,10 @@ import org.apache.arrow.vector.complex.LargeListVector;
 import org.apache.arrow.vector.complex.ListVector;
 import org.apache.arrow.vector.complex.MapVector;
 import org.apache.arrow.vector.complex.StructVector;
+import org.apache.arrow.vector.complex.impl.UnionListWriter;
+import org.apache.arrow.vector.complex.impl.UnionMapWriter;
+import org.apache.arrow.vector.complex.writer.BaseWriter.ListWriter;
+import org.apache.arrow.vector.complex.writer.BaseWriter.MapWriter;
 import org.apache.arrow.vector.dictionary.Dictionary;
 import org.apache.arrow.vector.dictionary.DictionaryProvider.MapDictionaryProvider;
 import org.apache.arrow.vector.types.pojo.ArrowType;
@@ -90,10 +95,14 @@ class ArrowRowReaderTest {
     private final List<FieldVector> dictionaryValues = new ArrayList<>();
 
     @AfterEach
-    void tearDown() {
-        columns.forEach(FieldVector::close);
-        dictionaryValues.forEach(FieldVector::close);
-        allocator.close();
+    void tearDown() throws Exception {
+        // Every close is attempted, even if an earlier one throws an exception.
+        // The vectors are closed before the allocator, because closing the allocator throws an exception if
+        // any of the memory it allocated has not been released.
+        List<AutoCloseable> closeables = new ArrayList<>(columns);
+        closeables.addAll(dictionaryValues);
+        closeables.add(allocator);
+        AutoCloseables.close(closeables);
     }
 
     @Nested
@@ -373,6 +382,164 @@ class ArrowRowReaderTest {
             assertThat(readRows(1)).containsExactly(new Row(Map.of("list", List.of(
                     Map.of("name", "a", "count", 1),
                     Map.of("name", "b", "count", 2)))));
+        }
+
+        @Test
+        void shouldReadMapWrittenBySleeperAsListOfKeyAndValueStructs() {
+            // Given
+            Field field = new Field("map", FieldType.nullable(new ArrowType.List()), List.of(
+                    new Field("map-key-value-struct", FieldType.notNullable(new ArrowType.Struct()), List.of(
+                            new Field(ArrowRowReader.MAP_KEY_FIELD_NAME, FieldType.notNullable(new ArrowType.Utf8()), null),
+                            new Field(ArrowRowReader.MAP_VALUE_FIELD_NAME, FieldType.notNullable(new ArrowType.Int(64, true)), null)))));
+            ListVector map = addColumn((ListVector) field.createVector(allocator));
+            StructVector entries = (StructVector) map.getDataVector();
+            VarCharVector keys = (VarCharVector) entries.getChild(ArrowRowReader.MAP_KEY_FIELD_NAME);
+            BigIntVector values = (BigIntVector) entries.getChild(ArrowRowReader.MAP_VALUE_FIELD_NAME);
+            map.startNewValue(0);
+            keys.setSafe(0, new Text("a"));
+            values.setSafe(0, 1L);
+            entries.setIndexDefined(0);
+            keys.setSafe(1, new Text("b"));
+            values.setSafe(1, 2L);
+            entries.setIndexDefined(1);
+            map.endValue(0, 2);
+            entries.setValueCount(2);
+
+            // When / Then
+            assertThat(readRows(1)).containsExactly(new Row(Map.of("map", Map.of("a", 1L, "b", 2L))));
+        }
+
+        @Test
+        void shouldReadListInMap() {
+            // Given
+            MapVector map = addColumn(MapVector.empty("map", allocator, false));
+            UnionMapWriter mapWriter = map.getWriter();
+            mapWriter.setPosition(0);
+            mapWriter.startMap();
+            mapWriter.startEntry();
+            mapWriter.key().integer().writeInt(1);
+            ListWriter listWriter = mapWriter.value().list();
+            listWriter.startList();
+            listWriter.integer().writeInt(2);
+            listWriter.integer().writeInt(3);
+            listWriter.endList();
+            mapWriter.endEntry();
+            mapWriter.startEntry();
+            mapWriter.key().integer().writeInt(4);
+            listWriter = mapWriter.value().list();
+            listWriter.startList();
+            listWriter.integer().writeInt(5);
+            listWriter.integer().writeInt(6);
+            listWriter.endList();
+            mapWriter.endEntry();
+            mapWriter.endMap();
+
+            // When / Then
+            assertThat(readRows(1)).containsExactly(new Row(Map.of("map", Map.of(
+                    1, List.of(2, 3),
+                    4, List.of(5, 6)))));
+        }
+
+        @Test
+        void shouldReadListInList() {
+            // Given
+            ListVector list = addColumn(ListVector.empty("list", allocator));
+            UnionListWriter listWriter = list.getWriter();
+            listWriter.setPosition(0);
+            listWriter.startList();
+            listWriter.list().startList();
+            listWriter.list().integer().writeInt(1);
+            listWriter.list().integer().writeInt(2);
+            listWriter.list().endList();
+            listWriter.list().startList();
+            listWriter.list().integer().writeInt(3);
+            listWriter.list().integer().writeInt(4);
+            listWriter.list().endList();
+            listWriter.endList();
+
+            // When / Then
+            assertThat(readRows(1)).containsExactly(new Row(Map.of("list", List.of(
+                    List.of(1, 2),
+                    List.of(3, 4)))));
+        }
+
+        @Test
+        void shouldReadMapInMap() {
+            // Given
+            MapVector map = addColumn(MapVector.empty("map", allocator, false));
+            UnionMapWriter mapWriter = map.getWriter();
+            mapWriter.setPosition(0);
+            mapWriter.startMap();
+            mapWriter.startEntry();
+            mapWriter.key().integer().writeInt(1);
+            MapWriter innerWriter = mapWriter.value().map(false);
+            innerWriter.startMap();
+            innerWriter.startEntry();
+            innerWriter.key().integer().writeInt(2);
+            innerWriter.value().integer().writeInt(3);
+            innerWriter.endEntry();
+            innerWriter.endMap();
+            mapWriter.endEntry();
+            mapWriter.startEntry();
+            mapWriter.key().integer().writeInt(4);
+            innerWriter = mapWriter.value().map(false);
+            innerWriter.startMap();
+            innerWriter.startEntry();
+            innerWriter.key().integer().writeInt(5);
+            innerWriter.value().integer().writeInt(6);
+            innerWriter.endEntry();
+            innerWriter.endMap();
+            mapWriter.endEntry();
+            mapWriter.endMap();
+
+            // When / Then
+            assertThat(readRows(1)).containsExactly(new Row(Map.of("map", Map.of(
+                    1, Map.of(2, 3),
+                    4, Map.of(5, 6)))));
+        }
+
+        @Test
+        void shouldReadMapInList() {
+            // Given
+            ListVector list = addColumn(ListVector.empty("list", allocator));
+            UnionListWriter listWriter = list.getWriter();
+            listWriter.setPosition(0);
+            listWriter.startList();
+            MapWriter mapWriter = listWriter.map(false);
+            mapWriter.startMap();
+            mapWriter.startEntry();
+            mapWriter.key().integer().writeInt(1);
+            mapWriter.value().integer().writeInt(2);
+            mapWriter.endEntry();
+            mapWriter.endMap();
+            mapWriter = listWriter.map(false);
+            mapWriter.startMap();
+            mapWriter.startEntry();
+            mapWriter.key().integer().writeInt(3);
+            mapWriter.value().integer().writeInt(4);
+            mapWriter.endEntry();
+            mapWriter.endMap();
+            listWriter.endList();
+
+            // When / Then
+            assertThat(readRows(1)).containsExactly(new Row(Map.of("list", List.of(
+                    Map.of(1, 2),
+                    Map.of(3, 4)))));
+        }
+
+        @Test
+        void shouldReadNullListAndNullMap() {
+            // Given a list and a map that were created without declaring the types they hold
+            ListVector list = addColumn(ListVector.empty("list", allocator));
+            list.setNull(0);
+            MapVector map = addColumn(MapVector.empty("map", allocator, false));
+            map.setNull(0);
+
+            // When / Then
+            Row expected = new Row();
+            expected.put("list", null);
+            expected.put("map", null);
+            assertThat(readRows(1)).containsExactly(expected);
         }
 
         @Test
@@ -665,6 +832,27 @@ class ArrowRowReaderTest {
                     new Row(Map.of("string", "a")),
                     nullRow,
                     new Row(Map.of("string", "c")));
+        }
+
+        @Test
+        void shouldReadNullIntLongStringAndBytes() {
+            // Given
+            IntVector integer = addColumn(new IntVector("int", allocator));
+            integer.setNull(0);
+            BigIntVector bigInt = addColumn(new BigIntVector("long", allocator));
+            bigInt.setNull(0);
+            VarCharVector string = addColumn(new VarCharVector("string", allocator));
+            string.setNull(0);
+            VarBinaryVector bytes = addColumn(new VarBinaryVector("bytes", allocator));
+            bytes.setNull(0);
+
+            // When / Then
+            Row expected = new Row();
+            expected.put("int", null);
+            expected.put("long", null);
+            expected.put("string", null);
+            expected.put("bytes", null);
+            assertThat(readRows(1)).containsExactly(expected);
         }
 
         @Test

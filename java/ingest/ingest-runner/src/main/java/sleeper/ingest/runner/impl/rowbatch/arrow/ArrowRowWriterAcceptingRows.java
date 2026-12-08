@@ -27,7 +27,7 @@ import org.apache.arrow.vector.complex.ListVector;
 import org.apache.arrow.vector.complex.impl.UnionListWriter;
 import org.apache.arrow.vector.complex.writer.BaseWriter;
 
-import sleeper.arrow.ArrowToRowConversionUtils;
+import sleeper.arrow.ArrowRowReader;
 import sleeper.core.row.Row;
 import sleeper.core.schema.Field;
 import sleeper.core.schema.Schema;
@@ -188,8 +188,8 @@ public class ArrowRowWriterAcceptingRows implements ArrowRowWriter<Row> {
         mapOfValues.forEach((key, value) -> {
             BaseWriter.StructWriter structWriter = unionListWriter.struct();
             structWriter.start();
-            writeStructElement(bufferAllocator, unionListWriter, sleeperKeyType, key, ArrowToRowConversionUtils.MAP_KEY_FIELD_NAME);
-            writeStructElement(bufferAllocator, unionListWriter, sleeperValueType, value, ArrowToRowConversionUtils.MAP_VALUE_FIELD_NAME);
+            writeStructElement(bufferAllocator, unionListWriter, sleeperKeyType, key, ArrowRowReader.MAP_KEY_FIELD_NAME);
+            writeStructElement(bufferAllocator, unionListWriter, sleeperValueType, value, ArrowRowReader.MAP_VALUE_FIELD_NAME);
             structWriter.end();
         });
         unionListWriter.endList();

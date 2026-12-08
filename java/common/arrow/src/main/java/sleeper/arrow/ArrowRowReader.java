@@ -54,8 +54,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntFunction;
 
-import static sleeper.arrow.ArrowToRowConversionUtils.MAP_KEY_FIELD_NAME;
-import static sleeper.arrow.ArrowToRowConversionUtils.MAP_VALUE_FIELD_NAME;
 
 /**
  * Reads Sleeper rows from a batch of Arrow data. This works out how to read each column once, from the Arrow type of
@@ -83,6 +81,14 @@ import static sleeper.arrow.ArrowToRowConversionUtils.MAP_VALUE_FIELD_NAME;
  * Any other type is read as the object Arrow returns for it.
  */
 public class ArrowRowReader {
+    /**
+     * A map is written to Arrow as a list of key-value structs; this field is the name of the key field.
+     */
+    public static final String MAP_KEY_FIELD_NAME = "key";
+    /**
+     * A map is written to Arrow as a list of key-value structs; this field is the name of the value field.
+     */
+    public static final String MAP_VALUE_FIELD_NAME = "value";
     private static final long MILLIS_PER_DAY = 86_400_000L;
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
