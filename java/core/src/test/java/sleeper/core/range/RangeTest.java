@@ -658,6 +658,24 @@ public class RangeTest {
         }
 
         @Test
+        void shouldNotContainLongerValueWithInclusiveMaxAsPrefixAfterCanonicalising() {
+            // Given
+            Field field = new Field("key", new ByteArrayType());
+            Schema schema = Schema.builder().rowKeyFields(field).build();
+            RangeFactory rangeFactory = new RangeFactory(schema);
+            Range range = rangeFactory.createRange(field, new byte[]{1}, true, new byte[]{10}, true);
+
+            // When
+            Range canonicalisedRange = RangeCanonicaliser.canonicaliseRange(range);
+
+            // Then
+            assertThat(canonicalisedRange.doesRangeContainObject(new byte[]{10})).isTrue();
+            assertThat(canonicalisedRange.doesRangeContainObject(new byte[]{10, 0})).isFalse();
+            assertThat(canonicalisedRange.doesRangeContainObject(new byte[]{10, 1})).isFalse();
+            assertThat(canonicalisedRange.doesRangeContainObject(new byte[]{10, (byte) 200})).isFalse();
+        }
+
+        @Test
         public void shouldAnswerDoesRangeContainObjectCorreclyByteArrayRangeBothInclusive() {
             // Given
             Field field = new Field("key", new ByteArrayType());
