@@ -23,6 +23,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.SendMessageBatchRequestEntry;
 
+import sleeper.common.task.QueueMessageCount;
 import sleeper.core.statestore.commit.StateStoreCommitRequest;
 import sleeper.core.statestore.transactionlog.log.TransactionBodyStore;
 import sleeper.core.statestore.transactionlog.transaction.TransactionSerDeProvider;
@@ -57,6 +58,15 @@ public class AwsStateStoreCommitterDriver implements StateStoreCommitterDriver {
         this.s3Client = clients.getS3();
         this.sqsClient = clients.getSqs();
         this.lambdaClient = clients.getLambda();
+    }
+
+    @Override
+    public QueueMessageCount getCommitterQueueMessageCount() {
+        String queueUrl = instance.getInstanceProperties()
+                .get(STATESTORE_COMMITTER_QUEUE_URL);
+
+        return QueueMessageCount.withSqsClient(sqsClient)
+                .getQueueMessageCount(queueUrl);
     }
 
     @Override
