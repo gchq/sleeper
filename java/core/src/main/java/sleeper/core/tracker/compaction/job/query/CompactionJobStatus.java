@@ -173,7 +173,12 @@ public class CompactionJobStatus {
         return runsByStatusType.getOrDefault(UNCOMMITTED, 0);
     }
 
-    private Stream<Duration> runDelaysBetweenFinishAndCommit() {
+    /**
+     * Computes the delay between finish and commit for each run of this job that has been committed.
+     *
+     * @return the delay for each committed run
+     */
+    public Stream<Duration> runDelaysBetweenFinishAndCommit() {
         return runsLatestFirst.stream()
                 .flatMap(run -> delayBetweenFinishAndCommit(run).stream());
     }
