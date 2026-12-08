@@ -34,11 +34,30 @@ import java.util.NoSuchElementException;
 public class RowIteratorFromArrowReader implements CloseableIterator<Row> {
     private final ArrowReader arrowReader;
     private ArrowRowReader batchReader;
+    private final boolean orderedRows;
     private int currentRowNumInBatch;
 
     public RowIteratorFromArrowReader(ArrowReader arrowReader) throws IOException {
+        this(arrowReader, false);
+    }
+
+    private RowIteratorFromArrowReader(ArrowReader arrowReader, boolean orderedRows) throws IOException {
         this.arrowReader = arrowReader;
+        this.orderedRows = orderedRows;
         this.loadNextBatch();
+    }
+
+    /**
+     * Creates an iterator whose rows hold their fields in the order they are held in the batch. This is used when the
+     * fields are not the same as the fields in the schema of the table, e.g. when an SQL query on top of a query
+     * returns different fields
+     *
+     * @param  arrowReader the reader to read rows from
+     * @return             the iterator
+     * @throws IOException if there was a failure
+     */
+    public static RowIteratorFromArrowReader withOrderedRows(ArrowReader arrowReader) throws IOException {
+        return new RowIteratorFromArrowReader(arrowReader, true);
     }
 
     /**
@@ -54,7 +73,8 @@ public class RowIteratorFromArrowReader implements CloseableIterator<Row> {
         while (arrowReader.loadNextBatch()) {
             VectorSchemaRoot batch = arrowReader.getVectorSchemaRoot();
             if (batch.getRowCount() > 0) {
-                batchReader = ArrowRowReader.forBatch(batch, arrowReader);
+                ArrowRowReader reader = ArrowRowReader.forBatch(batch, arrowReader);
+                batchReader = orderedRows ? reader.withOrderedRows() : reader;
                 return;
             }
         }

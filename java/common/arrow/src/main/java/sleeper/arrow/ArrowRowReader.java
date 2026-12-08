@@ -89,8 +89,17 @@ public class ArrowRowReader {
     private final int rowCount;
     private final List<String> fieldNames;
     private final List<IntFunction<Object>> columnReaders;
+    private final boolean orderedRows;
+
+    private ArrowRowReader(ArrowRowReader reader, boolean orderedRows) {
+        this.rowCount = reader.rowCount;
+        this.fieldNames = reader.fieldNames;
+        this.columnReaders = reader.columnReaders;
+        this.orderedRows = orderedRows;
+    }
 
     private ArrowRowReader(VectorSchemaRoot batch, DictionaryProvider dictionaries) {
+        orderedRows = false;
         rowCount = batch.getRowCount();
         List<FieldVector> vectors = batch.getFieldVectors();
         fieldNames = new ArrayList<>(vectors.size());
@@ -127,6 +136,18 @@ public class ArrowRowReader {
     }
 
     /**
+     * Creates a copy of this reader whose rows hold their fields in the order they appear in the batch. This is used
+     * when the fields are not the same as the fields in the schema of the table, e.g. when an SQL query on top of a
+     * query returns different fields. This allows the rows to be printed in the order the fields were returned in the
+     * batch. This consumes marginally more CPU and memory than the default implementation.
+     *
+     * @return the reader
+     */
+    public ArrowRowReader withOrderedRows() {
+        return new ArrowRowReader(this, true);
+    }
+
+    /**
      * Reads a row from the batch.
      *
      * @param  rowNo                     the index to read from each vector
@@ -137,7 +158,7 @@ public class ArrowRowReader {
         if (rowNo < 0 || rowNo >= rowCount) {
             throw new IndexOutOfBoundsException("Row number greater than number of rows " + rowNo + ">=" + rowCount);
         }
-        Row row = new Row();
+        Row row = orderedRows ? Row.ordered() : new Row();
         for (int i = 0; i < columnReaders.size(); i++) {
             row.put(fieldNames.get(i), columnReaders.get(i).apply(rowNo));
         }

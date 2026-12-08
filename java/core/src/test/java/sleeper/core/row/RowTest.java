@@ -103,9 +103,9 @@ public class RowTest {
     }
 
     @Test
-    void shouldPrintFieldsInTheOrderTheyWereSet() {
+    void shouldPrintFieldsOfOrderedRowInTheOrderTheyWereSet() {
         // Given
-        Row row = new Row();
+        Row row = Row.ordered();
         row.put("z", 1L);
         row.put("a", "value");
         row.put("m", new byte[]{1, 2});
@@ -116,28 +116,47 @@ public class RowTest {
     }
 
     @Test
-    void shouldKeepOrderOfFieldsWhenCopyingARow() {
+    void shouldKeepOrderOfFieldsWhenCopyingAnOrderedRow() {
         // Given
-        Row row = new Row();
+        Row row = Row.ordered();
         row.put("z", 1L);
         row.put("a", 2L);
         row.put("m", 3L);
 
-        // When / Then
-        assertThat(new Row(row).toString()).isEqualTo("Row{values={z=1, a=2, m=3}}");
+        // When
+        Row copy = new Row(row);
+        copy.put("b", 4L);
+
+        // Then
+        assertThat(copy.toString()).isEqualTo("Row{values={z=1, a=2, m=3, b=4}}");
     }
 
     @Test
-    void shouldTreatRowsAsEqualWhenFieldsWereSetInADifferentOrder() {
+    void shouldTreatOrderedRowsAsEqualWhenFieldsWereSetInADifferentOrder() {
         // Given
-        Row row1 = new Row();
+        Row row1 = Row.ordered();
         row1.put("a", 1L);
         row1.put("b", 2L);
-        Row row2 = new Row();
+        Row row2 = Row.ordered();
         row2.put("b", 2L);
         row2.put("a", 1L);
 
         // When / Then
         assertThat(row1).isEqualTo(row2).hasSameHashCodeAs(row2);
+    }
+
+    @Test
+    void shouldTreatOrderedRowAsEqualToRowThatIsNotOrdered() {
+        // Given
+        Row ordered = Row.ordered();
+        ordered.put("a", 1L);
+        ordered.put("b", new byte[]{1, 2});
+        Row notOrdered = new Row();
+        notOrdered.put("b", new byte[]{1, 2});
+        notOrdered.put("a", 1L);
+
+        // When / Then
+        assertThat(ordered).isEqualTo(notOrdered).hasSameHashCodeAs(notOrdered);
+        assertThat(notOrdered).isEqualTo(ordered);
     }
 }

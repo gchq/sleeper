@@ -174,6 +174,25 @@ class RowIteratorFromArrowReaderTest {
     }
 
     @Test
+    void shouldHoldFieldsInTheOrderOfTheStreamWhenRowsAreOrdered() throws Exception {
+        // Given
+        ArrowStreamReader reader = readerOfBatches(List.of(
+                List.of(row(1L, "a")),
+                List.of(row(2L, "b"))));
+
+        // When
+        List<String> rows = new ArrayList<>();
+        try (RowIteratorFromArrowReader iterator = RowIteratorFromArrowReader.withOrderedRows(reader)) {
+            iterator.forEachRemaining(row -> rows.add(row.toString()));
+        }
+
+        // Then
+        assertThat(rows).containsExactly(
+                "Row{values={key=1, value=a}}",
+                "Row{values={key=2, value=b}}");
+    }
+
+    @Test
     void shouldReadDictionaryEncodedFieldFromStream() throws Exception {
         // Given a stream where the value field is dictionary encoded
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();

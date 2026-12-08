@@ -94,7 +94,7 @@ class GenericRowConverter extends GroupConverter {
     private static final long JULIAN_DAY_OF_EPOCH = 2_440_588L;
     private static final long SECONDS_PER_DAY = 86_400L;
     private final Fields fields;
-    private Row row = new Row();
+    private Row row = Row.ordered();
 
     GenericRowConverter(GroupType schema) {
         this.fields = new Fields(schema, (name, value) -> row.put(name, value));
@@ -107,7 +107,8 @@ class GenericRowConverter extends GroupConverter {
 
     @Override
     public void start() {
-        row = new Row();
+        // Use an ordered row so that the fields can be printed in the order they are declared in the file
+        row = Row.ordered();
         fields.start();
     }
 

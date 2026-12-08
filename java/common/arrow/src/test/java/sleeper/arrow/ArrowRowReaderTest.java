@@ -629,7 +629,7 @@ class ArrowRowReaderTest {
         }
 
         @Test
-        void shouldHoldFieldsInTheOrderOfTheBatch() {
+        void shouldHoldFieldsInTheOrderOfTheBatchWhenRowsAreOrdered() {
             // Given
             BigIntVector z = addColumn(new BigIntVector("z", allocator));
             z.setSafe(0, 1L);
@@ -638,9 +638,13 @@ class ArrowRowReaderTest {
             BigIntVector a = addColumn(new BigIntVector("a", allocator));
             a.setSafe(0, 2L);
 
-            // When / Then
-            assertThat(readRows(1)).extracting(Row::toString)
-                    .containsExactly("Row{values={z=1, m=null, a=2}}");
+            columns.forEach(vector -> vector.setValueCount(1));
+
+            // When
+            ArrowRowReader reader = ArrowRowReader.forBatch(new VectorSchemaRoot(columns)).withOrderedRows();
+
+            // Then
+            assertThat(reader.readRow(0).toString()).isEqualTo("Row{values={z=1, m=null, a=2}}");
         }
 
         @Test
