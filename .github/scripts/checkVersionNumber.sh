@@ -23,7 +23,7 @@ echo "Checking versions:"
 
 # Get the version number in the pom.xml files in the java code
 pushd "${PROJECT_ROOT}/java"
-JAVA_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
+JAVA_VERSION=$(./mvnw help:evaluate -Dexpression=project.version -q -DforceStdout)
 echo "Java version: $JAVA_VERSION"
 popd
 
@@ -55,7 +55,7 @@ fi
 
 # Check the version of the AWS SDK fixed to match EMR has not been auto-upgraded by Dependabot
 pushd "${PROJECT_ROOT}/java"
-BULK_IMPORT_AWS_VERSION=$(mvn help:evaluate -Dexpression=aws-java-sdk-v2.bulk-import.version -q -DforceStdout)
+BULK_IMPORT_AWS_VERSION=$(./mvnw help:evaluate -Dexpression=aws-java-sdk-v2.bulk-import.version -q -DforceStdout)
 echo "Bulk import version of AWS SDK: $BULK_IMPORT_AWS_VERSION"
 if [ $BULK_IMPORT_AWS_VERSION != "2.44.5" ]; then
     echo "Bulk import module's AWS SDK version has been upgraded. Only change this if deliberately matching EMR."

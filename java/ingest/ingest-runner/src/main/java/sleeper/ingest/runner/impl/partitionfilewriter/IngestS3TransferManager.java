@@ -15,19 +15,14 @@
  */
 package sleeper.ingest.runner.impl.partitionfilewriter;
 
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
-import software.amazon.awssdk.services.s3.S3AsyncClientBuilder;
-import software.amazon.awssdk.services.s3.S3CrtAsyncClientBuilder;
 import software.amazon.awssdk.transfer.s3.S3TransferManager;
 
 import sleeper.core.properties.instance.InstanceProperties;
 
-import java.net.URI;
 import java.util.Locale;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.AsyncIngestPartitionFileWriterProperty.ASYNC_INGEST_CLIENT_TYPE;
 import static sleeper.core.properties.instance.AsyncIngestPartitionFileWriterProperty.ASYNC_INGEST_CRT_PART_SIZE_BYTES;
 import static sleeper.core.properties.instance.AsyncIngestPartitionFileWriterProperty.ASYNC_INGEST_CRT_TARGET_THROUGHPUT_GBPS;
@@ -83,50 +78,14 @@ public class IngestS3TransferManager implements AutoCloseable {
     public static S3AsyncClient s3AsyncClientFromProperties(InstanceProperties properties) {
         String clientType = properties.get(ASYNC_INGEST_CLIENT_TYPE).toLowerCase(Locale.ROOT);
         if ("java".equals(clientType)) {
-            return buildS3Client(S3AsyncClient.builder());
+            return buildAwsV2Client(S3AsyncClient.builder());
         } else if ("crt".equals(clientType)) {
-            return buildCrtClient(S3AsyncClient.crtBuilder()
+            return buildAwsV2Client(S3AsyncClient.crtBuilder()
                     .minimumPartSizeInBytes(properties.getLong(ASYNC_INGEST_CRT_PART_SIZE_BYTES))
                     .targetThroughputInGbps(properties.getDouble(ASYNC_INGEST_CRT_TARGET_THROUGHPUT_GBPS)));
         } else {
             throw new IllegalArgumentException("Unrecognised async client type: " + clientType);
         }
-    }
-
-    private static S3AsyncClient buildCrtClient(S3CrtAsyncClientBuilder builder) {
-        URI customEndpoint = getCustomEndpoint();
-        if (customEndpoint != null) {
-            return builder
-                    .endpointOverride(customEndpoint)
-                    .region(Region.US_EAST_1)
-                    .forcePathStyle(true)
-                    .build();
-        } else {
-            return builder.build();
-        }
-    }
-
-    private static S3AsyncClient buildS3Client(S3AsyncClientBuilder builder) {
-        URI customEndpoint = getCustomEndpoint();
-        if (customEndpoint != null) {
-            return builder
-                    .endpointOverride(customEndpoint)
-                    .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(
-                            "test-access-key", "test-secret-key")))
-                    .region(Region.US_EAST_1)
-                    .forcePathStyle(true)
-                    .build();
-        } else {
-            return builder.build();
-        }
-    }
-
-    private static URI getCustomEndpoint() {
-        String endpoint = System.getenv("AWS_ENDPOINT_URL"); //As per ticket 8333, this can now only be used by manually setting up a local AWS environment e.g. with DeployDockerInstance
-        if (endpoint != null) {
-            return URI.create(endpoint);
-        }
-        return null;
     }
 
 }

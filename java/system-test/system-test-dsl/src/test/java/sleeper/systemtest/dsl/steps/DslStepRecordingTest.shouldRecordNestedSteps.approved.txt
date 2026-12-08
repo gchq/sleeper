@@ -1,0 +1,6 @@
+Steps:
+  Split files into child partitions with 2 compaction job(s): passed
+    Force creation of 2 compaction job(s): passed
+    Wait for 1 compaction task(s) to start: passed
+    Wait for compaction jobs to finish, then commit: passed
+Test passed

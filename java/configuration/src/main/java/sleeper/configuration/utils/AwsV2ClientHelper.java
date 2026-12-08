@@ -99,14 +99,23 @@ public class AwsV2ClientHelper {
         }
     }
 
-    private static void configureRetries(SdkClientBuilder<?, ?> builder) {
+    /**
+     * Applies the default retry configuration to an AWS SDK v2 client builder. Leaves the builder unchanged if it
+     * already has retries configured. Use this instead of {@link #buildAwsV2Client} when the builder sets its own
+     * endpoint, region or credentials, as {@link #buildAwsV2Client} may override those.
+     *
+     * @param  <B>     the builder type
+     * @param  builder the builder
+     * @return         the builder
+     */
+    public static <B extends SdkClientBuilder<B, ?>> B configureRetries(B builder) {
         ClientOverrideConfiguration override = builder.overrideConfiguration();
         if (override.retryStrategy().isPresent()
                 || override.retryMode().isPresent()
                 || override.retryStrategyConfigurator().isPresent()) {
-            return;
+            return builder;
         }
-        builder.overrideConfiguration(override.toBuilder()
+        return builder.overrideConfiguration(override.toBuilder()
                 .retryStrategy(retryStrategy(builder))
                 .build());
     }

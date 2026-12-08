@@ -21,6 +21,8 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.tracker.compaction.task.CompactionTaskTracker;
 
+import java.time.Instant;
+
 import static sleeper.core.properties.instance.CompactionProperty.COMPACTION_TRACKER_ENABLED;
 
 public class CompactionTaskTrackerFactory {
@@ -30,7 +32,7 @@ public class CompactionTaskTrackerFactory {
 
     public static CompactionTaskTracker getTracker(DynamoDbClient dynamoDB, InstanceProperties properties) {
         if (properties.getBoolean(COMPACTION_TRACKER_ENABLED)) {
-            return new DynamoDBCompactionTaskTracker(dynamoDB, properties);
+            return new DynamoDBCompactionTaskTracker(dynamoDB, properties, Instant::now);
         } else {
             return CompactionTaskTracker.NONE;
         }

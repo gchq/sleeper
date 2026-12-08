@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 /**
  * Delete an EMR Serverless application.
  */
@@ -42,7 +44,7 @@ public class AutoStopEmrServerlessApplicationLambda {
     private final EmrServerlessClient emrServerlessClient;
 
     public AutoStopEmrServerlessApplicationLambda() {
-        this(EmrServerlessClient.create(), PollWithRetries
+        this(buildAwsV2Client(EmrServerlessClient.builder()), PollWithRetries
                 .intervalAndPollingTimeout(Duration.ofSeconds(30), Duration.ofMinutes(15)));
     }
 

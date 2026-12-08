@@ -27,6 +27,8 @@ import sleeper.core.util.PollWithRetries;
 import java.time.Duration;
 import java.util.Map;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 /**
  * Delete an EMR Persistent cluster.
  */
@@ -37,7 +39,7 @@ public class AutoStopEmrPersistentClusterLambda {
     private final EmrClient emrClient;
 
     public AutoStopEmrPersistentClusterLambda() {
-        this(EmrClient.create(), PollWithRetries
+        this(buildAwsV2Client(EmrClient.builder()), PollWithRetries
                 .intervalAndPollingTimeout(Duration.ofSeconds(30), Duration.ofMinutes(15)));
     }
 

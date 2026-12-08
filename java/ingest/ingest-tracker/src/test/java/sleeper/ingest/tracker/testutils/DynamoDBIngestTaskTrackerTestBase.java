@@ -26,7 +26,6 @@ import sleeper.core.tracker.job.run.JobRunSummary;
 import sleeper.core.tracker.job.run.RowsProcessed;
 import sleeper.ingest.tracker.task.DynamoDBIngestTaskTracker;
 import sleeper.ingest.tracker.task.DynamoDBIngestTaskTrackerCreator;
-import sleeper.ingest.tracker.task.IngestTaskTrackerFactory;
 import sleeper.local.aws.test.LocalAwsTestBase;
 
 import java.time.Duration;
@@ -36,6 +35,7 @@ import java.util.Comparator;
 import java.util.UUID;
 
 import static sleeper.core.properties.instance.IngestProperty.INGEST_TASK_STATUS_TTL_IN_SECONDS;
+import static sleeper.core.testutils.SupplierTestHelper.timePassesAMinuteAtATime;
 
 public class DynamoDBIngestTaskTrackerTestBase extends LocalAwsTestBase {
 
@@ -45,7 +45,7 @@ public class DynamoDBIngestTaskTrackerTestBase extends LocalAwsTestBase {
             .withComparatorForType(Comparator.naturalOrder(), Double.class)
             .build();
     private final InstanceProperties instanceProperties = IngestTrackerTestUtils.createInstanceProperties();
-    protected final IngestTaskTracker tracker = IngestTaskTrackerFactory.getTracker(dynamoClient, instanceProperties);
+    protected final IngestTaskTracker tracker = new DynamoDBIngestTaskTracker(dynamoClient, instanceProperties, timePassesAMinuteAtATime());
 
     @BeforeEach
     public void setUp() {

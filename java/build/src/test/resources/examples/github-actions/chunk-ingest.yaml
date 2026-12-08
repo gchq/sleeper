@@ -5,6 +5,7 @@ on:
       - 'github-actions/chunk-ingest.yaml'
       - 'github-actions/chunk.yaml'
       - 'config/chunks.yaml'
+      - 'maven/.mvn/wrapper/maven-wrapper.properties'
       - 'maven/pom.xml'
       - 'maven/ingest/**'
       - 'maven/configuration/**'

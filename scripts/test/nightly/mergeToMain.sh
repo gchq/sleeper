@@ -27,12 +27,12 @@ INSTALLATION_ID=$4
 
 pushd java
 echo "Compiling build module..."
-mvn compile -Pquick -q -pl build -am
+./mvnw compile -Pquick -q -pl build -am
 
 pushd build
 echo "Generating access token..."
 ACCESS_TOKEN_FILE=$(mktemp)
-mvn exec:java -q \
+../mvnw exec:java -q \
   -Dexec.mainClass="sleeper.build.github.app.GenerateGitHubAppInstallationAccessToken" \
   -Dexec.args="$PRIVATE_KEY $APP_ID $INSTALLATION_ID $ACCESS_TOKEN_FILE"
 

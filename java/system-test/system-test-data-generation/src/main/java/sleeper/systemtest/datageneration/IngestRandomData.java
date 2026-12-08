@@ -34,6 +34,7 @@ import sleeper.systemtest.configuration.SystemTestStandaloneProperties;
 import java.io.IOException;
 import java.util.UUID;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.systemtest.configuration.SystemTestIngestMode.BATCHER;
 import static sleeper.systemtest.configuration.SystemTestIngestMode.DIRECT;
 import static sleeper.systemtest.configuration.SystemTestIngestMode.GENERATE_ONLY;
@@ -83,7 +84,7 @@ public class IngestRandomData {
     }
 
     public static void main(String[] args) throws IOException {
-        try (StsClient stsClient = StsClient.create()) {
+        try (StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
             CommandLineFactory factory = new CommandLineFactory(stsClient);
             IngestRandomData ingestRandomData;
             String s3Bucket = args[0];
@@ -140,7 +141,7 @@ public class IngestRandomData {
         }
 
         IngestRandomData noLoadConfigRole(String configBucket) {
-            try (S3Client s3Client = S3Client.builder().build()) {
+            try (S3Client s3Client = buildAwsV2Client(S3Client.builder())) {
                 return combinedInstance(configBucket, s3Client);
             }
         }
@@ -153,7 +154,7 @@ public class IngestRandomData {
 
         IngestRandomData standalone(String configBucket, String loadConfigRoleArn, String systemTestBucket) {
             try (S3Client instanceS3Client = AssumeSleeperRole.fromArn(loadConfigRoleArn).forAwsSdk(stsClient).buildClient(S3Client.builder());
-                    S3Client s3Client = S3Client.builder().build()) {
+                    S3Client s3Client = buildAwsV2Client(S3Client.builder())) {
                 SystemTestStandaloneProperties systemTestProperties = SystemTestStandaloneProperties.fromS3(s3Client, systemTestBucket);
                 InstanceProperties instanceProperties = S3InstanceProperties.loadFromBucket(instanceS3Client, configBucket);
                 return ingestRandomData(instanceProperties, systemTestProperties);

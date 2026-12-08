@@ -116,7 +116,7 @@ EKS_AWS_VERSION=$SDK_VERSION
 
 echo "Reading version from Maven pom.xml"
 pushd "${PROJECT_ROOT}/java" > /dev/null
-PINNED_AWS_VERSION=$(mvn help:evaluate -Dexpression=aws-java-sdk-v2.bulk-import.version -q -DforceStdout)
+PINNED_AWS_VERSION=$(./mvnw help:evaluate -Dexpression=aws-java-sdk-v2.bulk-import.version -q -DforceStdout)
 popd > /dev/null
 
 echo "AWS SDK version in $SERVERLESS_IMAGE: $SERVERLESS_AWS_VERSION"

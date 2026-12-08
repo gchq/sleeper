@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package sleeper.cdk.custom;
+package sleeper.cdk.vpc.check;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.CloudFormationCustomResourceEvent;
@@ -24,11 +24,13 @@ import software.amazon.awssdk.services.ec2.model.VpcEndpoint;
 import java.util.List;
 import java.util.Map;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 public class VpcCheckLambda {
     private final Ec2Client vpcClient;
 
     public VpcCheckLambda() {
-        this(Ec2Client.create());
+        this(buildAwsV2Client(Ec2Client.builder()));
     }
 
     public VpcCheckLambda(Ec2Client vpcClient) {

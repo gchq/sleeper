@@ -1,0 +1,7 @@
+Steps:
+  Split files into child partitions with 3 compaction job(s): broken
+    | Timed out after 60 retries waiting for 1m 0s until compaction jobs were created
+    Force creation of 3 compaction job(s): broken
+      | Timed out after 60 retries waiting for 1m 0s until compaction jobs were created
+Test broken
+  | Timed out after 60 retries waiting for 1m 0s until compaction jobs were created
