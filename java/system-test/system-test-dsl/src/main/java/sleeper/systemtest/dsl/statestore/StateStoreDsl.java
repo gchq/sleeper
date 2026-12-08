@@ -61,10 +61,6 @@ public class StateStoreDsl {
         return new StateStoreFakeCommitsDsl(context, driver, logsDriver, pollDriver);
     }
 
-    public QueueMessageCount getCommitterQueueMessageCount() {
-        return driver.getCommitterQueueMessageCount();
-    }
-
     public double commitsPerSecondForTable() {
         TableStatus table = context.instance().getTableStatus();
         double commitsPerSecond = commitsPerSecondByTableId()

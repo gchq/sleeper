@@ -29,5 +29,4 @@ public interface StateStoreCommitterDriver {
 
     void resumeReceivingMessages();
 
-    QueueMessageCount getCommitterQueueMessageCount();
 }
