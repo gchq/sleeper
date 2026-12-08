@@ -15,6 +15,9 @@
  */
 package sleeper.compaction.core.task;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import sleeper.core.properties.model.CompactionProgressCheckSettings;
 import sleeper.core.util.LoggedDuration;
 
@@ -26,6 +29,7 @@ import java.util.Optional;
  * Decides whether a running compaction has stalled, based on the progress updates it has sent.
  */
 public class CompactionStallDetector {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CompactionStallDetector.class);
 
     private final Duration firstUpdateTimeout;
     private final Duration stallTimeout;
@@ -48,12 +52,13 @@ public class CompactionStallDetector {
     /**
      * Checks whether a compaction has stalled.
      *
+     * @param  jobId        the ID of the compaction job
      * @param  jobStartTime the time the compaction started
      * @param  progress     the latest progress, or an empty optional if no update has been received
      * @param  now          the current time
      * @return              details of the stall, or an empty optional if the compaction has not stalled
      */
-    public Optional<CompactionStall> checkForStall(Instant jobStartTime, Optional<CompactionProgress> progress, Instant now) {
+    public Optional<CompactionStall> checkForStall(String jobId, Instant jobStartTime, Optional<CompactionProgress> progress, Instant now) {
         if (progress.isEmpty()) {
             Duration sinceStart = Duration.between(jobStartTime, now);
             if (sinceStart.compareTo(firstUpdateTimeout) >= 0) {
@@ -62,6 +67,10 @@ public class CompactionStallDetector {
                         LoggedDuration.withShortOutput(sinceStart),
                         LoggedDuration.withShortOutput(firstUpdateTimeout)), now));
             }
+            LOGGER.info("Compaction job {}: no progress update received in {} since compaction started, maximum is {}",
+                    jobId,
+                    LoggedDuration.withShortOutput(sinceStart),
+                    LoggedDuration.withShortOutput(firstUpdateTimeout));
             return Optional.empty();
         }
         CompactionProgress latest = progress.get();
@@ -73,6 +82,17 @@ public class CompactionStallDetector {
                     LoggedDuration.withShortOutput(sinceChange),
                     LoggedDuration.withShortOutput(stallTimeout),
                     LoggedDuration.withShortOutput(latest.lastUpdateTime(), now)), now));
+        }
+        if (latest.rowsInLastUpdate() == 0) {
+            LOGGER.info("Compaction job {}: rows processed unchanged at {} for {}, maximum is {}. Last progress update received {} ago",
+                    jobId, latest.rowsProcessed(),
+                    LoggedDuration.withShortOutput(sinceChange),
+                    LoggedDuration.withShortOutput(stallTimeout),
+                    LoggedDuration.withShortOutput(latest.lastUpdateTime(), now));
+        } else {
+            LOGGER.info("Compaction job {}: {} rows processed, {} in last progress update received {} ago",
+                    jobId, latest.rowsProcessed(), latest.rowsInLastUpdate(),
+                    LoggedDuration.withShortOutput(latest.lastUpdateTime(), now));
         }
         return Optional.empty();
     }

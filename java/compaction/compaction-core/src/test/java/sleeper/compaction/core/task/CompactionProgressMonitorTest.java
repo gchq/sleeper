@@ -22,7 +22,7 @@ import sleeper.core.testutils.TestInstantSupplier;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static sleeper.compaction.core.task.CompactionProgressTestData.rowsProcessedLastUpdateAndLastChange;
+import static sleeper.compaction.core.task.CompactionProgressTestData.rowsProcessedFromToLastUpdateAndLastChange;
 import static sleeper.core.testutils.SupplierTestHelper.supplyTimes;
 
 public class CompactionProgressMonitorTest {
@@ -46,7 +46,7 @@ public class CompactionProgressMonitorTest {
         monitor.accept(100);
 
         // Then
-        assertThat(monitor.getProgress()).contains(rowsProcessedLastUpdateAndLastChange(100,
+        assertThat(monitor.getProgress()).contains(rowsProcessedFromToLastUpdateAndLastChange(0, 100,
                 "2026-10-26T10:00:05Z", "2026-10-26T10:00:05Z"));
     }
 
@@ -62,7 +62,7 @@ public class CompactionProgressMonitorTest {
         monitor.accept(200);
 
         // Then
-        assertThat(monitor.getProgress()).contains(rowsProcessedLastUpdateAndLastChange(200,
+        assertThat(monitor.getProgress()).contains(rowsProcessedFromToLastUpdateAndLastChange(100, 200,
                 "2026-10-26T10:00:10Z", "2026-10-26T10:00:10Z"));
     }
 
@@ -81,7 +81,7 @@ public class CompactionProgressMonitorTest {
         monitor.accept(100);
 
         // Then
-        assertThat(monitor.getProgress()).contains(rowsProcessedLastUpdateAndLastChange(100,
+        assertThat(monitor.getProgress()).contains(rowsProcessedFromToLastUpdateAndLastChange(100, 100,
                 "2026-10-26T10:00:15Z", "2026-10-26T10:00:05Z"));
         assertThat(times.getRemainingTimes()).isEmpty();
     }
@@ -98,7 +98,7 @@ public class CompactionProgressMonitorTest {
         monitor.accept(80);
 
         // Then
-        assertThat(monitor.getProgress()).contains(rowsProcessedLastUpdateAndLastChange(80,
+        assertThat(monitor.getProgress()).contains(rowsProcessedFromToLastUpdateAndLastChange(100, 80,
                 "2026-10-26T10:00:10Z", "2026-10-26T10:00:10Z"));
     }
 }

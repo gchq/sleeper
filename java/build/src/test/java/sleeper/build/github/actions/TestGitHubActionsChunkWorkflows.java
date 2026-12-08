@@ -31,6 +31,7 @@ public class TestGitHubActionsChunkWorkflows {
                         "github-actions/chunk-bulk-import.yaml",
                         "github-actions/chunk.yaml",
                         "config/chunks.yaml",
+                        "maven/.mvn/wrapper/maven-wrapper.properties",
                         "maven/pom.xml",
                         "maven/bulk-import/pom.xml",
                         "maven/bulk-import/bulk-import-runner/**",
@@ -51,6 +52,7 @@ public class TestGitHubActionsChunkWorkflows {
                         "github-actions/chunk-common.yaml",
                         "github-actions/chunk.yaml",
                         "config/chunks.yaml",
+                        "maven/.mvn/wrapper/maven-wrapper.properties",
                         "maven/pom.xml",
                         "maven/configuration/**",
                         "maven/core/**")

@@ -17,7 +17,6 @@ FROM ${DEPENDENCIES_IMAGE}
 
 RUN apt-get update && apt-get install -y \
     java-21-amazon-corretto-jdk \
-    maven \
     git \
     python3 \
     python3-pip \
@@ -41,6 +40,16 @@ RUN apt-get update && apt-get install -y \
 
 # VS Code Java extension requires Java 21, so we install that but set the preferred version to match AWS EMR.
 RUN update-java-alternatives --set java-17-amazon-corretto
+
+# Pre-fetch Maven with the wrapper.
+# Requires a maven-wrapper build context set to the directory in the Git repository containing the Maven project.
+# We usually mount ~/.m2 from the host to persist the Maven cache, so we create a separate cache directory for this, and
+# make it writable for when the Maven version changes. MAVEN_USER_HOME is only used by the wrapper.
+ENV MAVEN_USER_HOME=/maven
+RUN --mount=type=bind,from=maven-wrapper,source=mvnw,target=/tmp/maven-wrapper/mvnw \
+    --mount=type=bind,from=maven-wrapper,source=.mvn/wrapper,target=/tmp/maven-wrapper/.mvn/wrapper \
+    /tmp/maven-wrapper/mvnw --version \
+    && chmod -R a+rwX $MAVEN_USER_HOME
 
 # Install Rust
 # Change install location because the default is in the home directory, which is overwritten by Dev Containers.

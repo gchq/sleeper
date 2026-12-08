@@ -22,6 +22,6 @@ PROJECT_ROOT=$(dirname "$(dirname "${THIS_DIR}")")
 CHUNKS_YAML="$PROJECT_ROOT/.github/config/chunks.yaml"
 MAVEN_PROJECT="$PROJECT_ROOT/java"
 pushd "$MAVEN_PROJECT/build"
-mvn compile exec:java -q -e -Dexec.mainClass=sleeper.build.chunks.ValidateProjectChunks \
+../mvnw compile exec:java -q -e -Dexec.mainClass=sleeper.build.chunks.ValidateProjectChunks \
     -Dexec.args="$CHUNKS_YAML $MAVEN_PROJECT"
 popd

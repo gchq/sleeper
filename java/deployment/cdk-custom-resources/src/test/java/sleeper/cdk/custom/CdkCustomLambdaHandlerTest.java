@@ -35,10 +35,4 @@ public class CdkCustomLambdaHandlerTest {
                 .isEqualTo(InstancePropertiesWriterLambda.class.getName() + "::handleEvent");
     }
 
-    @Test
-    void shouldMatchVpcCheckLambdaHandlerDeclaration() {
-        assertThat(LambdaHandler.VPC_CHECK.getHandler())
-                .isEqualTo(VpcCheckLambda.class.getName() + "::handleEvent");
-    }
-
 }

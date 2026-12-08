@@ -21,6 +21,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import java.io.IOException;
 import java.nio.file.Path;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 public class RecordNightlyTestOutput {
 
     private RecordNightlyTestOutput() {
@@ -30,7 +32,7 @@ public class RecordNightlyTestOutput {
         String bucketName = args[0];
         NightlyTestTimestamp timestamp = NightlyTestTimestamp.from(args[1]);
         Path output = Path.of(args[2]);
-        try (S3Client s3Client = S3Client.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder())) {
             NightlyTestOutput.from(output).uploadToS3(s3Client, bucketName, timestamp);
         }
     }

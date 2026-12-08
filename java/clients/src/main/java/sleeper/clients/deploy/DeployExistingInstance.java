@@ -43,6 +43,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CDK_APP;
 
 public class DeployExistingInstance {
@@ -100,10 +101,10 @@ public class DeployExistingInstance {
                         .flatMap(SleeperInternalCdkApp::readCdkAppDeployingSleeperInstance)
                         .orElse(null)));
 
-        try (S3Client s3Client = S3Client.create();
-                DynamoDbClient dynamoClient = DynamoDbClient.create();
-                EcrClient ecrClient = EcrClient.create();
-                StsClient stsClient = StsClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
+                EcrClient ecrClient = buildAwsV2Client(EcrClient.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
             String accountName = stsClient.getCallerIdentity().account();
             Region region = DefaultAwsRegionProviderChain.builder().build().getRegion();
             PartitionMetadata partitionMetadata = PartitionMetadata.of(region);

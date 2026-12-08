@@ -52,6 +52,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.QUERY_RESULTS_BUCKET;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.QUERY_RESULTS_QUEUE_URL;
 
@@ -150,7 +151,7 @@ public class QueryLambdaClient extends QueryCommandLineClient {
                 .getResults(query.getTableName(), query.getQueryId())) {
             out.println("Returned Rows:");
             while (rows.hasNext()) {
-                out.println(rows.next().toString(schema));
+                out.println(formatRow(rows.next(), query, schema));
             }
         } catch (RuntimeException e) {
             out.println("Encountered an error while reading results of query " + query.getQueryId());
@@ -177,7 +178,7 @@ public class QueryLambdaClient extends QueryCommandLineClient {
                         () -> getTrackedQueryOrNull(query.getQueryId()), STREAM_RESULTS_POLL)) {
             out.println("Returned Rows:");
             while (rows.hasNext()) {
-                out.println(rows.next().toString(schema));
+                out.println(formatRow(rows.next(), query, schema));
                 count++;
             }
             out.println("Query finished, returned " + count + " rows");
@@ -335,17 +336,17 @@ public class QueryLambdaClient extends QueryCommandLineClient {
         }
         String instanceId = args[0];
 
-        try (S3Client s3Client = S3Client.create();
-                DynamoDbClient dynamoClient = DynamoDbClient.create();
-                SqsClient sqsClient = SqsClient.create();
-                StsClient stsClient = StsClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
+                SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
             String accountName = stsClient.getCallerIdentity().account();
             InstanceProperties instanceProperties = S3InstanceProperties.loadGivenAccountAndInstanceId(s3Client, accountName, instanceId);
             TableIndex tableIndex = new DynamoDBTableIndex(instanceProperties, dynamoClient);
             TablePropertiesProvider tablePropertiesProvider = S3TableProperties.createProvider(instanceProperties, tableIndex, s3Client);
             QueryLambdaClient queryLambdaClient = new QueryLambdaClient(
                     instanceProperties, tableIndex, tablePropertiesProvider,
-                    QuerySender.toSqs(instanceProperties, tablePropertiesProvider, sqsClient),
+                    QuerySender.toSqs(instanceProperties, tablePropertiesProvider, sqsClient, s3Client),
                     new DynamoDBQueryTracker(instanceProperties, dynamoClient),
                     QueryResultsReader.fromS3(instanceProperties, tablePropertiesProvider,
                             TableHadoopConfigurationProvider.forClient(instanceProperties)),

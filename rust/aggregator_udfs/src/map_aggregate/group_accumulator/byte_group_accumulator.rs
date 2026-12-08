@@ -1,19 +1,19 @@
 //! [`GroupsAccumulator`] implementations for byte group map aggregation.
 /*
-* Copyright 2022-2026 Crown Copyright
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*     http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
+ * Copyright 2022-2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 use crate::map_aggregate::{UdfMapAggregatorOp, aggregator::PrimBuilderType, state::MapNullState};
 use datafusion::{
     arrow::{
@@ -23,9 +23,9 @@ use datafusion::{
         },
         datatypes::{DataType, Field},
     },
-    common::{HashMap, exec_err, plan_err},
+    common::{HashMap, exec_err, not_impl_err, plan_err},
     error::Result,
-    logical_expr::{EmitTo, GroupsAccumulator},
+    logical_expr::{AggregateMetrics, EmitTo, GroupSelection, GroupsAccumulator},
 };
 use nohash::BuildNoHashHasher;
 use num_traits::NumAssign;
@@ -34,17 +34,17 @@ use std::{hash::BuildHasher, sync::Arc};
 use super::{INITIAL_GROUP_MAP_SIZE, INITIAL_KEY_CACHE_SIZE};
 
 /* Implementation note:
-* This group accumulator implementation holds the maps for many aggregation groups at once. Since the same map keys
-* may be seen duplicated across many groups, we want to avoid that storage cost, e.g. if we are storing 10,000 aggregation
-* groups, each with the key "this long map key is being aggregated", we don't want to store that binary 10,000 times.
-* Therefore, we use a cache to store each binary key seen in "key_cache". The cache maps to an index number. This is the
-* index into the "keys" vector which contains the owned key binary.
-*
-* When new values are placed into the group accumulator, lookups into the group_maps are exceedingly quick since we use
-* a [`NoHashHasher`] with a `usize` key, essentially making the hashing operation a no-op.
-*
-* When [`evaluate`] is called, the original key can be found using the group_maps key to index into the "keys" vector.
-*/
+ * This group accumulator implementation holds the maps for many aggregation groups at once. Since the same map keys
+ * may be seen duplicated across many groups, we want to avoid that storage cost, e.g. if we are storing 10,000 aggregation
+ * groups, each with the key "this long map key is being aggregated", we don't want to store that binary 10,000 times.
+ * Therefore, we use a cache to store each binary key seen in "key_cache". The cache maps to an index number. This is the
+ * index into the "keys" vector which contains the owned key binary.
+ *
+ * When new values are placed into the group accumulator, lookups into the group_maps are exceedingly quick since we use
+ * a [`NoHashHasher`] with a `usize` key, essentially making the hashing operation a no-op.
+ *
+ * When [`evaluate`] is called, the original key can be found using the group_maps key to index into the "keys" vector.
+ */
 /// An enhanced accumulator for maps of primitive values that implements [`GroupsAccumulator`].
 #[derive(Debug)]
 pub struct ByteGroupMapAccumulator<VBuilder>
@@ -242,10 +242,9 @@ where
         &mut self,
         values: &[ArrayRef],
         group_indices: &[usize],
-        opt_filter: Option<&BooleanArray>,
         total_num_groups: usize,
     ) -> Result<()> {
-        self.update_batch(values, group_indices, opt_filter, total_num_groups)
+        self.update_batch(values, group_indices, None, total_num_groups)
     }
 
     fn size(&self) -> usize {
@@ -283,9 +282,25 @@ where
         grouper.state(EmitTo::All)
     }
 
-    fn supports_convert_to_state(&self) -> bool {
-        true
+    fn set_metrics(&mut self, _metrics: Arc<dyn AggregateMetrics>) {}
+
+    fn evaluate_preserving(&mut self, _selection: GroupSelection<'_>) -> Result<ArrayRef> {
+        not_impl_err!("Preserving grouped evaluation is not implemented")
     }
+
+    fn supports_evaluate_preserving(&self) -> bool {
+        false
+    }
+
+    fn state_preserving(&mut self, _selection: GroupSelection<'_>) -> Result<Vec<ArrayRef>> {
+        not_impl_err!("Preserving grouped state is not implemented")
+    }
+
+    fn supports_state_preserving(&self) -> bool {
+        false
+    }
+
+    fn shrink_to_fit(&mut self) {}
 }
 
 #[cfg(test)]
@@ -712,7 +727,7 @@ mod tests {
 
         // Then
         assert!(acc.key_cache.is_empty());
-        assert!(acc.keys.is_empty());
+        assert_eq!(acc.keys, [] as [Arc<Vec<u8>>; 0]);
         assert_eq!(acc.group_maps.len(), 0);
         Ok(())
     }
@@ -732,7 +747,7 @@ mod tests {
 
         // Then
         assert!(acc.key_cache.is_empty());
-        assert!(acc.keys.is_empty());
+        assert_eq!(acc.keys, [] as [Arc<Vec<u8>>; 0]);
         assert_eq!(acc.group_maps.len(), 1);
         assert!(acc.group_maps[0].is_empty());
         Ok(())
