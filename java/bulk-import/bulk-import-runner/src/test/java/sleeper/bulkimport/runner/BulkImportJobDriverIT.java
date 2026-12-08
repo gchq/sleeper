@@ -446,12 +446,12 @@ class BulkImportJobDriverIT {
         // Given
         tableProperties.setSchema(getSchemaWithKeyType(new ByteArrayType()));
         update(stateStore()).initialise(partitionTreeFromSplitPoints(List.of(new byte[]{60})));
-        Row row10 = byteArrayKeyRow(10);
-        Row row30 = byteArrayKeyRow(30);
-        Row row110 = byteArrayKeyRow(110);
-        Row row130 = byteArrayKeyRow(130);
-        Row row200 = byteArrayKeyRow(200);
-        Row row250 = byteArrayKeyRow(250);
+        Row row10 = byteArrayKeyRow(10, 1);
+        Row row30 = byteArrayKeyRow(30, 1);
+        Row row110 = byteArrayKeyRow(110, 1);
+        Row row130 = byteArrayKeyRow(130, 1);
+        Row row200 = byteArrayKeyRow(200, 1);
+        Row row250 = byteArrayKeyRow(250, 1);
         writeRowsToFile(List.of(row250, row10, row130, row30, row200, row110), dataDir + "/import/a.parquet");
 
         // When
@@ -467,8 +467,8 @@ class BulkImportJobDriverIT {
                         List.of(row110, row130, row200, row250));
     }
 
-    private static Row byteArrayKeyRow(int firstByte) {
-        return row(new byte[]{(byte) firstByte, 1}, new byte[]{1}, "value-" + firstByte);
+    private static Row byteArrayKeyRow(int firstByte, int secondByte) {
+        return row(new byte[]{(byte) firstByte, (byte) secondByte}, new byte[]{1}, "value-" + firstByte);
     }
 
     private List<Row> readRowsInPartitionTreeOrder() {

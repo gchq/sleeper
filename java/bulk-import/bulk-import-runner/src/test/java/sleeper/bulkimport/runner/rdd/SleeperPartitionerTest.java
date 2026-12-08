@@ -145,19 +145,11 @@ public class SleeperPartitionerTest {
         //  - Keys in left-hand upper partition
         List<Key> keys = new ArrayList<>();
         for (int i = -1000; i < 50; i += 100) {
-            for (byte b = 20; b < 100; b += 20) {
+            // All above the split point of 20.
+            for (int b : List.of(20, 40, 60, 80, 206, 226, 246)) {
                 List<Object> objs = new ArrayList<>();
                 objs.add(i);
-                objs.add(new byte[]{b});
-                keys.add(Key.create(objs));
-            }
-        }
-        //  - Bytes are ordered as unsigned, so negative byte values are above the split point
-        for (int i = -1000; i < 50; i += 100) {
-            for (byte b = -50; b < 0; b += 20) {
-                List<Object> objs = new ArrayList<>();
-                objs.add(i);
-                objs.add(new byte[]{b});
+                objs.add(new byte[]{(byte) b});
                 keys.add(Key.create(objs));
             }
         }
@@ -166,10 +158,10 @@ public class SleeperPartitionerTest {
         //  - Keys in left-hand lower partition
         keys.clear();
         for (int i = -1000; i < 50; i += 100) {
-            for (byte b = 0; b < 20; b += 5) {
+            for (int b : List.of(0, 5, 10, 15)) {
                 List<Object> objs = new ArrayList<>();
                 objs.add(i);
-                objs.add(new byte[]{b});
+                objs.add(new byte[]{(byte) b});
                 keys.add(Key.create(objs));
             }
         }
@@ -178,10 +170,10 @@ public class SleeperPartitionerTest {
         //  - Keys in right-hand partition
         keys.clear();
         for (int i = 50; i < 1000; i += 100) {
-            for (byte b = -50; b < 100; b += 20) {
+            for (int b : List.of(10, 30, 50, 70, 90, 206, 226, 246)) {
                 List<Object> objs = new ArrayList<>();
                 objs.add(i);
-                objs.add(new byte[]{b});
+                objs.add(new byte[]{(byte) b});
                 keys.add(Key.create(objs));
             }
         }

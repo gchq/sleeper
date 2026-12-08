@@ -1510,12 +1510,12 @@ public class DataFusionLeafPartitionRowRetrieverIT {
     @DisplayName("Byte array row key with bytes of 128 or more")
     class ByteArrayRowKeyWithBytesOf128OrMore {
         // Bytes are ordered as unsigned, so keys starting with a byte of 128 or more are after all other keys
-        private final Row row10 = byteArrayRow(10);
-        private final Row row30 = byteArrayRow(30);
-        private final Row row110 = byteArrayRow(110);
-        private final Row row130 = byteArrayRow(130);
-        private final Row row200 = byteArrayRow(200);
-        private final Row row250 = byteArrayRow(250);
+        private final Row row10 = byteArrayRow(10, 1);
+        private final Row row30 = byteArrayRow(30, 1);
+        private final Row row110 = byteArrayRow(110, 1);
+        private final Row row130 = byteArrayRow(130, 1);
+        private final Row row200 = byteArrayRow(200, 1);
+        private final Row row250 = byteArrayRow(250, 1);
 
         @BeforeEach
         void setUp() throws Exception {
@@ -1602,8 +1602,8 @@ public class DataFusionLeafPartitionRowRetrieverIT {
             assertThat(results).containsExactlyInAnyOrder(row10, row30);
         }
 
-        private Row byteArrayRow(int firstByte) {
-            return new Row(Map.of("key", new byte[]{(byte) firstByte, 1}, "value", (long) firstByte));
+        private Row byteArrayRow(int firstByte, int secondByte) {
+            return new Row(Map.of("key", new byte[]{(byte) firstByte, (byte) secondByte}, "value", (long) firstByte));
         }
     }
 

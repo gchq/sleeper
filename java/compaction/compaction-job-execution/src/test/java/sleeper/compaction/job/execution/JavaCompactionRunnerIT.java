@@ -290,8 +290,8 @@ class JavaCompactionRunnerIT extends CompactionRunnerTestBase {
             Schema schema = byteArrayKeySchema();
             tableProperties.setSchema(schema);
             update(stateStore).initialise(new PartitionsBuilder(schema).singlePartition("root").buildList());
-            FileReference file1 = ingestRowsGetFile(List.of(byteArrayKeyRow(200, 1L), byteArrayKeyRow(10, 1L)));
-            FileReference file2 = ingestRowsGetFile(List.of(byteArrayKeyRow(130, 1L), byteArrayKeyRow(20, 1L)));
+            FileReference file1 = ingestRowsGetFile(List.of(byteArrayKeyRow(200, 1, 1L), byteArrayKeyRow(10, 1, 1L)));
+            FileReference file2 = ingestRowsGetFile(List.of(byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(20, 1, 1L)));
 
             CompactionJob compactionJob = compactionFactory().createCompactionJob(List.of(file1, file2), "root");
             assignJobIdToInputFiles(stateStore, compactionJob);
@@ -300,10 +300,10 @@ class JavaCompactionRunnerIT extends CompactionRunnerTestBase {
             runTask(compactionJob);
 
             // Then
-            assertThat(CompactionRunnerTestData.readDataFile(schema, file1)).containsExactly(byteArrayKeyRow(10, 1L), byteArrayKeyRow(200, 1L));
-            assertThat(CompactionRunnerTestData.readDataFile(schema, file2)).containsExactly(byteArrayKeyRow(20, 1L), byteArrayKeyRow(130, 1L));
+            assertThat(CompactionRunnerTestData.readDataFile(schema, file1)).containsExactly(byteArrayKeyRow(10, 1, 1L), byteArrayKeyRow(200, 1, 1L));
+            assertThat(CompactionRunnerTestData.readDataFile(schema, file2)).containsExactly(byteArrayKeyRow(20, 1, 1L), byteArrayKeyRow(130, 1, 1L));
             assertThat(CompactionRunnerTestData.readDataFile(schema, compactionJob.getOutputFile())).containsExactly(
-                    byteArrayKeyRow(10, 1L), byteArrayKeyRow(20, 1L), byteArrayKeyRow(130, 1L), byteArrayKeyRow(200, 1L));
+                    byteArrayKeyRow(10, 1, 1L), byteArrayKeyRow(20, 1, 1L), byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(200, 1, 1L));
         }
 
         @Test
@@ -313,8 +313,8 @@ class JavaCompactionRunnerIT extends CompactionRunnerTestBase {
             tableProperties.setSchema(schema);
             tableProperties.set(AGGREGATION_CONFIG, "sum(value)");
             update(stateStore).initialise(new PartitionsBuilder(schema).singlePartition("root").buildList());
-            FileReference file1 = ingestRowsGetFile(List.of(byteArrayKeyRow(200, 1L), byteArrayKeyRow(10, 1L)));
-            FileReference file2 = ingestRowsGetFile(List.of(byteArrayKeyRow(130, 1L), byteArrayKeyRow(10, 1L)));
+            FileReference file1 = ingestRowsGetFile(List.of(byteArrayKeyRow(200, 1, 1L), byteArrayKeyRow(10, 1, 1L)));
+            FileReference file2 = ingestRowsGetFile(List.of(byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(10, 1, 1L)));
 
             CompactionJob compactionJob = compactionFactory().createCompactionJob(List.of(file1, file2), "root");
             assignJobIdToInputFiles(stateStore, compactionJob);
@@ -324,7 +324,7 @@ class JavaCompactionRunnerIT extends CompactionRunnerTestBase {
 
             // Then
             assertThat(CompactionRunnerTestData.readDataFile(schema, compactionJob.getOutputFile())).containsExactly(
-                    byteArrayKeyRow(10, 2L), byteArrayKeyRow(130, 1L), byteArrayKeyRow(200, 1L));
+                    byteArrayKeyRow(10, 1, 2L), byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(200, 1, 1L));
         }
 
         @Test
@@ -337,8 +337,8 @@ class JavaCompactionRunnerIT extends CompactionRunnerTestBase {
                     .rootFirst("root")
                     .splitToNewChildren("root", "L", "R", new byte[]{60})
                     .buildList());
-            List<Row> rows = List.of(byteArrayKeyRow(10, 1L), byteArrayKeyRow(30, 1L), byteArrayKeyRow(110, 1L),
-                    byteArrayKeyRow(130, 1L), byteArrayKeyRow(200, 1L), byteArrayKeyRow(250, 1L));
+            List<Row> rows = List.of(byteArrayKeyRow(10, 1, 1L), byteArrayKeyRow(30, 1, 1L), byteArrayKeyRow(110, 1, 1L),
+                    byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(200, 1, 1L), byteArrayKeyRow(250, 1, 1L));
             ingestRows(rows);
             ingestRows(rows);
             CompactionJob leftJob = compactionFactory().createCompactionJob(stateStore.getFileReferences().stream()
@@ -354,10 +354,10 @@ class JavaCompactionRunnerIT extends CompactionRunnerTestBase {
 
             // Then
             assertThat(CompactionRunnerTestData.readDataFile(schema, leftJob.getOutputFile())).containsExactly(
-                    byteArrayKeyRow(10, 1L), byteArrayKeyRow(10, 1L), byteArrayKeyRow(30, 1L), byteArrayKeyRow(30, 1L));
+                    byteArrayKeyRow(10, 1, 1L), byteArrayKeyRow(10, 1, 1L), byteArrayKeyRow(30, 1, 1L), byteArrayKeyRow(30, 1, 1L));
             assertThat(CompactionRunnerTestData.readDataFile(schema, rightJob.getOutputFile())).containsExactly(
-                    byteArrayKeyRow(110, 1L), byteArrayKeyRow(110, 1L), byteArrayKeyRow(130, 1L), byteArrayKeyRow(130, 1L),
-                    byteArrayKeyRow(200, 1L), byteArrayKeyRow(200, 1L), byteArrayKeyRow(250, 1L), byteArrayKeyRow(250, 1L));
+                    byteArrayKeyRow(110, 1, 1L), byteArrayKeyRow(110, 1, 1L), byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(130, 1, 1L),
+                    byteArrayKeyRow(200, 1, 1L), byteArrayKeyRow(200, 1, 1L), byteArrayKeyRow(250, 1, 1L), byteArrayKeyRow(250, 1, 1L));
         }
 
         private Schema byteArrayKeySchema() {
@@ -367,8 +367,8 @@ class JavaCompactionRunnerIT extends CompactionRunnerTestBase {
                     .build();
         }
 
-        private Row byteArrayKeyRow(int firstByte, long value) {
-            return new Row(Map.of("key", new byte[]{(byte) firstByte, 1}, "value", value));
+        private Row byteArrayKeyRow(int firstByte, int secondByte, long value) {
+            return new Row(Map.of("key", new byte[]{(byte) firstByte, (byte) secondByte}, "value", value));
         }
 
         private void ingestRows(List<Row> rows) throws Exception {
