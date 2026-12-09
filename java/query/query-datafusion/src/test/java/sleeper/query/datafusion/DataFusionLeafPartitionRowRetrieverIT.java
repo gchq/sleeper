@@ -40,6 +40,7 @@ import sleeper.core.range.Region;
 import sleeper.core.row.Row;
 import sleeper.core.schema.Field;
 import sleeper.core.schema.Schema;
+import sleeper.core.schema.type.ByteArrayType;
 import sleeper.core.schema.type.LongType;
 import sleeper.core.schema.type.StringType;
 import sleeper.core.statestore.FileReference;
@@ -1415,6 +1416,194 @@ public class DataFusionLeafPartitionRowRetrieverIT {
 
             // Then
             assertThat(results).hasSize(2);
+        }
+    }
+
+    @Nested
+    @DisplayName("Byte array row key with a range bound that is a prefix of a stored key")
+    class ByteArrayRowKeyWithBoundAsPrefixOfKey {
+        // The keys are 2 bytes long, and the bounds of the ranges are 1 byte long. A key sorts after its own first
+        // byte, e.g. [30] < [30, 1] < [31].
+        private final Row row10 = byteArrayRow(10, 1);
+        private final Row row30 = byteArrayRow(30, 1);
+        private final Row row110 = byteArrayRow(110, 1);
+
+        @BeforeEach
+        void setUp() throws Exception {
+            tableProperties.setSchema(Schema.builder()
+                    .rowKeyFields(new Field("key", new ByteArrayType()))
+                    .valueFields(new Field("value", new LongType()))
+                    .build());
+            update(stateStore).initialise(new PartitionsBuilder(tableProperties)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "left", "right", new byte[]{60})
+                    .buildList());
+            ingestData(List.of(row10, row30, row110));
+        }
+
+        @Test
+        void shouldExcludeLongerKeyWithInclusiveMaxAsPrefix() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{100}, true, new byte[]{110}, true);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).isEmpty();
+        }
+
+        @Test
+        void shouldIncludeLongerKeyWithExclusiveMaxAsPrefixOfLaterKey() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{100}, true, new byte[]{111}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row110);
+        }
+
+        @Test
+        void shouldIncludeLongerKeyWithExclusiveMinAsPrefix() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{30}, false, new byte[]{40}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row30);
+        }
+
+        @Test
+        void shouldIncludeLongerKeyWithInclusiveMinAsPrefix() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{30}, true, new byte[]{40}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row30);
+        }
+
+        @Test
+        void shouldFindKeyBetweenExclusiveMinAndInclusiveMaxThatAreBothPrefixesOfKeys() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{10}, false, new byte[]{110}, true);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row10, row30);
+        }
+
+        private Row byteArrayRow(int firstByte, int secondByte) {
+            return new Row(Map.of("key", new byte[]{(byte) firstByte, (byte) secondByte}, "value", (long) firstByte));
+        }
+    }
+
+    @Nested
+    @DisplayName("Byte array row key with bytes of 128 or more")
+    class ByteArrayRowKeyWithBytesOf128OrMore {
+        // Bytes are ordered as unsigned, so keys starting with a byte of 128 or more are after all other keys
+        private final Row row10 = byteArrayRow(10, 1);
+        private final Row row30 = byteArrayRow(30, 1);
+        private final Row row110 = byteArrayRow(110, 1);
+        private final Row row130 = byteArrayRow(130, 1);
+        private final Row row200 = byteArrayRow(200, 1);
+        private final Row row250 = byteArrayRow(250, 1);
+
+        @BeforeEach
+        void setUp() throws Exception {
+            tableProperties.setSchema(Schema.builder()
+                    .rowKeyFields(new Field("key", new ByteArrayType()))
+                    .valueFields(new Field("value", new LongType()))
+                    .build());
+            update(stateStore).initialise(new PartitionsBuilder(tableProperties)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "left", "right", new byte[]{60})
+                    .buildList());
+            ingestData(List.of(row10, row30, row110, row130, row200, row250));
+        }
+
+        @Test
+        void shouldFindAllRows() throws Exception {
+            // Given
+            Range range = rangeFactory().createRangeCoveringAllValues(tableProperties.getSchema().getField("key").orElseThrow());
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactlyInAnyOrder(row10, row30, row110, row130, row200, row250);
+        }
+
+        @Test
+        void shouldFindRowByExactKey() throws Exception {
+            // Given
+            Range range = rangeFactory().createExactRange("key", new byte[]{(byte) 200, 1});
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row200);
+        }
+
+        @Test
+        void shouldFindRowsInRangeBetweenBytesOf128OrMore() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{(byte) 190}, true, new byte[]{(byte) 210}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactly(row200);
+        }
+
+        @Test
+        void shouldFindRowsInRangeFromByteBelow128ToByteOf128OrMore() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{120}, true, new byte[]{(byte) 210}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactlyInAnyOrder(row130, row200);
+        }
+
+        @Test
+        void shouldFindRowsFromByteOf128OrMoreUpwards() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{(byte) 190}, true, null, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactlyInAnyOrder(row200, row250);
+        }
+
+        @Test
+        void shouldNotFindRowsWithByteOf128OrMoreInRangeBelowSplitPoint() throws Exception {
+            // Given
+            Range range = rangeFactory().createRange("key", new byte[]{5}, true, new byte[]{50}, false);
+
+            // When
+            List<Row> results = executeQueryByRange(range);
+
+            // Then
+            assertThat(results).containsExactlyInAnyOrder(row10, row30);
+        }
+
+        private Row byteArrayRow(int firstByte, int secondByte) {
+            return new Row(Map.of("key", new byte[]{(byte) firstByte, (byte) secondByte}, "value", (long) firstByte));
         }
     }
 
