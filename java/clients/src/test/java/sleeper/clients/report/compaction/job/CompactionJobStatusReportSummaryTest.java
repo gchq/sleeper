@@ -16,6 +16,7 @@
 
 package sleeper.clients.report.compaction.job;
 
+import org.assertj.core.util.DoubleComparator;
 import org.junit.jupiter.api.Test;
 
 import sleeper.core.tracker.compaction.job.query.CompactionJobStatus;
@@ -109,10 +110,9 @@ public class CompactionJobStatusReportSummaryTest extends CompactionJobStatusRep
         CompactionJobStatusReportSummary inOrder = CompactionJobStatusReportSummary.from(jobs);
         CompactionJobStatusReportSummary inReverse = CompactionJobStatusReportSummary.from(reversed);
 
-        // Then the row rate is excluded because it sums floating point rates, which can differ slightly by order
+        // Then floating point values are compared with a tolerance, as summing rates can differ slightly by order
         assertThat(inReverse).usingRecursiveComparison()
-                .ignoringFields("rowRate")
+                .withComparatorForType(new DoubleComparator(1e-9), Double.class)
                 .isEqualTo(inOrder);
-        assertThat(inReverse.getRowRate().getRunCount()).isEqualTo(inOrder.getRowRate().getRunCount());
     }
 }

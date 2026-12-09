@@ -18,9 +18,11 @@ package sleeper.core.tracker.compaction.job;
 import org.junit.jupiter.api.Test;
 
 import sleeper.core.tracker.compaction.job.query.CompactionJobStatus;
+import sleeper.core.util.DurationStatistics;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.compactionJobCreated;
@@ -45,7 +47,7 @@ public class CompactionJobStatusStatisticsTest {
                         Instant.parse("2024-09-09T10:33:01Z")));
 
         // When / Then
-        assertThat(CompactionJobStatus.computeStatisticsOfDelayBetweenFinishAndCommit(List.of(status1, status2)))
+        assertThat(computeStatisticsOfDelayBetweenFinishAndCommit(List.of(status1, status2)))
                 .get().hasToString("avg: 1.5s, min: 1s, 99%: 2s, 99.9%: 2s, max: 2s, std dev: 0.5s");
     }
 
@@ -58,7 +60,12 @@ public class CompactionJobStatusStatisticsTest {
                         summary(Instant.parse("2024-09-09T10:30:00Z"), Instant.parse("2024-09-09T10:31:00Z"), 100, 100)));
 
         // When / Then
-        assertThat(CompactionJobStatus.computeStatisticsOfDelayBetweenFinishAndCommit(List.of(status)))
+        assertThat(computeStatisticsOfDelayBetweenFinishAndCommit(List.of(status)))
                 .isEmpty();
+    }
+
+    private static Optional<DurationStatistics> computeStatisticsOfDelayBetweenFinishAndCommit(List<CompactionJobStatus> jobs) {
+        return DurationStatistics.fromIfAny(jobs.stream()
+                .flatMap(CompactionJobStatus::runDelaysBetweenFinishAndCommit));
     }
 }
