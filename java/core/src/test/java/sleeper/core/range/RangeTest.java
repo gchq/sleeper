@@ -121,11 +121,11 @@ public class RangeTest {
             Schema schema = Schema.builder().rowKeyFields(field).build();
             RangeFactory rangeFactory = new RangeFactory(schema);
 
-            Range range1 = rangeFactory.createRange(field, new byte[]{10, 10, -128}, true, new byte[]{20, 20}, true);
+            Range range1 = rangeFactory.createRange(field, new byte[]{10, 10, 0}, true, new byte[]{20, 20}, true);
             Range range2 = rangeFactory.createRange(field, new byte[]{10, 10}, false, new byte[]{20, 20}, false);
-            Range range3 = rangeFactory.createRange(field, new byte[]{10, 10}, false, new byte[]{20, 20, -128}, false);
+            Range range3 = rangeFactory.createRange(field, new byte[]{10, 10}, false, new byte[]{20, 20, 0}, false);
             Range range4 = rangeFactory.createRange(field, new byte[]{10, 10}, false, new byte[]{20, 20}, true);
-            Range range5 = rangeFactory.createRange(field, new byte[]{10, 10, -128}, true, new byte[]{20, 20, -128}, false);
+            Range range5 = rangeFactory.createRange(field, new byte[]{10, 10, 0}, true, new byte[]{20, 20, 0}, false);
 
             // When / Then
             assertThat(range1.equalsCanonicalised(range2)).isFalse();
