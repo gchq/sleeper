@@ -54,6 +54,16 @@ public class CompactionJobStatusReporterAllQueryTest extends CompactionJobStatus
     }
 
     @Test
+    public void shouldReportCompactionJobStatusForMultipleUnfinishedRunsOfSameJob() throws Exception {
+        // Given
+        List<CompactionJobStatus> statusList = jobsWithMultipleUnfinishedRuns();
+
+        // When / Then
+        assertThat(verboseReportString(StandardCompactionJobStatusReporter::new, statusList, JobQueryType.ALL))
+                .isEqualTo(example("reports/compaction/job/standard/all/jobsWithMultipleUnfinishedRuns.txt"));
+    }
+
+    @Test
     public void shouldReportCompactionJobStatusWithLargeAndDecimalStatistics() throws Exception {
         // Given
         List<CompactionJobStatus> statusList = jobsWithLargeAndDecimalStatistics();

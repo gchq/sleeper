@@ -19,7 +19,6 @@ import sleeper.core.tracker.job.run.JobRuns;
 import sleeper.core.tracker.job.status.JobStatusUpdateRecord;
 import sleeper.core.tracker.job.status.JobStatusUpdates;
 import sleeper.core.tracker.job.status.TimeWindowQuery;
-import sleeper.core.util.DurationStatistics;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -110,17 +109,6 @@ public class CompactionJobStatus {
                 .build();
     }
 
-    /**
-     * Computes statistics about how long it took to commit finished compaction jobs.
-     *
-     * @param  jobs the compaction job statuses
-     * @return      the statistics
-     */
-    public static Optional<DurationStatistics> computeStatisticsOfDelayBetweenFinishAndCommit(List<CompactionJobStatus> jobs) {
-        return DurationStatistics.fromIfAny(jobs.stream()
-                .flatMap(CompactionJobStatus::runDelaysBetweenFinishAndCommit));
-    }
-
     public Instant getCreateUpdateTime() {
         return createUpdateTime;
     }
@@ -173,7 +161,12 @@ public class CompactionJobStatus {
         return runsByStatusType.getOrDefault(UNCOMMITTED, 0);
     }
 
-    private Stream<Duration> runDelaysBetweenFinishAndCommit() {
+    /**
+     * Computes the delay between finish and commit for each run of this job that has been committed.
+     *
+     * @return the delay for each committed run
+     */
+    public Stream<Duration> runDelaysBetweenFinishAndCommit() {
         return runsLatestFirst.stream()
                 .flatMap(run -> delayBetweenFinishAndCommit(run).stream());
     }
