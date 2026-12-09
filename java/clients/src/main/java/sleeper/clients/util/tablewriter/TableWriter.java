@@ -18,9 +18,7 @@ package sleeper.clients.util.tablewriter;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -31,19 +29,18 @@ public class TableWriter {
     private final TableStructure structure;
     private final List<TableField> fields;
     private final List<TableRow> rows;
-    private final Set<Integer> hideFieldIndexes;
+    private final HiddenTableFields hiddenFields;
 
     private TableWriter(Builder builder) {
         this.structure = builder.structure;
         this.fields = builder.fields;
         this.rows = builder.rows;
-        this.hideFieldIndexes = builder.hideFieldIndexes;
+        this.hiddenFields = builder.hiddenFields;
     }
 
     public void write(PrintStream out) {
         List<TableFieldSummary> fieldSummaries = fieldSummaries();
-        int totalMaxValueLength = fieldSummaries.stream().mapToInt(TableFieldSummary::getMaxValueLength).sum();
-        int maxRowLength = totalMaxValueLength + structure.paddingLengthForFields(fields.size() - hideFieldIndexes.size());
+        int maxRowLength = structure.rowLength(fieldSummaries);
         if (structure.hasHorizontalBorder()) {
             out.println(structure.horizontalBorder(maxRowLength));
         }
@@ -64,7 +61,7 @@ public class TableWriter {
 
     private TableFieldSummary fieldSummaryAtIndex(int index) {
         TableField field = fields.get(index);
-        if (hideFieldIndexes.contains(index)) {
+        if (hiddenFields.isHidden(field)) {
             return TableFieldSummary.hidden(field);
         }
         int headerLength = field.getHeader().length();
@@ -74,26 +71,23 @@ public class TableWriter {
         return TableFieldSummary.visibleWithMaxValueLength(field, maxValueLength);
     }
 
-    public static final class Builder {
+    public static final class Builder implements ReportTableRowWriter {
         private final TableStructure structure;
         private final List<TableField> fields;
         private final TableFieldIndex fieldIndex;
         private final List<TableRow> rows = new ArrayList<>();
-        private final Set<Integer> hideFieldIndexes = new HashSet<>();
+        private final HiddenTableFields hiddenFields;
 
         Builder(TableStructure structure, List<TableField> fields) {
             this.structure = structure;
             this.fields = fields;
             this.fieldIndex = new TableFieldIndex(fields);
+            this.hiddenFields = new HiddenTableFields(fieldIndex);
         }
 
         public <T> Builder itemsAndWriter(List<T> items, BiConsumer<T, TableRow.Builder> writer) {
-            items.forEach(item -> itemAndWriter(item, writer));
+            items.forEach(item -> row(builder -> writer.accept(item, builder)));
             return this;
-        }
-
-        public <T> Builder itemAndWriter(T item, BiConsumer<T, TableRow.Builder> converter) {
-            return row(builder -> converter.accept(item, builder));
         }
 
         public <T> Builder itemsAndSplittingWriter(List<T> items, BiConsumer<T, Builder> writer) {
@@ -101,6 +95,7 @@ public class TableWriter {
             return this;
         }
 
+        @Override
         public Builder row(Consumer<TableRow.Builder> config) {
             TableRow.Builder rowBuilder = new TableRow.Builder(fields.size(), fieldIndex);
             config.accept(rowBuilder);
@@ -109,19 +104,12 @@ public class TableWriter {
         }
 
         public Builder showField(boolean showField, TableFieldReference fieldReference) {
-            TableField field = fieldIndex.getField(fieldReference);
-            if (showField) {
-                hideFieldIndexes.remove(field.getIndex());
-            } else {
-                hideFieldIndexes.add(field.getIndex());
-            }
+            hiddenFields.showField(showField, fieldReference);
             return this;
         }
 
         public Builder showFields(boolean showFields, List<? extends TableFieldReference> fields) {
-            for (TableFieldReference field : fields) {
-                showField(showFields, field);
-            }
+            hiddenFields.showFields(showFields, fields);
             return this;
         }
 
