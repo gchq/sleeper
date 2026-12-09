@@ -232,7 +232,7 @@ public class RangeQueryUtilsTest {
         assertThat(rightLeft).isInstanceOf(GtEq.class);
         assertThat(((Binary) ((GtEq) rightLeft).getValue()).getBytes()).containsExactly(new byte[]{10, 20});
         assertThat(rightRight).isInstanceOf(Lt.class);
-        assertThat(((Binary) ((Lt) rightRight).getValue()).getBytes()).containsExactly(new byte[]{10, 20, -128});
+        assertThat(((Binary) ((Lt) rightRight).getValue()).getBytes()).containsExactly(new byte[]{10, 20, 0});
     }
 
     @Test

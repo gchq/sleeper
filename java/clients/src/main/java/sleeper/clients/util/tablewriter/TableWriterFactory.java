@@ -37,6 +37,16 @@ public class TableWriterFactory {
         return new TableWriter.Builder(structure, fields);
     }
 
+    /**
+     * Creates a builder for a table that writes each row as soon as it is given, without holding the rows in memory.
+     * Field widths must be set up front, and will not be adjusted to fit the values in the table.
+     *
+     * @return the builder
+     */
+    public StreamingTableWriter.Builder streamingTableBuilder() {
+        return new StreamingTableWriter.Builder(structure, fields);
+    }
+
     public static final class Builder {
         private final List<TableField> fields = new ArrayList<>();
         private TableStructure structure = TableStructure.DEFAULT;
