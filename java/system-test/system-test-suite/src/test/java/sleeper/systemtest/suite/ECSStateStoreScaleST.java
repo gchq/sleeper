@@ -16,17 +16,17 @@
 package sleeper.systemtest.suite;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.statestore.FileReference;
-import sleeper.core.util.PollWithRetries;
 import sleeper.systemtest.dsl.SleeperDsl;
+import sleeper.systemtest.dsl.statestore.StateStoreCommitMessage;
 import sleeper.systemtest.suite.testutil.SystemTest;
 
-import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -51,7 +51,7 @@ public class ECSStateStoreScaleST {
         sleeper.connectToInstanceAddOfflineTable(ECS_STATESTORE);
     }
 
-    //@Disabled("Full scale scenario not ready yet")
+    @Disabled("Full scale scenario not ready yet")
     @Test
     void shouldRunScaleScenario(SleeperDsl sleeper) throws Exception {
 
@@ -268,18 +268,17 @@ public class ECSStateStoreScaleST {
         sleeper.table(tableName);
 
         int rowsPerIngest = 10;
-        long totalRows = (long) leafPartitionsPerTable * 100;
 
         String filename = tableName + "-" + UUID.randomUUID() + ".parquet";
 
-        LongStream randomNumbers = LongStream.range(0, rowsPerIngest)
-                .map(i -> ThreadLocalRandom.current().nextLong(totalRows));
+        String partitionId = sleeper.partitioning().tree()
+                .getLeafPartitions()
+                .get(ThreadLocalRandom.current().nextInt(leafPartitionsPerTable))
+                .getId();
 
-        sleeper.sourceFiles()
-                .createWithNumberedRows(filename, randomNumbers);
-
-        sleeper.ingest().byQueue()
-                .sendSourceFiles(filename);
+        sleeper.stateStore().fakeCommits()
+                .send(StateStoreCommitMessage.addPartitionFile(
+                        partitionId, filename, rowsPerIngest));
     }
 
     private void runPeriodicActions(
@@ -309,12 +308,9 @@ public class ECSStateStoreScaleST {
         long settlingStart = System.nanoTime();
 
         try {
-            sleeper.ingest().byQueue()
-                    .waitForJobs(PollWithRetries.intervalAndPollingTimeout(
-                            Duration.ofSeconds(30),
-                            Duration.ofMinutes(30)));
+            sleeper.stateStore().fakeCommits().waitForCommitLogs();
 
-            LOGGER.info("All submitted ingest jobs completed successfully");
+            LOGGER.info("All submitted State Store commit requests have been applied");
 
         } finally {
             long settlingSeconds = (System.nanoTime() - settlingStart) / 1_000_000_000;
@@ -356,16 +352,15 @@ public class ECSStateStoreScaleST {
     }
 
     @Test
-    void shouldSubmitRandomIngest(SleeperDsl sleeper) {
+    void shouldSubmitRandomIngest(SleeperDsl sleeper) throws Exception {
 
         createTables(sleeper, 1);
         createPartitions(sleeper, 1, 2);
 
         runRandomIngest(sleeper, "table-1", 2);
 
-        sleeper.ingest().byQueue()
-                .waitForTask()
-                .waitForJobs();
+        sleeper.stateStore().fakeCommits()
+                .waitForCommitLogs();
 
         assertThat(sleeper.table("table-1")
                 .tableFiles()
