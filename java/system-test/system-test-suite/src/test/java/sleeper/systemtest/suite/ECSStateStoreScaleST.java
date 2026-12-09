@@ -16,7 +16,6 @@
 package sleeper.systemtest.suite;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,7 +50,7 @@ public class ECSStateStoreScaleST {
         sleeper.connectToInstanceAddOfflineTable(ECS_STATESTORE);
     }
 
-    @Disabled("Full scale scenario not ready yet")
+    //@Disabled("Full scale scenario not ready yet")
     @Test
     void shouldRunScaleScenario(SleeperDsl sleeper) throws Exception {
 
