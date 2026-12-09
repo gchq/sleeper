@@ -127,6 +127,31 @@ public class ByteArrayTest {
         }
 
         @Test
+        void shouldSortByteOf128OrMoreAfterByteBelow128() {
+            // Given
+            ByteArray first = ByteArray.wrap(new byte[]{127});
+            ByteArray second = ByteArray.wrap(new byte[]{(byte) 128});
+            ByteArray third = ByteArray.wrap(new byte[]{(byte) 255});
+
+            // When / Then
+            assertThat(first).isLessThan(second);
+            assertThat(second).isLessThan(third);
+            assertThat(third).isGreaterThan(first);
+        }
+
+        @Test
+        void shouldSortByteArrayAfterItsPrefix() {
+            // Given
+            ByteArray prefix = ByteArray.wrap(new byte[]{10});
+            ByteArray withZeroAppended = ByteArray.wrap(new byte[]{10, 0});
+            ByteArray withHighByteAppended = ByteArray.wrap(new byte[]{10, (byte) 200});
+
+            // When / Then
+            assertThat(prefix).isLessThan(withZeroAppended);
+            assertThat(withZeroAppended).isLessThan(withHighByteAppended);
+        }
+
+        @Test
         void shouldAllowUsageWithinATreeSet() {
             //Give
             TreeSet<ByteArray> treeSet = new TreeSet<>();

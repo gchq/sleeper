@@ -61,7 +61,7 @@ public class RangeCanonicaliserByteArrayTypeTest {
 
         //Then
         assertThat(range.isInCanonicalForm()).isFalse();
-        assertThat(canonicalisedRange).isEqualTo(rangeFactory.createRange(field, new byte[]{1}, new byte[]{10, -128}));
+        assertThat(canonicalisedRange).isEqualTo(rangeFactory.createRange(field, new byte[]{1}, new byte[]{10, 0}));
     }
 
     @Test
@@ -74,7 +74,7 @@ public class RangeCanonicaliserByteArrayTypeTest {
 
         //Then
         assertThat(range.isInCanonicalForm()).isFalse();
-        assertThat(canonicalisedRange).isEqualTo(rangeFactory.createRange(field, new byte[]{1, -128}, new byte[]{10, -128}));
+        assertThat(canonicalisedRange).isEqualTo(rangeFactory.createRange(field, new byte[]{1, 0}, new byte[]{10, 0}));
     }
 
     @Test
@@ -87,7 +87,7 @@ public class RangeCanonicaliserByteArrayTypeTest {
 
         //Then
         assertThat(range.isInCanonicalForm()).isFalse();
-        assertThat(canonicalisedRange).isEqualTo(rangeFactory.createRange(field, new byte[]{1, -128}, new byte[]{10}));
+        assertThat(canonicalisedRange).isEqualTo(rangeFactory.createRange(field, new byte[]{1, 0}, new byte[]{10}));
     }
 
     @Test
