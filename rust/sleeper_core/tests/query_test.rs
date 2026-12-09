@@ -16,7 +16,7 @@
 use color_eyre::eyre::{Error, bail};
 use datafusion::arrow::datatypes::{DataType, Field, Schema};
 use sleeper_core::{
-    CommonConfigBuilder, CompletedOutput, LeafPartitionQueryConfig, OutputType,
+    CommonConfig, CommonConfigBuilder, CompletedOutput, LeafPartitionQueryConfig, OutputType,
     SleeperParquetOptions, SleeperRegion, filter_aggregation_config::aggregate::Aggregate,
     run_query, sleeper_context::SleeperContext,
 };
@@ -24,6 +24,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tempfile::tempdir;
 use test_util::*;
+use url::Url;
 
 #[tokio::test]
 async fn should_return_subset_results_with_query_subset_of_partition() -> Result<(), Error> {
@@ -831,4 +832,214 @@ async fn should_apply_sql_query_select_key_with_sort_column() -> Result<(), Erro
         vec![[1], [2], [3], [4], [5]]
     );
     Ok(())
+}
+
+#[tokio::test]
+async fn should_write_all_rows_to_file_with_sql_query() -> Result<(), Error> {
+    // Given
+    let dir = tempdir()?;
+    let file_1 = file(&dir, "file1.parquet");
+    let file_2 = file(&dir, "file2.parquet");
+    let output = file(&dir, "output.parquet");
+
+    write_file_of_ints(&file_1, "key", vec![1, 3, 5, 7, 9])?;
+    write_file_of_ints(&file_2, "key", vec![2, 4, 6, 8, 10])?;
+
+    let query_config = LeafPartitionQueryConfig {
+        common: file_output_config_for_int_key(vec![file_1, file_2], &output)?,
+        explain_plans: false,
+        ranges: vec![SleeperRegion::new(single_int_range("key", 1, 5))],
+        requested_value_fields: None,
+        sql_query: Some("SELECT * FROM query_results;".to_string()),
+    };
+
+    // When
+    let result = run_query(&query_config, &SleeperContext::default()).await?;
+
+    // Then
+    let CompletedOutput::File(row_counts) = result else {
+        bail!("Expected file output");
+    };
+    assert_eq!(read_file_of_ints(&output, "key")?, vec![1, 2, 3, 4]);
+    assert_eq!([row_counts.rows_read, row_counts.rows_written], [4, 4]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn should_write_column_computed_by_sql_query_to_file() -> Result<(), Error> {
+    // Given
+    let dir = tempdir()?;
+    let file_1 = file(&dir, "file1.parquet");
+    let file_2 = file(&dir, "file2.parquet");
+    let output = file(&dir, "output.parquet");
+
+    write_file_of_ints(&file_1, "key", vec![1, 3, 5, 7, 9])?;
+    write_file_of_ints(&file_2, "key", vec![2, 4, 6, 8, 10])?;
+
+    let query_config = LeafPartitionQueryConfig {
+        common: file_output_config_for_int_key(vec![file_1, file_2], &output)?,
+        explain_plans: false,
+        ranges: vec![SleeperRegion::new(single_int_range("key", 1, 5))],
+        requested_value_fields: None,
+        sql_query: Some(
+            "SELECT key, CAST(key * 10 AS INT) AS times_ten FROM query_results WHERE key > 1;"
+                .to_string(),
+        ),
+    };
+
+    // When
+    let result = run_query(&query_config, &SleeperContext::default()).await?;
+
+    // Then
+    let CompletedOutput::File(row_counts) = result else {
+        bail!("Expected file output");
+    };
+    assert_eq!(
+        read_file_of_int_fields(&output, ["key", "times_ten"])?,
+        vec![[2, 20], [3, 30], [4, 40]]
+    );
+    assert_eq!(row_counts.rows_written, 3);
+    Ok(())
+}
+
+#[tokio::test]
+async fn should_write_file_when_sql_query_matches_no_rows() -> Result<(), Error> {
+    // Given
+    let dir = tempdir()?;
+    let file_1 = file(&dir, "file1.parquet");
+    let file_2 = file(&dir, "file2.parquet");
+    let output = file(&dir, "output.parquet");
+
+    write_file_of_ints(&file_1, "key", vec![1, 3, 5, 7, 9])?;
+    write_file_of_ints(&file_2, "key", vec![2, 4, 6, 8, 10])?;
+
+    let query_config = LeafPartitionQueryConfig {
+        common: file_output_config_for_int_key(vec![file_1, file_2], &output)?,
+        explain_plans: false,
+        ranges: vec![SleeperRegion::new(single_int_range("key", 1, 5))],
+        requested_value_fields: None,
+        sql_query: Some("SELECT * FROM query_results WHERE key > 100;".to_string()),
+    };
+
+    // When
+    let result = run_query(&query_config, &SleeperContext::default()).await?;
+
+    // Then
+    let CompletedOutput::File(row_counts) = result else {
+        bail!("Expected file output");
+    };
+    assert_eq!(read_file_of_ints(&output, "key")?, Vec::<i32>::new());
+    assert_eq!(row_counts.rows_written, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn should_write_file_in_order_of_sql_query_with_limit() -> Result<(), Error> {
+    // Given
+    let dir = tempdir()?;
+    let file_1 = file(&dir, "file1.parquet");
+    let file_2 = file(&dir, "file2.parquet");
+    let output = file(&dir, "output.parquet");
+
+    write_file_of_ints(&file_1, "key", vec![1, 3, 5, 7, 9])?;
+    write_file_of_ints(&file_2, "key", vec![2, 4, 6, 8, 10])?;
+
+    let query_config = LeafPartitionQueryConfig {
+        common: file_output_config_for_int_key(vec![file_1, file_2], &output)?,
+        explain_plans: false,
+        ranges: vec![SleeperRegion::new(single_int_range("key", 0, 11))],
+        requested_value_fields: None,
+        sql_query: Some("SELECT * FROM query_results ORDER BY key DESC LIMIT 3;".to_string()),
+    };
+
+    // When
+    let result = run_query(&query_config, &SleeperContext::default()).await?;
+
+    // Then
+    let CompletedOutput::File(row_counts) = result else {
+        bail!("Expected file output");
+    };
+    assert_eq!(read_file_of_ints(&output, "key")?, vec![10, 9, 8]);
+    assert_eq!(row_counts.rows_written, 3);
+    Ok(())
+}
+
+#[tokio::test]
+async fn should_write_file_with_sql_query_that_does_not_select_row_key() -> Result<(), Error> {
+    // Given
+    let dir = tempdir()?;
+    let file_1 = file(&dir, "file1.parquet");
+    let file_2 = file(&dir, "file2.parquet");
+    let output = file(&dir, "output.parquet");
+
+    write_file_of_ints(&file_1, "key", vec![1, 3, 5, 7, 9])?;
+    write_file_of_ints(&file_2, "key", vec![2, 4, 6, 8, 10])?;
+
+    let query_config = LeafPartitionQueryConfig {
+        common: file_output_config_for_int_key(vec![file_1, file_2], &output)?,
+        explain_plans: false,
+        ranges: vec![SleeperRegion::new(single_int_range("key", 1, 5))],
+        requested_value_fields: None,
+        sql_query: Some("SELECT CAST(count(*) AS INT) AS count FROM query_results;".to_string()),
+    };
+
+    // When
+    let result = run_query(&query_config, &SleeperContext::default()).await?;
+
+    // Then
+    let CompletedOutput::File(row_counts) = result else {
+        bail!("Expected file output");
+    };
+    assert_eq!(read_file_of_ints(&output, "count")?, vec![4]);
+    assert_eq!([row_counts.rows_read, row_counts.rows_written], [4, 1]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn should_fail_without_writing_file_when_sql_query_is_invalid() -> Result<(), Error> {
+    // Given
+    let dir = tempdir()?;
+    let file_1 = file(&dir, "file1.parquet");
+    let output = file(&dir, "output.parquet");
+
+    write_file_of_ints(&file_1, "key", vec![1, 3, 5, 7, 9])?;
+
+    let query_config = LeafPartitionQueryConfig {
+        common: file_output_config_for_int_key(vec![file_1], &output)?,
+        explain_plans: false,
+        ranges: vec![SleeperRegion::new(single_int_range("key", 1, 5))],
+        requested_value_fields: None,
+        sql_query: Some("SELECT not_a_field FROM query_results;".to_string()),
+    };
+
+    // When
+    let result = run_query(&query_config, &SleeperContext::default()).await;
+
+    // Then
+    let Err(error) = result else {
+        bail!("Expected query to fail");
+    };
+    assert!(
+        error.to_string().contains("User SQL query failed"),
+        "Unexpected error: {error}"
+    );
+    assert!(!local_path(&output)?.exists());
+    Ok(())
+}
+
+fn file_output_config_for_int_key<'a>(
+    input_files: Vec<Url>,
+    output_file: &Url,
+) -> Result<CommonConfig<'a>, Error> {
+    CommonConfigBuilder::new()
+        .input_files(input_files)
+        .input_files_sorted(true)
+        .row_key_cols(col_names(["key"]))
+        .region(SleeperRegion::new(single_int_range("key", 0, 11)))
+        .output(OutputType::File {
+            output_file: output_file.clone(),
+            write_sketch_file: false,
+            opts: SleeperParquetOptions::default(),
+        })
+        .build()
 }
