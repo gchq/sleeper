@@ -17,6 +17,7 @@ on:
       - 'java/query/query-datafusion/**'
       - 'java/compaction/compaction-datafusion/**'
       - 'java/analytics-integration/athena/**'
+      - 'java/analytics-integration/spark/**'
       - 'java/common/foreign-bridge/**'
       - 'java/compaction/compaction-core/**'
       - 'java/query/query-runner/**'
