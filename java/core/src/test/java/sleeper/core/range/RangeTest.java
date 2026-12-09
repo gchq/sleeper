@@ -121,11 +121,11 @@ public class RangeTest {
             Schema schema = Schema.builder().rowKeyFields(field).build();
             RangeFactory rangeFactory = new RangeFactory(schema);
 
-            Range range1 = rangeFactory.createRange(field, new byte[]{10, 10, -128}, true, new byte[]{20, 20}, true);
+            Range range1 = rangeFactory.createRange(field, new byte[]{10, 10, 0}, true, new byte[]{20, 20}, true);
             Range range2 = rangeFactory.createRange(field, new byte[]{10, 10}, false, new byte[]{20, 20}, false);
-            Range range3 = rangeFactory.createRange(field, new byte[]{10, 10}, false, new byte[]{20, 20, -128}, false);
+            Range range3 = rangeFactory.createRange(field, new byte[]{10, 10}, false, new byte[]{20, 20, 0}, false);
             Range range4 = rangeFactory.createRange(field, new byte[]{10, 10}, false, new byte[]{20, 20}, true);
-            Range range5 = rangeFactory.createRange(field, new byte[]{10, 10, -128}, true, new byte[]{20, 20, -128}, false);
+            Range range5 = rangeFactory.createRange(field, new byte[]{10, 10, 0}, true, new byte[]{20, 20, 0}, false);
 
             // When / Then
             assertThat(range1.equalsCanonicalised(range2)).isFalse();
@@ -611,6 +611,69 @@ public class RangeTest {
     @Nested
     @DisplayName("Range functionality using ByteArrayType")
     class ByteArrayTypeRange {
+
+        @Test
+        void shouldCreateRangeFromByteBelow128ToByteOf128OrMore() {
+            // Given
+            Field field = new Field("key", new ByteArrayType());
+            Schema schema = Schema.builder().rowKeyFields(field).build();
+            RangeFactory rangeFactory = new RangeFactory(schema);
+
+            // When
+            Range range = rangeFactory.createRange(field, new byte[]{120}, true, new byte[]{(byte) 210}, false);
+
+            // Then
+            assertThat(range.doesRangeContainObject(new byte[]{120})).isTrue();
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 130, 1})).isTrue();
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 200, 1})).isTrue();
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 210})).isFalse();
+            assertThat(range.doesRangeContainObject(new byte[]{110, 1})).isFalse();
+        }
+
+        @Test
+        void shouldContainByteOf128OrMoreInRangeWithNoMaximum() {
+            // Given
+            Field field = new Field("key", new ByteArrayType());
+            Schema schema = Schema.builder().rowKeyFields(field).build();
+            RangeFactory rangeFactory = new RangeFactory(schema);
+            Range range = rangeFactory.createRange(field, new byte[]{60}, true, null, false);
+
+            // When / Then
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 200, 1})).isTrue();
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 255})).isTrue();
+            assertThat(range.doesRangeContainObject(new byte[]{59})).isFalse();
+        }
+
+        @Test
+        void shouldNotContainByteOf128OrMoreInRangeUpToByteBelow128() {
+            // Given
+            Field field = new Field("key", new ByteArrayType());
+            Schema schema = Schema.builder().rowKeyFields(field).build();
+            RangeFactory rangeFactory = new RangeFactory(schema);
+            Range range = rangeFactory.createRange(field, new byte[]{}, true, new byte[]{60}, false);
+
+            // When / Then
+            assertThat(range.doesRangeContainObject(new byte[]{(byte) 200, 1})).isFalse();
+            assertThat(range.doesRangeContainObject(new byte[]{10, 1})).isTrue();
+        }
+
+        @Test
+        void shouldNotContainLongerValueWithInclusiveMaxAsPrefixAfterCanonicalising() {
+            // Given
+            Field field = new Field("key", new ByteArrayType());
+            Schema schema = Schema.builder().rowKeyFields(field).build();
+            RangeFactory rangeFactory = new RangeFactory(schema);
+            Range range = rangeFactory.createRange(field, new byte[]{1}, true, new byte[]{10}, true);
+
+            // When
+            Range canonicalisedRange = RangeCanonicaliser.canonicaliseRange(range);
+
+            // Then
+            assertThat(canonicalisedRange.doesRangeContainObject(new byte[]{10})).isTrue();
+            assertThat(canonicalisedRange.doesRangeContainObject(new byte[]{10, 0})).isFalse();
+            assertThat(canonicalisedRange.doesRangeContainObject(new byte[]{10, 1})).isFalse();
+            assertThat(canonicalisedRange.doesRangeContainObject(new byte[]{10, (byte) 200})).isFalse();
+        }
 
         @Test
         public void shouldAnswerDoesRangeContainObjectCorreclyByteArrayRangeBothInclusive() {
