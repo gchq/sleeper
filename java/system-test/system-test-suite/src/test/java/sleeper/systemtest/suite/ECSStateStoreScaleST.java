@@ -286,8 +286,6 @@ public class ECSStateStoreScaleST {
 
         if (cycle % 5 == 0) {
 
-            sleeper.tableMetrics().generate();
-
             Map<String, Double> commitsPerSecond = sleeper.stateStore()
                     .commitsPerSecondByTable();
 
