@@ -20,11 +20,12 @@ import java.time.Instant;
 /**
  * The latest progress update received from a running compaction.
  *
- * @param rowsProcessed  the number of rows reported in the latest update
- * @param lastUpdateTime the time the latest update was received
- * @param lastChangeTime the time the number of rows last changed
+ * @param rowsProcessed         the number of rows reported in the latest update
+ * @param previousRowsProcessed the number of rows reported in the update before the latest, or 0 if there was none
+ * @param lastUpdateTime        the time the latest update was received
+ * @param lastChangeTime        the time the number of rows last changed
  */
-public record CompactionProgress(long rowsProcessed, Instant lastUpdateTime, Instant lastChangeTime) {
+public record CompactionProgress(long rowsProcessed, long previousRowsProcessed, Instant lastUpdateTime, Instant lastChangeTime) {
 
     /**
      * Creates the progress for the first update received from a compaction.
@@ -34,7 +35,7 @@ public record CompactionProgress(long rowsProcessed, Instant lastUpdateTime, Ins
      * @return               the progress
      */
     public static CompactionProgress firstUpdate(long rowsProcessed, Instant time) {
-        return new CompactionProgress(rowsProcessed, time, time);
+        return new CompactionProgress(rowsProcessed, 0, time, time);
     }
 
     /**
@@ -47,6 +48,16 @@ public record CompactionProgress(long rowsProcessed, Instant lastUpdateTime, Ins
      */
     public CompactionProgress update(long newRowsProcessed, Instant time) {
         Instant changeTime = newRowsProcessed == rowsProcessed ? lastChangeTime : time;
-        return new CompactionProgress(newRowsProcessed, time, changeTime);
+        return new CompactionProgress(newRowsProcessed, rowsProcessed, time, changeTime);
+    }
+
+    /**
+     * Computes the change in the number of rows reported by the latest update. This may be negative, as the final
+     * update may report rows written rather than rows read.
+     *
+     * @return the change in the number of rows
+     */
+    public long rowsInLastUpdate() {
+        return rowsProcessed - previousRowsProcessed;
     }
 }
