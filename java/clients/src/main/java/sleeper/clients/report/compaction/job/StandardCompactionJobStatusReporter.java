@@ -87,7 +87,7 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
         out.println("----------------------------");
         printSummary(jobStatusList, queryType);
         if (!queryType.equals(JobQueryType.DETAILED)) {
-            tableFactory.inMemoryTableBuilder()
+            tableFactory.autoSizeTableBuilder()
                     .showFields(queryType != JobQueryType.UNFINISHED, finishedFields)
                     .itemsAndSplittingWriter(jobStatusList, this::writeJob)
                     .build().write(out);

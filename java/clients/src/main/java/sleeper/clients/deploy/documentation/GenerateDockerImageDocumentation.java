@@ -64,7 +64,7 @@ public class GenerateDockerImageDocumentation {
                 .addFields(name, optionalStack, multiplatform)
                 .build();
 
-        return factory.inMemoryTableBuilder()
+        return factory.autoSizeTableBuilder()
                 .itemsAndWriter(deployments, (deployment, row) -> {
                     row.value(name, deployment.getDeploymentName());
                     row.value(optionalStack, deployment.getOptionalStack());
@@ -82,7 +82,7 @@ public class GenerateDockerImageDocumentation {
                 .addFields(fileName, imageName, isAlwaysDockerDeploy)
                 .build();
 
-        return factory.inMemoryTableBuilder()
+        return factory.autoSizeTableBuilder()
                 .itemsAndWriter(deployments, (deployment, row) -> {
                     row.value(fileName, String.format(deployment.getFilenameFormat(), "`<version-number>`"));
                     row.value(imageName, deployment.getImageName());

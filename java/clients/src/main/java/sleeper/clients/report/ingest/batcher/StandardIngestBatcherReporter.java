@@ -64,7 +64,7 @@ public class StandardIngestBatcherReporter implements IngestBatcherReporter {
         out.println("Ingest Batcher Report");
         out.println("---------------------");
         printSummary(statusList, query);
-        tableFactory.inMemoryTableBuilder()
+        tableFactory.autoSizeTableBuilder()
                 .itemsAndWriter(statusList, (item, builder) -> writeFileRequest(item, builder, tableProvider))
                 .showField(query == BatcherQuery.ALL, jobIdField)
                 .build().write(out);

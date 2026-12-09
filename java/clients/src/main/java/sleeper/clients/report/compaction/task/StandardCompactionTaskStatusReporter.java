@@ -65,7 +65,7 @@ public class StandardCompactionTaskStatusReporter implements CompactionTaskStatu
             printAllSummary(tasks);
         }
 
-        TABLE_WRITER_FACTORY.inMemoryTableBuilder()
+        TABLE_WRITER_FACTORY.autoSizeTableBuilder()
                 .showFields(query != CompactionTaskQuery.UNFINISHED,
                         FINISH_TIME, DURATION, JOB_DURATION, JOB_RUNS, ROWS_READ, ROWS_WRITTEN, READ_RATE, WRITE_RATE)
                 .itemsAndWriter(tasks, this::writeRow)

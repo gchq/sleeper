@@ -50,7 +50,7 @@ public class SleeperPropertyMarkdownTable {
                 .structure(TableStructure.MARKDOWN_FORMAT)
                 .addFields(NAME, DESCRIPTION, DEFAULT_VALUE, RUN_CDK_DEPLOY_WHEN_CHANGED)
                 .build();
-        return factory.inMemoryTableBuilder()
+        return factory.autoSizeTableBuilder()
                 .showFields(false, hideFields)
                 .itemsAndWriter(properties, (property, row) -> {
                     row.value(NAME, property.getPropertyName());

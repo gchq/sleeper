@@ -144,7 +144,7 @@ public class NightlyTestSummaryTable {
         TableField startTimeField = tableDefinitionBuilder.addField("START_TIME");
         Map<String, TableField> fieldByTestName = addTestFieldsToTable(tableDefinitionBuilder);
 
-        AutoSizeTableWriter.Builder tableBuilder = tableDefinitionBuilder.build().inMemoryTableBuilder();
+        AutoSizeTableWriter.Builder tableBuilder = tableDefinitionBuilder.build().autoSizeTableBuilder();
 
         addDataToTable(startTimeField, fieldByTestName, tableBuilder);
 

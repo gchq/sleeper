@@ -84,7 +84,7 @@ public class StandardIngestJobStatusReporter implements IngestJobStatusReporter 
         out.println("------------------------");
         printSummary(statusList, query, queueMessages, persistentEmrStepCount);
         if (!query.equals(JobQueryType.DETAILED)) {
-            tableFactory.inMemoryTableBuilder()
+            tableFactory.autoSizeTableBuilder()
                     .showFields(query != JobQueryType.UNFINISHED && query != JobQueryType.REJECTED,
                             runReporter.getFinishedFields())
                     .showField(query != JobQueryType.REJECTED, addedFilesCount)

@@ -35,7 +35,7 @@ class AutoSizeTableWriterTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.inMemoryTableBuilder()
+        factory.autoSizeTableBuilder()
                 .row(row -> row.value(field, "Value"))
                 .build().write(output.getPrintStream());
 
@@ -52,7 +52,7 @@ class AutoSizeTableWriterTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.inMemoryTableBuilder()
+        factory.autoSizeTableBuilder()
                 .row(row -> {
                 })
                 .build().write(output.getPrintStream());
@@ -70,7 +70,7 @@ class AutoSizeTableWriterTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.inMemoryTableBuilder()
+        factory.autoSizeTableBuilder()
                 .row(row -> row.value(field, "Tiny"))
                 .row(row -> row.value(field, "Very very long"))
                 .build().write(output.getPrintStream());
@@ -89,7 +89,7 @@ class AutoSizeTableWriterTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.inMemoryTableBuilder()
+        factory.autoSizeTableBuilder()
                 .build().write(output.getPrintStream());
 
         // Then
@@ -116,7 +116,7 @@ class AutoSizeTableWriterTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.inMemoryTableBuilder()
+        factory.autoSizeTableBuilder()
                 .row(row -> {
                     row.value(field1, "Data here");
                     row.value(field2, "Value here");
@@ -138,7 +138,7 @@ class AutoSizeTableWriterTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.inMemoryTableBuilder()
+        factory.autoSizeTableBuilder()
                 .row(row -> {
                     row.value(field1, "0.11.0");
                     row.value(field2, "13/06/2022");

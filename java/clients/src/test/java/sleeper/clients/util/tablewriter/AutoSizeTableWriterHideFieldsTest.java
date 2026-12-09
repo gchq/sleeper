@@ -34,7 +34,7 @@ class AutoSizeTableWriterHideFieldsTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.inMemoryTableBuilder()
+        factory.autoSizeTableBuilder()
                 .row(row -> row
                         .value(field1, "First")
                         .value(field2, "Value"))
@@ -55,7 +55,7 @@ class AutoSizeTableWriterHideFieldsTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.inMemoryTableBuilder()
+        factory.autoSizeTableBuilder()
                 .row(row -> row
                         .value(field1, "Value")
                         .value(field2, "Other"))

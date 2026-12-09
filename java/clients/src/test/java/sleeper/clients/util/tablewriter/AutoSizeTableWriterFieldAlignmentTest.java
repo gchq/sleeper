@@ -33,7 +33,7 @@ class AutoSizeTableWriterFieldAlignmentTest {
         ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.inMemoryTableBuilder()
+        factory.autoSizeTableBuilder()
                 .row(row -> row.value(field, "1.0"))
                 .build().write(output.getPrintStream());
 
