@@ -18,7 +18,7 @@ package sleeper.clients.deploy.properties;
 import org.junit.jupiter.api.Test;
 
 import sleeper.clients.testutil.ToStringConsoleOutput;
-import sleeper.clients.util.tablewriter.TableWriter;
+import sleeper.clients.util.tablewriter.AutoSizeTableWriter;
 import sleeper.core.properties.instance.CdkDefinedInstanceProperty;
 import sleeper.core.properties.instance.CommonProperty;
 import sleeper.core.properties.table.TableProperty;
@@ -35,7 +35,7 @@ public class SleeperPropertyMarkdownTableTest {
     @Test
     void shouldWriteTable() throws IOException {
         // Given
-        TableWriter writer = SleeperPropertyMarkdownTable.createTableWriterForUserDefinedProperties(List.of(
+        AutoSizeTableWriter writer = SleeperPropertyMarkdownTable.createTableWriterForUserDefinedProperties(List.of(
                 CommonProperty.RETAIN_LOGS_AFTER_DESTROY,
                 CommonProperty.FILE_SYSTEM));
 
@@ -49,7 +49,7 @@ public class SleeperPropertyMarkdownTableTest {
     @Test
     void shouldWriteTableWithLongDescriptionEntry() throws IOException {
         // Given
-        TableWriter writer = SleeperPropertyMarkdownTable.createTableWriterForUserDefinedProperties(List.of(
+        AutoSizeTableWriter writer = SleeperPropertyMarkdownTable.createTableWriterForUserDefinedProperties(List.of(
                 CommonProperty.TASK_RUNNER_LAMBDA_MEMORY_IN_MB,
                 CommonProperty.TASK_RUNNER_LAMBDA_TIMEOUT_IN_SECONDS));
 
@@ -63,7 +63,7 @@ public class SleeperPropertyMarkdownTableTest {
     @Test
     void shouldWriteTableWithCdkDefinedProperties() throws IOException {
         // Given
-        TableWriter writer = SleeperPropertyMarkdownTable.createTableWriterForCdkDefinedProperties(List.of(
+        AutoSizeTableWriter writer = SleeperPropertyMarkdownTable.createTableWriterForCdkDefinedProperties(List.of(
                 CdkDefinedInstanceProperty.VERSION,
                 CdkDefinedInstanceProperty.ADMIN_ROLE_ARN));
 
@@ -77,7 +77,7 @@ public class SleeperPropertyMarkdownTableTest {
     @Test
     void shouldWriteTableWithTableProperties() throws IOException {
         // Given
-        TableWriter writer = SleeperPropertyMarkdownTable.createTableWriterForTableProperties(List.of(
+        AutoSizeTableWriter writer = SleeperPropertyMarkdownTable.createTableWriterForTableProperties(List.of(
                 TableProperty.TABLE_NAME,
                 TableProperty.TABLE_ONLINE));
 
