@@ -60,7 +60,7 @@ Bugfixes:
 - Queries on a range of byte array keys no longer return rows just past the end of the range.
 - Queries via Spark no longer fail if a byte array row key has two filters or an IN filter.
 - Queries via Athena no longer fail due to a conflict between two versions of BouncyCastle.
-- A bulk export with SQL will now write the results of the SQL, instead of applying the SQL afterwards.
+- A bulk export via DataFusion with SQL will now write the results of the SQL, instead of applying the SQL afterwards.
 
 ## Version 0.39.0
 
