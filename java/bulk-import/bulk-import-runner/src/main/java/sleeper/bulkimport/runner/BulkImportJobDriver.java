@@ -27,10 +27,13 @@ import software.amazon.awssdk.services.sts.model.GetCallerIdentityRequest;
 import software.amazon.awssdk.services.sts.model.GetCallerIdentityResponse;
 
 import sleeper.bulkimport.core.job.BulkImportJob;
+import sleeper.bulkimport.runner.partitions.BulkImportPartitionsStrategies;
+import sleeper.bulkimport.runner.partitions.BulkImportPartitionsStrategy;
 import sleeper.bulkimport.runner.sketches.GenerateSketchesDriver;
 import sleeper.configuration.properties.S3InstanceProperties;
 import sleeper.configuration.properties.S3TableProperties;
 import sleeper.core.partition.Partition;
+import sleeper.core.partition.PartitionTree;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TablePropertiesProvider;
@@ -65,6 +68,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
@@ -82,6 +86,7 @@ public class BulkImportJobDriver<C extends BulkImportContext<C>> {
 
     private final ContextCreator<C> contextCreator;
     private final PartitionPreSplitter<C> preSplitter;
+    private final Function<TableProperties, BulkImportPartitionsStrategy<C>> partitionsStrategyProvider;
     private final BulkImporter<C> bulkImporter;
     private final TablePropertiesProvider tablePropertiesProvider;
     private final StateStoreProvider stateStoreProvider;
@@ -92,6 +97,7 @@ public class BulkImportJobDriver<C extends BulkImportContext<C>> {
     public BulkImportJobDriver(
             ContextCreator<C> contextCreator,
             DataSketcher<C> dataSketcher,
+            Function<TableProperties, BulkImportPartitionsStrategy<C>> partitionsStrategyProvider,
             BulkImporter<C> bulkImporter,
             TablePropertiesProvider tablePropertiesProvider,
             StateStoreProvider stateStoreProvider,
@@ -101,6 +107,7 @@ public class BulkImportJobDriver<C extends BulkImportContext<C>> {
             Supplier<String> partitionIdSupplier) {
         this.contextCreator = contextCreator;
         this.preSplitter = new PartitionPreSplitter<>(dataSketcher, stateStoreProvider, partitionIdSupplier);
+        this.partitionsStrategyProvider = partitionsStrategyProvider;
         this.bulkImporter = bulkImporter;
         this.tablePropertiesProvider = tablePropertiesProvider;
         this.stateStoreProvider = stateStoreProvider;
@@ -144,8 +151,10 @@ public class BulkImportJobDriver<C extends BulkImportContext<C>> {
                         .fileCount(job.getFiles().size())
                         .build());
 
+                C contextForImport = choosePartitionsForImport(tableProperties, contextAfterSplit);
+
                 LOGGER.info("Running bulk import job with id {}", job.getId());
-                List<FileReference> fileReferences = bulkImporter.createFileReferences(contextAfterSplit);
+                List<FileReference> fileReferences = bulkImporter.createFileReferences(contextForImport);
 
                 commitSuccessfulJob(tableProperties, runIds, startTime, fileReferences);
             }
@@ -157,6 +166,22 @@ public class BulkImportJobDriver<C extends BulkImportContext<C>> {
                     .build());
             throw e;
         }
+    }
+
+    private C choosePartitionsForImport(TableProperties tableProperties, C context) {
+        BulkImportPartitionsStrategy<C> strategy = partitionsStrategyProvider.apply(tableProperties);
+        PartitionTree tableTree = new PartitionTree(context.getPartitions());
+        PartitionTree importTree = strategy.partitionsForImport(tableProperties, tableTree, context);
+        int tableLeafPartitions = tableTree.getLeafPartitions().size();
+        int importLeafPartitions = importTree.getLeafPartitions().size();
+        if (importTree.equals(tableTree)) {
+            LOGGER.info("Using {}, importing to the {} leaf partitions of the table",
+                    strategy.getClass().getSimpleName(), tableLeafPartitions);
+            return context;
+        }
+        LOGGER.info("Using {}, importing to {} partitions (the table has {} leaf partitions)",
+                strategy.getClass().getSimpleName(), importLeafPartitions, tableLeafPartitions);
+        return context.withPartitions(importTree.getAllPartitions());
     }
 
     private void commitSuccessfulJob(TableProperties tableProperties, IngestJobRunIds runIds, Instant startTime, List<FileReference> fileReferences) {
@@ -271,7 +296,8 @@ public class BulkImportJobDriver<C extends BulkImportContext<C>> {
             StateStoreCommitRequestSender commitSender = new SqsFifoStateStoreCommitRequestSender(
                     instanceProperties, sqsClient, s3Client, TransactionSerDeProvider.from(tablePropertiesProvider));
             BulkImportJobDriver<BulkImportSparkContext> driver = new BulkImportJobDriver<>(
-                    BulkImportSparkContext.creator(instanceProperties), GenerateSketchesDriver::generatePartitionIdToSketches, runner.asImporter(),
+                    BulkImportSparkContext.creator(instanceProperties), GenerateSketchesDriver::generatePartitionIdToSketches,
+                    BulkImportPartitionsStrategies::forTable, runner.asImporter(),
                     tablePropertiesProvider, stateStoreProvider, tracker, commitSender,
                     Instant::now, () -> UUID.randomUUID().toString());
             driver.run(bulkImportJob, jobRunId, taskId);

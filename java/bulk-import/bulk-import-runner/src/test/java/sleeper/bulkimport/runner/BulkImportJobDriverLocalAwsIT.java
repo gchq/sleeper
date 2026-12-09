@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import sleeper.bulkimport.core.job.BulkImportJob;
 import sleeper.bulkimport.runner.common.HadoopSketchesStore;
 import sleeper.bulkimport.runner.dataframelocalsort.BulkImportDataframeLocalSortDriver;
+import sleeper.bulkimport.runner.partitions.BulkImportPartitionsStrategies;
 import sleeper.bulkimport.runner.sketches.GenerateSketchesDriver;
 import sleeper.configuration.properties.S3TableProperties;
 import sleeper.configuration.table.index.DynamoDBTableIndexCreator;
@@ -156,7 +157,8 @@ public class BulkImportJobDriverLocalAwsIT extends LocalAwsTestBase {
         StateStoreCommitRequestSender commitSender = new SqsFifoStateStoreCommitRequestSender(
                 instanceProperties, sqsClient, s3Client, TransactionSerDeProvider.from(tablePropertiesProvider));
         BulkImportJobDriver<BulkImportSparkContext> driver = new BulkImportJobDriver<>(
-                BulkImportSparkContext.creator(instanceProperties, sparkConf), GenerateSketchesDriver::generatePartitionIdToSketches, jobRunner().asImporter(),
+                BulkImportSparkContext.creator(instanceProperties, sparkConf), GenerateSketchesDriver::generatePartitionIdToSketches,
+                BulkImportPartitionsStrategies::forTable, jobRunner().asImporter(),
                 tablePropertiesProvider, stateStoreProvider(), jobTracker(), commitSender, Instant::now, supplyNumberedIdsWithPrefix("P"));
         driver.run(job, jobRunId, taskId);
     }

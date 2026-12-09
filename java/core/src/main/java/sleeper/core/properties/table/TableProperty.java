@@ -20,6 +20,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import sleeper.core.properties.PropertyGroup;
 import sleeper.core.properties.SleeperProperty;
 import sleeper.core.properties.SleeperPropertyIndex;
+import sleeper.core.properties.model.BulkImportPartitionsStrategyType;
 import sleeper.core.properties.model.CompressionCodec;
 import sleeper.core.properties.model.DataEngine;
 import sleeper.core.properties.model.DefaultAsyncCommitBehaviour;
@@ -75,6 +76,8 @@ import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_ADD_
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_ADD_TRANSACTION_MAX_RETRY_WAIT_CEILING_MS;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_BULK_IMPORT_FILES_COMMIT_ASYNC;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_BULK_IMPORT_MIN_LEAF_PARTITION_COUNT;
+import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET;
+import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_BULK_IMPORT_PARTITIONS_STRATEGY;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_BULK_IMPORT_PARTITION_SPLITTING_ATTEMPTS;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_COLUMN_INDEX_TRUNCATE_LENGTH;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_COMPACTION_JOB_ASYNC_BATCHING;
@@ -822,6 +825,27 @@ public interface TableProperty extends SleeperProperty, TablePropertyComputeValu
                     "minimum number of leaf partitions. This will be retried if another process splits the same " +
                     "partitions at the same time.")
             .defaultProperty(DEFAULT_BULK_IMPORT_PARTITION_SPLITTING_ATTEMPTS)
+            .propertyGroup(TablePropertyGroup.BULK_IMPORT).build();
+    TableProperty BULK_IMPORT_PARTITIONS_STRATEGY = Index.propertyBuilder("sleeper.table.bulk.import.partitions.strategy")
+            .description("The strategy a bulk import job uses to decide which partitions to write files to.\n" +
+                    "Valid values are: " + describeEnumValuesInLowerCase(BulkImportPartitionsStrategyType.class) + "\n" +
+                    "With \"leaf_partitions\", a file is written in each leaf partition that the job has data for. " +
+                    "With \"even_depth\", the job goes down the partition tree from the root one level at a time, " +
+                    "until a target number of partitions is reached, and writes to the partitions at that " +
+                    "depth. Any leaf partition above that depth is also written to. These partitions may be " +
+                    "higher up the partition tree than the leaf partitions. This avoids writing a large number of " +
+                    "small files when a job has little data compared to the number of leaf partitions.")
+            .defaultProperty(DEFAULT_BULK_IMPORT_PARTITIONS_STRATEGY)
+            .propertyGroup(TablePropertyGroup.BULK_IMPORT).build();
+    TableProperty BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET = Index.propertyBuilder("sleeper.table.bulk.import.partitions.even.depth.target")
+            .description("Specifies the target number of partitions that a bulk import job will write files to. " +
+                    "This is only used when the bulk import partitions strategy is \"even_depth\". The " +
+                    "partitions are chosen by starting at the root of the partition tree and descending one whole " +
+                    "level at a time, until the number of partitions reaches this target.\n" +
+                    "This is a target, not a limit. A level of the tree is never partly descended, so the job may " +
+                    "write to more partitions than this, up to almost twice as many. It will write to fewer if " +
+                    "the table has fewer leaf partitions.")
+            .defaultProperty(DEFAULT_BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET)
             .propertyGroup(TablePropertyGroup.BULK_IMPORT).build();
     TableProperty BULK_IMPORT_FILES_COMMIT_ASYNC = Index.propertyBuilder("sleeper.table.bulk.import.job.files.commit.async")
             .defaultPropertyWithBehaviour(DEFAULT_BULK_IMPORT_FILES_COMMIT_ASYNC, DefaultAsyncCommitBehaviour::computeAsyncCommitForUpdate)

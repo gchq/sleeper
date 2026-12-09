@@ -23,6 +23,14 @@ public interface BulkImportContext<C extends BulkImportContext<C>> extends AutoC
 
     C withPartitions(List<Partition> partitions);
 
+    /**
+     * Retrieves the partitions that the bulk import job will use. The job will write a file in each leaf partition
+     * that it has data for.
+     *
+     * @return the partitions
+     */
+    List<Partition> getPartitions();
+
     void close();
 
 }
