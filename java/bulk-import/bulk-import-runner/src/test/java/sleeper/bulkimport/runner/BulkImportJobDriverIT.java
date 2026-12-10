@@ -440,6 +440,37 @@ class BulkImportJobDriverIT {
         assertThat(readRowsInPartitionTreeOrder()).isEqualTo(sorted(rows));
     }
 
+    @ParameterizedTest
+    @MethodSource("getStreamOfBulkImportJobRunners")
+    void shouldImportRowsWithByteOf128OrMoreInKeyToPartitionAboveSplitPoint(BulkImportJobRunner runner) throws Exception {
+        // Given
+        tableProperties.setSchema(getSchemaWithKeyType(new ByteArrayType()));
+        update(stateStore()).initialise(partitionTreeFromSplitPoints(List.of(new byte[]{60})));
+        Row row10 = byteArrayKeyRow(10, 1);
+        Row row30 = byteArrayKeyRow(30, 1);
+        Row row110 = byteArrayKeyRow(110, 1);
+        Row row130 = byteArrayKeyRow(130, 1);
+        Row row200 = byteArrayKeyRow(200, 1);
+        Row row250 = byteArrayKeyRow(250, 1);
+        writeRowsToFile(List.of(row250, row10, row130, row30, row200, row110), dataDir + "/import/a.parquet");
+
+        // When
+        BulkImportJob job = jobForTable().id("my-job")
+                .files(List.of(dataDir + "/import/a.parquet")).build();
+        runJob(runner, job);
+
+        // Then
+        assertThat(stateStore().getFileReferences())
+                .extracting(this::readRows)
+                .containsExactlyInAnyOrder(
+                        List.of(row10, row30),
+                        List.of(row110, row130, row200, row250));
+    }
+
+    private static Row byteArrayKeyRow(int firstByte, int secondByte) {
+        return row(new byte[]{(byte) firstByte, (byte) secondByte}, new byte[]{1}, "value-" + firstByte);
+    }
+
     private List<Row> readRowsInPartitionTreeOrder() {
         StateStore stateStore = stateStore();
         PartitionTree partitions = new PartitionTree(stateStore.getAllPartitions());
