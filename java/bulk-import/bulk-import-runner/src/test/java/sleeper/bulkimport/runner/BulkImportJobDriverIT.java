@@ -93,7 +93,7 @@ import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.BULK_I
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.DATA_BUCKET;
 import static sleeper.core.properties.instance.CommonProperty.FILE_SYSTEM;
 import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_MIN_LEAF_PARTITION_COUNT;
-import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET;
+import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET;
 import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_STRATEGY;
 import static sleeper.core.properties.table.TableProperty.PARTITION_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.table.TableProperty.TABLE_ID;
@@ -447,8 +447,8 @@ class BulkImportJobDriverIT {
     @MethodSource("getStreamOfBulkImportJobRunners")
     void shouldImportToPartitionsHigherUpTheTree(BulkImportJobRunner runner) throws Exception {
         // Given
-        tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "even_depth");
-        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 2);
+        tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "level_by_level");
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 2);
         tablePropertiesStore.save(tableProperties);
         List<Row> rows = getRows();
         writeRowsToFile(rows, dataDir + "/import/a.parquet");
@@ -476,8 +476,8 @@ class BulkImportJobDriverIT {
     @MethodSource("getStreamOfBulkImportJobRunners")
     void shouldImportToRootPartitionWhenTargetIsOnePartition(BulkImportJobRunner runner) throws Exception {
         // Given
-        tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "even_depth");
-        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 1);
+        tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "level_by_level");
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 1);
         tablePropertiesStore.save(tableProperties);
         List<Row> rows = getRows();
         writeRowsToFile(rows, dataDir + "/import/a.parquet");

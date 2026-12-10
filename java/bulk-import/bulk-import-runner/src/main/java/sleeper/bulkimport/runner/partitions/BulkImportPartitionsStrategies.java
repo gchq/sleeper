@@ -39,8 +39,8 @@ public class BulkImportPartitionsStrategies {
     public static <C extends BulkImportContext<C>> BulkImportPartitionsStrategy<C> forTable(TableProperties tableProperties) {
         BulkImportPartitionsStrategyType type = tableProperties.getEnumValue(BULK_IMPORT_PARTITIONS_STRATEGY, BulkImportPartitionsStrategyType.class);
         switch (type) {
-            case EVEN_DEPTH:
-                return new EvenDepthPartitionsStrategy<>();
+            case LEVEL_BY_LEVEL:
+                return new LevelByLevelPartitionsStrategy<>();
             case LEAF_PARTITIONS:
             default:
                 return new LeafPartitionsStrategy<>();

@@ -46,12 +46,12 @@ class BulkImportPartitionsStrategiesTest {
     }
 
     @Test
-    void shouldUseEvenDepthStrategyWhenSet() {
+    void shouldUseLevelByLevelStrategyWhenSet() {
         // Given
-        tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "even_depth");
+        tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "level_by_level");
 
         // When / Then
-        assertThat(strategy()).isInstanceOf(EvenDepthPartitionsStrategy.class);
+        assertThat(strategy()).isInstanceOf(LevelByLevelPartitionsStrategy.class);
     }
 
     private BulkImportPartitionsStrategy<FakeBulkImportContext> strategy() {

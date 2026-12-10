@@ -62,7 +62,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_FILES_COMMIT_ASYNC;
 import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_MIN_LEAF_PARTITION_COUNT;
-import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET;
+import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET;
 import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_STRATEGY;
 import static sleeper.core.properties.table.TableProperty.PARTITION_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.table.TableProperty.TABLE_ID;
@@ -406,8 +406,8 @@ class BulkImportJobDriverTest {
         @Test
         void shouldImportToPartitionsHigherUpTheTree() throws Exception {
             // Given
-            tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "even_depth");
-            tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 2);
+            tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "level_by_level");
+            tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 2);
             tableProperties.setSchema(createSchemaWithKey("key", new IntType()));
             PartitionTree partitions = new PartitionsBuilder(tableProperties)
                     .rootFirst("root")

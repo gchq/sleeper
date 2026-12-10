@@ -31,7 +31,7 @@ public enum BulkImportPartitionsStrategyType {
      * level at a time, until a target number of partitions is reached or passed. Files are written to the
      * partitions at that depth, which may not be leaves, and to any leaf partitions above that depth.
      */
-    EVEN_DEPTH;
+    LEVEL_BY_LEVEL;
 
     /**
      * Checks if the value is a valid bulk import partitions strategy.

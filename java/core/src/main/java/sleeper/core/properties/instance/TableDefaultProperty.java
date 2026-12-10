@@ -223,7 +223,7 @@ public interface TableDefaultProperty {
             .description("The strategy a bulk import job uses to decide which partitions to write files to.\n" +
                     "Valid values are: " + describeEnumValuesInLowerCase(BulkImportPartitionsStrategyType.class) + "\n" +
                     "With \"leaf_partitions\", a file is written in each leaf partition that the job has data for. " +
-                    "With \"even_depth\", the job goes down the partition tree from the root one level at a time, " +
+                    "With \"level_by_level\", the job goes down the partition tree from the root one level at a time, " +
                     "until a target number of partitions is reached, and writes to the partitions at that " +
                     "depth. Any leaf partition above that depth is also written to. These partitions may be " +
                     "higher up the partition tree than the leaf partitions. This avoids writing a large number of " +
@@ -231,9 +231,9 @@ public interface TableDefaultProperty {
             .defaultValue(BulkImportPartitionsStrategyType.LEAF_PARTITIONS.name().toLowerCase(Locale.ROOT))
             .validationPredicate(BulkImportPartitionsStrategyType::isValid)
             .propertyGroup(InstancePropertyGroup.TABLE_PROPERTY_DEFAULT).build();
-    UserDefinedInstanceProperty DEFAULT_BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET = Index.propertyBuilder("sleeper.default.table.bulk.import.partitions.even.depth.target")
+    UserDefinedInstanceProperty DEFAULT_BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET = Index.propertyBuilder("sleeper.default.table.bulk.import.partitions.level.by.level.target")
             .description("Specifies the target number of partitions that a bulk import job will write files to. " +
-                    "This is only used when the bulk import partitions strategy is \"even_depth\". The " +
+                    "This is only used when the bulk import partitions strategy is \"level_by_level\". The " +
                     "partitions are chosen by starting at the root of the partition tree and descending one whole " +
                     "level at a time, until the number of partitions reaches this target.\n" +
                     "This is a target, not a limit. A level of the tree is never partly descended, so the job may " +

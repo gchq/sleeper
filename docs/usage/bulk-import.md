@@ -1,5 +1,5 @@
 Bulk Import
-===========
+===========q
 
 Bulk importing data into a Sleeper table means importing data by using Apache Spark to run a MapReduce-like job to
 take a batch of data then partition, sort and write it out so that the resulting files can be added into a Sleeper
@@ -24,16 +24,16 @@ There are two different strategies for how a bulk import job chooses which parti
 strategy is the leaf partitions strategy which writes one file for each leaf partition. If the table has a large number
 of leaf partitions, and the import job is relatively small then each file that is written is small. This means that
 the bulk import job may take longer than expected due to the overhead of opening and closing lots of files. The
-even depth partition strategy avoids this problem by building a subtree of the partition tree in which the tree is
+level by level partition strategy avoids this problem by building a subtree of the partition tree in which the tree is
 traversed starting from the root, progressing down evenly until more than the desired number of partitions has been
 found. This strategy can be chosen by changing the value of the table property `sleeper.table.bulk.import.partitions.strategy`
-to `even_depth`, rather than the default of
+to `level_by_level`.
 
 By default a bulk import job writes one file in each leaf partition that it has data for. If a job has little data
 compared to the number of leaf partitions in the table, this results in a large number of small files. To avoid this,
 you can reduce the number of partitions a job writes to, by setting the table property
-`sleeper.table.bulk.import.partitions.strategy` to `even_depth`, and setting a target number of partitions in
-`sleeper.table.bulk.import.partitions.even.depth.target`. This strategy chooses partitions to ingest to by starting at the root of
+`sleeper.table.bulk.import.partitions.strategy` to `level_by_level`, and setting a target number of partitions in
+`sleeper.table.bulk.import.partitions.level.by.level.target`. This strategy chooses partitions to ingest to by starting at the root of
 the partition tree and descending one whole level at a time, until the number of partitions reaches the target. Note that
 the target is only a guide - the job may write to more partitions than the target. For example if the tree has 8 leaf
 partitions and the tree is evenly balanced and the target is 5 then the 8 leaf partitions will be used. This is to avoid

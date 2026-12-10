@@ -27,12 +27,12 @@ import sleeper.core.schema.type.IntType;
 import sleeper.core.testutils.printers.PartitionsPrinter;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET;
+import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET;
 import static sleeper.core.properties.testutils.InstancePropertiesTestHelper.createTestInstanceProperties;
 import static sleeper.core.properties.testutils.TablePropertiesTestHelper.createTestTableProperties;
 import static sleeper.core.schema.SchemaTestHelper.createSchemaWithKey;
 
-class EvenDepthPartitionsStrategyTest {
+class LevelByLevelPartitionsStrategyTest {
     private final InstanceProperties instanceProperties = createTestInstanceProperties();
     private final Schema schema = createSchemaWithKey("key", new IntType());
     private final TableProperties tableProperties = createTestTableProperties(instanceProperties, schema);
@@ -40,7 +40,7 @@ class EvenDepthPartitionsStrategyTest {
     @Test
     void shouldStopAtLevelWhereTargetIsReached() {
         // Given
-        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 2);
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 2);
 
         // When / Then
         assertThat(partitionsForImport(fourLeafTree()))
@@ -54,7 +54,7 @@ class EvenDepthPartitionsStrategyTest {
     @Test
     void shouldImportToRootWhenTargetIsOne() {
         // Given
-        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 1);
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 1);
 
         // When / Then
         assertThat(partitionsForImport(fourLeafTree()))
@@ -65,7 +65,7 @@ class EvenDepthPartitionsStrategyTest {
     @Test
     void shouldDescendWholeLevelWhenTargetFallsWithinIt() {
         // Given
-        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 3);
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 3);
         PartitionTree tree = new PartitionsBuilder(tableProperties)
                 .rootFirst("root")
                 .splitToNewChildren("root", "L", "R", 50)
@@ -86,7 +86,7 @@ class EvenDepthPartitionsStrategyTest {
     @Test
     void shouldKeepTreeWhenDescendingWholeLevelReachesAllLeafPartitions() {
         // Given
-        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 3);
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 3);
         PartitionTree tree = fourLeafTree();
 
         // When / Then
@@ -96,7 +96,7 @@ class EvenDepthPartitionsStrategyTest {
     @Test
     void shouldKeepTreeWhenTargetMatchesNumberOfLeafPartitions() {
         // Given
-        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 4);
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 4);
         PartitionTree tree = fourLeafTree();
 
         // When / Then
@@ -106,7 +106,7 @@ class EvenDepthPartitionsStrategyTest {
     @Test
     void shouldKeepTreeWhenTargetIsMoreThanNumberOfLeafPartitions() {
         // Given
-        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 10);
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 10);
         PartitionTree tree = fourLeafTree();
 
         // When / Then
@@ -116,7 +116,7 @@ class EvenDepthPartitionsStrategyTest {
     @Test
     void shouldStopAtLevelWhereTargetIsReachedInUnbalancedTree() {
         // Given
-        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 2);
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 2);
         PartitionTree tree = new PartitionsBuilder(tableProperties)
                 .rootFirst("root")
                 .splitToNewChildren("root", "L", "R", 50)
@@ -136,7 +136,7 @@ class EvenDepthPartitionsStrategyTest {
     @Test
     void shouldCountLeafPartitionsAboveTheLevelReachedInUnbalancedTree() {
         // Given
-        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET, 3);
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 3);
         PartitionTree tree = new PartitionsBuilder(tableProperties)
                 .rootFirst("root")
                 .splitToNewChildren("root", "L", "R", 50)
@@ -164,6 +164,6 @@ class EvenDepthPartitionsStrategyTest {
     }
 
     private PartitionTree partitionsForImport(PartitionTree tree) {
-        return new EvenDepthPartitionsStrategy<FakeBulkImportContext>().partitionsForImport(null, tableProperties, tree, null);
+        return new LevelByLevelPartitionsStrategy<FakeBulkImportContext>().partitionsForImport(null, tableProperties, tree, null);
     }
 }

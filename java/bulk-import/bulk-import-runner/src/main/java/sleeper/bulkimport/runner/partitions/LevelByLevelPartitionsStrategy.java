@@ -26,7 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET;
+import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET;
 
 /**
  * Identifies partitions to use for importing by traversing down the tree from the root expanding one level at a time
@@ -37,11 +37,11 @@ import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS
  *
  * @param <C> the type of the context of the bulk import job
  */
-public class EvenDepthPartitionsStrategy<C extends BulkImportContext<C>> implements BulkImportPartitionsStrategy<C> {
+public class LevelByLevelPartitionsStrategy<C extends BulkImportContext<C>> implements BulkImportPartitionsStrategy<C> {
 
     @Override
     public PartitionTree partitionsForImport(BulkImportJob job, TableProperties tableProperties, PartitionTree tree, C context) {
-        int target = tableProperties.getInt(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET);
+        int target = tableProperties.getInt(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET);
         Map<String, Partition> idToPartition = new LinkedHashMap<>();
         List<Partition> level = List.of(tree.getRootPartition());
         while (level.size() < target && hasNonLeafPartition(level)) {
