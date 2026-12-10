@@ -28,5 +28,4 @@ public interface StateStoreCommitterDriver {
     void pauseReceivingMessages();
 
     void resumeReceivingMessages();
-
 }
