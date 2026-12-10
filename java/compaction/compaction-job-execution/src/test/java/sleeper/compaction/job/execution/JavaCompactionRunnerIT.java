@@ -25,6 +25,7 @@ import sleeper.compaction.core.job.CompactionRunner;
 import sleeper.compaction.job.execution.testutils.CompactionRunnerTestBase;
 import sleeper.compaction.job.execution.testutils.CompactionRunnerTestData;
 import sleeper.core.partition.PartitionsBuilder;
+import sleeper.core.properties.model.IngestFileWritingStrategy;
 import sleeper.core.row.Row;
 import sleeper.core.schema.Field;
 import sleeper.core.schema.Schema;
@@ -35,8 +36,10 @@ import sleeper.core.schema.type.LongType;
 import sleeper.core.schema.type.MapType;
 import sleeper.core.schema.type.StringType;
 import sleeper.core.statestore.FileReference;
+import sleeper.core.statestore.testutils.FixedStateStoreProvider;
 import sleeper.core.tracker.job.run.RowsProcessed;
 import sleeper.core.util.ObjectFactory;
+import sleeper.ingest.runner.IngestFactory;
 import sleeper.sketches.testutils.SketchesDeciles;
 
 import java.time.Duration;
@@ -47,9 +50,12 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongConsumer;
 import java.util.stream.LongStream;
 
+import static java.nio.file.Files.createTempDirectory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.compaction.job.execution.testutils.CompactionRunnerTestUtils.assignJobIdToInputFiles;
 import static sleeper.compaction.job.execution.testutils.CompactionRunnerTestUtils.createSchemaWithTypesForKeyAndTwoValues;
+import static sleeper.core.properties.table.TableProperty.AGGREGATION_CONFIG;
+import static sleeper.core.properties.table.TableProperty.INGEST_FILE_WRITING_STRATEGY;
 import static sleeper.core.statestore.testutils.StateStoreUpdatesWrapper.update;
 
 class JavaCompactionRunnerIT extends CompactionRunnerTestBase {
@@ -276,6 +282,102 @@ class JavaCompactionRunnerIT extends CompactionRunnerTestBase {
             assertThat(getRowsProcessed(compactionJob)).isEqualTo(new RowsProcessed(200, 200));
             assertThat(CompactionRunnerTestData.readDataFile(schema, compactionJob.getOutputFile()))
                     .isEqualTo(CompactionRunnerTestData.combineSortedBySingleByteArrayKey(data1, data2));
+        }
+
+        @Test
+        void shouldMergeFilesSortedWithBytesOf128OrMoreInKey() throws Exception {
+            // Given
+            Schema schema = byteArrayKeySchema();
+            tableProperties.setSchema(schema);
+            update(stateStore).initialise(new PartitionsBuilder(schema).singlePartition("root").buildList());
+            FileReference file1 = ingestRowsGetFile(List.of(byteArrayKeyRow(200, 1, 1L), byteArrayKeyRow(10, 1, 1L)));
+            FileReference file2 = ingestRowsGetFile(List.of(byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(20, 1, 1L)));
+
+            CompactionJob compactionJob = compactionFactory().createCompactionJob(List.of(file1, file2), "root");
+            assignJobIdToInputFiles(stateStore, compactionJob);
+
+            // When
+            runTask(compactionJob);
+
+            // Then
+            assertThat(CompactionRunnerTestData.readDataFile(schema, file1)).containsExactly(byteArrayKeyRow(10, 1, 1L), byteArrayKeyRow(200, 1, 1L));
+            assertThat(CompactionRunnerTestData.readDataFile(schema, file2)).containsExactly(byteArrayKeyRow(20, 1, 1L), byteArrayKeyRow(130, 1, 1L));
+            assertThat(CompactionRunnerTestData.readDataFile(schema, compactionJob.getOutputFile())).containsExactly(
+                    byteArrayKeyRow(10, 1, 1L), byteArrayKeyRow(20, 1, 1L), byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(200, 1, 1L));
+        }
+
+        @Test
+        void shouldAggregateRowsWithSameKeyWhenFilesHaveBytesOf128OrMoreInKey() throws Exception {
+            // Given
+            Schema schema = byteArrayKeySchema();
+            tableProperties.setSchema(schema);
+            tableProperties.set(AGGREGATION_CONFIG, "sum(value)");
+            update(stateStore).initialise(new PartitionsBuilder(schema).singlePartition("root").buildList());
+            FileReference file1 = ingestRowsGetFile(List.of(byteArrayKeyRow(200, 1, 1L), byteArrayKeyRow(10, 1, 1L)));
+            FileReference file2 = ingestRowsGetFile(List.of(byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(10, 1, 1L)));
+
+            CompactionJob compactionJob = compactionFactory().createCompactionJob(List.of(file1, file2), "root");
+            assignJobIdToInputFiles(stateStore, compactionJob);
+
+            // When
+            runTask(compactionJob);
+
+            // Then
+            assertThat(CompactionRunnerTestData.readDataFile(schema, compactionJob.getOutputFile())).containsExactly(
+                    byteArrayKeyRow(10, 1, 2L), byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(200, 1, 1L));
+        }
+
+        @Test
+        void shouldKeepRowsWithBytesOf128OrMoreInKeyWhenCompactingFilesWrittenForEachPartition() throws Exception {
+            // Given
+            Schema schema = byteArrayKeySchema();
+            tableProperties.setSchema(schema);
+            tableProperties.setEnum(INGEST_FILE_WRITING_STRATEGY, IngestFileWritingStrategy.ONE_FILE_PER_LEAF);
+            update(stateStore).initialise(new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", new byte[]{60})
+                    .buildList());
+            List<Row> rows = List.of(byteArrayKeyRow(10, 1, 1L), byteArrayKeyRow(30, 1, 1L), byteArrayKeyRow(110, 1, 1L),
+                    byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(200, 1, 1L), byteArrayKeyRow(250, 1, 1L));
+            ingestRows(rows);
+            ingestRows(rows);
+            CompactionJob leftJob = compactionFactory().createCompactionJob(stateStore.getFileReferences().stream()
+                    .filter(file -> file.getPartitionId().equals("L")).toList(), "L");
+            CompactionJob rightJob = compactionFactory().createCompactionJob(stateStore.getFileReferences().stream()
+                    .filter(file -> file.getPartitionId().equals("R")).toList(), "R");
+            assignJobIdToInputFiles(stateStore, leftJob);
+            assignJobIdToInputFiles(stateStore, rightJob);
+
+            // When
+            runTask(leftJob);
+            runTask(rightJob);
+
+            // Then
+            assertThat(CompactionRunnerTestData.readDataFile(schema, leftJob.getOutputFile())).containsExactly(
+                    byteArrayKeyRow(10, 1, 1L), byteArrayKeyRow(10, 1, 1L), byteArrayKeyRow(30, 1, 1L), byteArrayKeyRow(30, 1, 1L));
+            assertThat(CompactionRunnerTestData.readDataFile(schema, rightJob.getOutputFile())).containsExactly(
+                    byteArrayKeyRow(110, 1, 1L), byteArrayKeyRow(110, 1, 1L), byteArrayKeyRow(130, 1, 1L), byteArrayKeyRow(130, 1, 1L),
+                    byteArrayKeyRow(200, 1, 1L), byteArrayKeyRow(200, 1, 1L), byteArrayKeyRow(250, 1, 1L), byteArrayKeyRow(250, 1, 1L));
+        }
+
+        private Schema byteArrayKeySchema() {
+            return Schema.builder()
+                    .rowKeyFields(new Field("key", new ByteArrayType()))
+                    .valueFields(new Field("value", new LongType()))
+                    .build();
+        }
+
+        private Row byteArrayKeyRow(int firstByte, int secondByte, long value) {
+            return new Row(Map.of("key", new byte[]{(byte) firstByte, (byte) secondByte}, "value", value));
+        }
+
+        private void ingestRows(List<Row> rows) throws Exception {
+            IngestFactory.builder()
+                    .objectFactory(ObjectFactory.noUserJars())
+                    .localDir(createTempDirectory(tempDir, null).toString())
+                    .stateStoreProvider(FixedStateStoreProvider.singleTable(tableProperties, stateStore))
+                    .instanceProperties(instanceProperties)
+                    .build().ingestFromRowIterator(tableProperties, rows.iterator());
         }
     }
 

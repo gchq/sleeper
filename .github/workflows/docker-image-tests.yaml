@@ -12,6 +12,7 @@ jobs:
       imageName: compaction-job-execution
       testClassNames: CompactionTaskDockerImageST
       dockerOptions: ${{ inputs.dockerOptions }}
+      mavenOptions: -Drust.aarch64.skip
   query-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
@@ -19,3 +20,4 @@ jobs:
       isLambda: true
       testClassNames: QueryLambdaDockerImageST
       dockerOptions: ${{ inputs.dockerOptions }}
+      mavenOptions: -Drust.aarch64.skip

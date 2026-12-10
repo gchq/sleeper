@@ -712,6 +712,40 @@ class IngestRowsIT extends IngestRowsTestBase {
                 .containsExactly(rowWithValue, rowWithNull);
     }
 
+    @Test
+    void shouldWriteRowsWithByteOf128OrMoreInKeyToPartitionAboveSplitPoint() throws Exception {
+        // Given
+        Field field = new Field("key", new ByteArrayType());
+        setSchema(schemaWithRowKeys(field));
+        StateStore stateStore = initialiseStateStore(new PartitionsBuilder(schema)
+                .rootFirst("root")
+                .splitToNewChildren("root", "L", "R", new byte[]{60})
+                .buildList());
+        Row row10 = byteArrayKeyRow(10, 1);
+        Row row30 = byteArrayKeyRow(30, 1);
+        Row row110 = byteArrayKeyRow(110, 1);
+        Row row130 = byteArrayKeyRow(130, 1);
+        Row row200 = byteArrayKeyRow(200, 1);
+        Row row250 = byteArrayKeyRow(250, 1);
+
+        // When
+        ingestRows(stateStore, List.of(row250, row10, row130, row30, row200, row110));
+
+        // Then
+        List<FileReference> fileReferences = stateStore.getFileReferences().stream()
+                .sorted(Comparator.comparing(FileReference::getPartitionId))
+                .collect(Collectors.toList());
+        assertThat(fileReferences).extracting(FileReference::getPartitionId).containsExactly("L", "R");
+        assertThat(readRowsFromParquetFile(fileReferences.get(0).getFilename(), schema))
+                .containsExactly(row10, row30);
+        assertThat(readRowsFromParquetFile(fileReferences.get(1).getFilename(), schema))
+                .containsExactly(row110, row130, row200, row250);
+    }
+
+    private static Row byteArrayKeyRow(int firstByte, int secondByte) {
+        return new Row(Map.of("key", new byte[]{(byte) firstByte, (byte) secondByte}, "value1", 1L, "value2", 2L));
+    }
+
     private StateStore initialiseStateStore(List<Partition> partitions) {
         return InMemoryTransactionLogStateStore
                 .createAndInitialiseWithPartitions(partitions, tableProperties, new InMemoryTransactionLogs());
