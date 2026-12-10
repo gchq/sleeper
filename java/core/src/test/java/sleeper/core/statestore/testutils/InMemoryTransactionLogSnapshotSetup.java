@@ -31,6 +31,8 @@ import sleeper.core.statestore.transactionlog.state.StateStorePartitions;
 import sleeper.core.statestore.transactionlog.transaction.FileReferenceTransaction;
 import sleeper.core.statestore.transactionlog.transaction.PartitionTransaction;
 
+import java.time.Instant;
+
 import static sleeper.core.statestore.FileReferenceTestData.DEFAULT_UPDATE_TIME;
 
 /**
@@ -106,10 +108,27 @@ public class InMemoryTransactionLogSnapshotSetup {
     public TransactionLogSnapshot createFilesSnapshot(long transactionNumber) throws StateStoreException {
         TransactionLogSnapshot snapshot = TransactionLogSnapshot.filesInitialState();
         snapshot = TransactionLogSnapshotCreator.createSnapshotIfChanged(
-                snapshot, filesLog, transactionBodyStore, FileReferenceTransaction.class, tableProperties)
+                snapshot, filesLog, transactionBodyStore, FileReferenceTransaction.class, tableProperties, Instant.MAX)
                 .orElse(snapshot);
         LOGGER.info("Created files snapshot: {}", snapshot);
         return new TransactionLogSnapshot((StateStoreFiles) snapshot.getState(), transactionNumber);
+    }
+
+    /**
+     * Create a snapshot of file references based on the state that was set, stopping reading transactions after the
+     * deadline. Unlike {@link #createFilesSnapshot(long)}, this keeps the transaction number the snapshot was made at.
+     *
+     * @param  deadline            the time after which to stop reading transactions
+     * @return                     the snapshot
+     * @throws StateStoreException if there are any failures updating the state from the log
+     */
+    public TransactionLogSnapshot createFilesSnapshotUntil(Instant deadline) throws StateStoreException {
+        TransactionLogSnapshot initialState = TransactionLogSnapshot.filesInitialState();
+        TransactionLogSnapshot snapshot = TransactionLogSnapshotCreator.createSnapshotIfChanged(
+                initialState, filesLog, transactionBodyStore, FileReferenceTransaction.class, tableProperties, deadline)
+                .orElse(initialState);
+        LOGGER.info("Created files snapshot: {}", snapshot);
+        return snapshot;
     }
 
     /**
@@ -123,7 +142,7 @@ public class InMemoryTransactionLogSnapshotSetup {
     public TransactionLogSnapshot createPartitionsSnapshot(long transactionNumber) throws StateStoreException {
         TransactionLogSnapshot snapshot = TransactionLogSnapshot.partitionsInitialState();
         snapshot = TransactionLogSnapshotCreator.createSnapshotIfChanged(
-                snapshot, partitionsLog, transactionBodyStore, PartitionTransaction.class, tableProperties)
+                snapshot, partitionsLog, transactionBodyStore, PartitionTransaction.class, tableProperties, Instant.MAX)
                 .orElse(snapshot);
         LOGGER.info("Created partitions snapshot: {}", snapshot);
         return new TransactionLogSnapshot((StateStorePartitions) snapshot.getState(), transactionNumber);

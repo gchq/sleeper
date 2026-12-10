@@ -24,6 +24,7 @@ import sleeper.core.statestore.transactionlog.log.TransactionBodyStore;
 import sleeper.core.statestore.transactionlog.log.TransactionLogStore;
 import sleeper.core.statestore.transactionlog.transaction.StateStoreTransaction;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -38,6 +39,7 @@ public class TransactionLogSnapshotCreator {
     /**
      * Creates a snapshot if there are new transactions in the log since the last snapshot. Seeks through the log
      * starting at the transaction the last snapshot was made against, and applies each transaction to the state.
+     * If the deadline passes, stops reading and creates a snapshot at the last transaction applied.
      * <p>
      * The state object held in the previous snapshot will be mutated and reused in the new snapshot object if one is
      * made.
@@ -48,6 +50,7 @@ public class TransactionLogSnapshotCreator {
      * @param  transactionBodyStore the store to read the body of large transactions
      * @param  transactionType      the type of transactions to read from the log
      * @param  tableProperties      the configuration of the Sleeper table the log is for
+     * @param  deadline             the time after which to stop reading transactions
      * @return                      the new snapshot, if there were updates since the last snapshot
      */
     public static <T> Optional<TransactionLogSnapshot> createSnapshotIfChanged(
@@ -55,9 +58,10 @@ public class TransactionLogSnapshotCreator {
             TransactionLogStore logStore,
             TransactionBodyStore transactionBodyStore,
             Class<? extends StateStoreTransaction<T>> transactionType,
-            TableProperties tableProperties) {
+            TableProperties tableProperties,
+            Instant deadline) {
         TransactionLogSnapshot newSnapshot = updateState(
-                lastSnapshot, transactionType, logStore, transactionBodyStore, tableProperties);
+                lastSnapshot, transactionType, logStore, transactionBodyStore, tableProperties, deadline);
         if (lastSnapshot.getTransactionNumber() >= newSnapshot.getTransactionNumber()) {
             LOGGER.info("No new {}s found after transaction number {}, skipping snapshot creation.",
                     transactionType.getSimpleName(),
@@ -76,7 +80,8 @@ public class TransactionLogSnapshotCreator {
             Class<? extends StateStoreTransaction<T>> transactionType,
             TransactionLogStore logStore,
             TransactionBodyStore transactionBodyStore,
-            TableProperties tableProperties) {
+            TableProperties tableProperties,
+            Instant deadline) {
         T state = lastSnapshot.getState();
         TransactionLogHead<T> head = TransactionLogHead.builder()
                 .transactionType(transactionType)
@@ -86,7 +91,7 @@ public class TransactionLogSnapshotCreator {
                 .state(state)
                 .tableProperties(tableProperties)
                 .build();
-        head.update();
+        head.updateUntil(deadline);
         return new TransactionLogSnapshot(state, head.getLastTransactionNumber());
     }
 }

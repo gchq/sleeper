@@ -30,6 +30,7 @@ import sleeper.core.statestore.transactionlog.snapshot.TransactionLogSnapshotCre
 import sleeper.core.statestore.transactionlog.transaction.FileReferenceTransaction;
 import sleeper.core.statestore.transactionlog.transaction.PartitionTransaction;
 import sleeper.core.statestore.transactionlog.transaction.TransactionSerDeProvider;
+import sleeper.core.util.LoggedDuration;
 import sleeper.statestore.StateStoreArrowFileReadStore;
 import sleeper.statestore.transactionlog.DuplicateSnapshotException;
 import sleeper.statestore.transactionlog.DynamoDBTransactionLogStore;
@@ -37,7 +38,10 @@ import sleeper.statestore.transactionlog.S3TransactionBodyStore;
 import sleeper.statestore.transactionlog.snapshots.DynamoDBTransactionLogSnapshotSaver.SnapshotMetadataSaver;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Optional;
+
+import static sleeper.core.properties.table.TableProperty.SNAPSHOT_CREATION_MAX_READ_SECS;
 
 /**
  * Creates a snapshot of the current state of a state store if it has changed since the previous snapshot.
@@ -97,22 +101,27 @@ public class DynamoDBTransactionLogSnapshotCreator {
      */
     public void createSnapshot() {
         LOGGER.info("Creating snapshot for table {}", tableProperties.getStatus());
+        Instant deadline = Instant.now().plusSeconds(tableProperties.getLong(SNAPSHOT_CREATION_MAX_READ_SECS));
         LatestSnapshots latestSnapshots = latestMetadataLoader.load();
         LOGGER.info("Found latest snapshots: {}", latestSnapshots);
-        updateFilesSnapshot(latestSnapshots);
-        updatePartitionsSnapshot(latestSnapshots);
+        updateFilesSnapshot(latestSnapshots, deadline);
+        updatePartitionsSnapshot(latestSnapshots, deadline);
     }
 
-    private void updateFilesSnapshot(LatestSnapshots latestSnapshots) {
+    private void updateFilesSnapshot(LatestSnapshots latestSnapshots, Instant deadline) {
+        Instant loadStartTime = Instant.now();
         TransactionLogSnapshot oldSnapshot = latestSnapshots.getFilesSnapshot()
                 .map(fileStore::loadSnapshot)
                 .orElseGet(TransactionLogSnapshot::filesInitialState);
+        LOGGER.info("Loaded files snapshot at transaction {} in {}",
+                oldSnapshot.getTransactionNumber(), LoggedDuration.withShortOutput(loadStartTime, Instant.now()));
         try {
             Optional<TransactionLogSnapshot> newSnapshot = TransactionLogSnapshotCreator.createSnapshotIfChanged(
-                    oldSnapshot, filesLogStore, transactionBodyStore, FileReferenceTransaction.class, tableProperties);
+                    oldSnapshot, filesLogStore, transactionBodyStore, FileReferenceTransaction.class, tableProperties, deadline);
             if (newSnapshot.isPresent()) {
+                Instant saveStartTime = Instant.now();
                 snapshotSaver.saveFilesSnapshot(newSnapshot.get());
-                LOGGER.info("Saved new files snapshot");
+                LOGGER.info("Saved new files snapshot in {}", LoggedDuration.withShortOutput(saveStartTime, Instant.now()));
             }
         } catch (DuplicateSnapshotException | IOException e) {
             LOGGER.error("Failed to create files snapshot for table {}", tableProperties.getStatus());
@@ -120,16 +129,20 @@ public class DynamoDBTransactionLogSnapshotCreator {
         }
     }
 
-    private void updatePartitionsSnapshot(LatestSnapshots latestSnapshots) {
+    private void updatePartitionsSnapshot(LatestSnapshots latestSnapshots, Instant deadline) {
+        Instant loadStartTime = Instant.now();
         TransactionLogSnapshot oldSnapshot = latestSnapshots.getPartitionsSnapshot()
                 .map(fileStore::loadSnapshot)
                 .orElseGet(TransactionLogSnapshot::partitionsInitialState);
+        LOGGER.info("Loaded partitions snapshot at transaction {} in {}",
+                oldSnapshot.getTransactionNumber(), LoggedDuration.withShortOutput(loadStartTime, Instant.now()));
         try {
             Optional<TransactionLogSnapshot> newSnapshot = TransactionLogSnapshotCreator.createSnapshotIfChanged(
-                    oldSnapshot, partitionsLogStore, transactionBodyStore, PartitionTransaction.class, tableProperties);
+                    oldSnapshot, partitionsLogStore, transactionBodyStore, PartitionTransaction.class, tableProperties, deadline);
             if (newSnapshot.isPresent()) {
+                Instant saveStartTime = Instant.now();
                 snapshotSaver.savePartitionsSnapshot(newSnapshot.get());
-                LOGGER.info("Saved new partitions snapshot");
+                LOGGER.info("Saved new partitions snapshot in {}", LoggedDuration.withShortOutput(saveStartTime, Instant.now()));
             }
         } catch (DuplicateSnapshotException | IOException e) {
             LOGGER.error("Failed to create partitions snapshot for table {}", tableProperties.getStatus());

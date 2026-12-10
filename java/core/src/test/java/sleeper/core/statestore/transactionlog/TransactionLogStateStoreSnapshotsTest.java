@@ -31,6 +31,8 @@ import sleeper.core.statestore.testutils.InMemoryTransactionLogSnapshotSetup;
 import sleeper.core.statestore.testutils.InMemoryTransactionLogSnapshotSetup.SetupStateStore;
 import sleeper.core.statestore.testutils.InMemoryTransactionLogSnapshots;
 import sleeper.core.statestore.testutils.InMemoryTransactionLogStateStoreTestBase;
+import sleeper.core.statestore.transactionlog.snapshot.TransactionLogSnapshot;
+import sleeper.core.statestore.transactionlog.state.StateStoreFiles;
 
 import java.time.Instant;
 import java.util.List;
@@ -324,6 +326,53 @@ public class TransactionLogStateStoreSnapshotsTest extends InMemoryTransactionLo
 
             // Then
             assertThat(stateStore.getFileReferences()).containsExactly(snapshotFile);
+        }
+    }
+
+    @Nested
+    @DisplayName("Stop reading transactions at a deadline when creating a snapshot")
+    class StopAtDeadline {
+
+        @Test
+        void shouldStopAfterFirstTransactionWhenDeadlineHasPassed() throws Exception {
+            // Given
+            FileReference file1 = fileFactory().rootFile("file-1.parquet", 100);
+            FileReference file2 = fileFactory().rootFile("file-2.parquet", 200);
+            FileReference file3 = fileFactory().rootFile("file-3.parquet", 300);
+            InMemoryTransactionLogSnapshotSetup snapshotSetup = setupSnapshotWithFreshState(tableProperties, stateStore -> {
+                update(stateStore).addFile(file1);
+                update(stateStore).addFile(file2);
+                update(stateStore).addFile(file3);
+            });
+
+            // When
+            TransactionLogSnapshot snapshot = snapshotSetup.createFilesSnapshotUntil(Instant.MIN);
+
+            // Then
+            StateStoreFiles files = snapshot.getState();
+            assertThat(snapshot.getTransactionNumber()).isEqualTo(1);
+            assertThat(files.references()).containsExactly(file1);
+        }
+
+        @Test
+        void shouldReadAllTransactionsWhenDeadlineHasNotPassed() throws Exception {
+            // Given
+            FileReference file1 = fileFactory().rootFile("file-1.parquet", 100);
+            FileReference file2 = fileFactory().rootFile("file-2.parquet", 200);
+            FileReference file3 = fileFactory().rootFile("file-3.parquet", 300);
+            InMemoryTransactionLogSnapshotSetup snapshotSetup = setupSnapshotWithFreshState(tableProperties, stateStore -> {
+                update(stateStore).addFile(file1);
+                update(stateStore).addFile(file2);
+                update(stateStore).addFile(file3);
+            });
+
+            // When
+            TransactionLogSnapshot snapshot = snapshotSetup.createFilesSnapshotUntil(Instant.MAX);
+
+            // Then
+            StateStoreFiles files = snapshot.getState();
+            assertThat(snapshot.getTransactionNumber()).isEqualTo(3);
+            assertThat(files.references()).containsExactlyInAnyOrder(file1, file2, file3);
         }
     }
 

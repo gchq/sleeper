@@ -171,6 +171,18 @@ public interface TableDefaultProperty {
             .defaultValue("" + TransactionLogStateStore.DEFAULT_MIN_TRANSACTIONS_AHEAD_TO_LOAD_SNAPSHOT)
             .validationPredicate(SleeperPropertyValueUtils::isNonNegativeInteger)
             .propertyGroup(InstancePropertyGroup.TABLE_PROPERTY_DEFAULT).build();
+    UserDefinedInstanceProperty DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS = Index.propertyBuilder("sleeper.default.table.statestore.transactionlog.snapshot.creation.max.read.seconds")
+            .description("The maximum number of seconds to spend creating a transaction log snapshot before we stop " +
+                    "reading transactions. If this time passes, the snapshot is created at the last transaction read, " +
+                    "and the next snapshot continues from there. This lets snapshot creation make progress when there " +
+                    "are too many transactions to read before the snapshot creation lambda times out. This should leave " +
+                    "enough time to write the snapshot within the timeout set in the instance property " +
+                    "`sleeper.statestore.snapshot.creation.lambda.timeout.seconds`. If the lambda handles more than " +
+                    "one table at once, as set in `sleeper.statestore.snapshot.creation.batch.size`, each table is " +
+                    "given this much time. This default can be overridden by a table property.")
+            .defaultValue("600")
+            .validationPredicate(SleeperPropertyValueUtils::isPositiveInteger)
+            .propertyGroup(InstancePropertyGroup.TABLE_PROPERTY_DEFAULT).build();
     UserDefinedInstanceProperty DEFAULT_TRANSACTION_LOG_SNAPSHOT_EXPIRY_IN_DAYS = Index.propertyBuilder("sleeper.default.table.statestore.transactionlog.snapshot.expiry.days")
             .description("The number of days that transaction log snapshots remain in the snapshot store before being deleted.")
             .defaultValue("2")
