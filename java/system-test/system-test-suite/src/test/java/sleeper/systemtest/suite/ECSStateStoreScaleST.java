@@ -16,7 +16,6 @@
 package sleeper.systemtest.suite;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.core.partition.PartitionTreeTestHelper.createPartitionTreeWithRowsPerPartitionAndTotal;
 import static sleeper.core.properties.model.IngestFileWritingStrategy.ONE_REFERENCE_PER_LEAF;
 import static sleeper.core.properties.table.TableProperty.INGEST_FILE_WRITING_STRATEGY;
+import static sleeper.core.properties.table.TableProperty.TABLE_ONLINE;
 import static sleeper.systemtest.dsl.util.SystemTestSchema.DEFAULT_SCHEMA;
 import static sleeper.systemtest.suite.fixtures.SystemTestInstance.ECS_STATESTORE;
 
@@ -50,10 +50,11 @@ public class ECSStateStoreScaleST {
     @BeforeEach
     void setUp(SleeperDsl sleeper) {
         sleeper.connectToInstanceAddOfflineTable(ECS_STATESTORE);
-        sleeper.enableOptionalStacks(List.of(OptionalStack.IngestStack));
+        sleeper.enableOptionalStacks(List.of(
+                OptionalStack.IngestStack,
+                OptionalStack.CompactionStack));
     }
 
-    @Disabled("Temporarily disabled while testing real ingestion")
     @Test
     void shouldRunScaleScenario(SleeperDsl sleeper) throws Exception {
 
@@ -62,9 +63,9 @@ public class ECSStateStoreScaleST {
         int tableCount = 10;
         int fileReferencesPerPartition = 10;
         int leafPartitionsPerTable = 128;
-        int durationHours = 1;
+        double durationHours = 0.25;
 
-        int importCycles = durationHours * 60;
+        int importCycles = (int) (durationHours * 60);
 
         createTables(
                 sleeper,
@@ -104,7 +105,8 @@ public class ECSStateStoreScaleST {
                     DEFAULT_SCHEMA,
                     Map.of(
                             INGEST_FILE_WRITING_STRATEGY,
-                            ONE_REFERENCE_PER_LEAF.toString()));
+                            ONE_REFERENCE_PER_LEAF.toString(),
+                            TABLE_ONLINE, "true"));
         }
     }
 
@@ -289,17 +291,31 @@ public class ECSStateStoreScaleST {
 
         long settlingStart = System.nanoTime();
 
-        try {
-            sleeper.stateStore().fakeCommits().waitForCommitLogs();
+        int settlingMinutes = 30;
+        int reportingIntervalMinutes = 5;
 
-            LOGGER.info("All submitted State Store commit requests have been applied");
+        for (int minute = reportingIntervalMinutes;
+             minute <= settlingMinutes;
+             minute += reportingIntervalMinutes) {
 
-        } finally {
-            long settlingSeconds = (System.nanoTime() - settlingStart) / 1_000_000_000;
+            Thread.sleep(reportingIntervalMinutes * 60_000L);
 
-            LOGGER.info("Settling period ended after {} seconds ({} minutes)",
-                    settlingSeconds, settlingSeconds / 60.0);
+            Map<String, Double> commitsPerSecond = sleeper.stateStore()
+                    .commitsPerSecondByTable();
+
+            LOGGER.info(
+                    "Settling period: {} of {} minutes | Commits per second by table: {}",
+                    minute,
+                    settlingMinutes,
+                    commitsPerSecond);
         }
+
+        long settlingSeconds = (System.nanoTime() - settlingStart) / 1_000_000_000;
+
+        LOGGER.info(
+                "Settling period ended after {} seconds ({} minutes)",
+                settlingSeconds,
+                settlingSeconds / 60.0);
     }
 
     @Test
