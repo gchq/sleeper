@@ -53,11 +53,11 @@ jobs:
             -Dexec.args="${{ inputs.chunkId }} github_actions_outputs ${{ github.workspace }}/.github/config/chunks.yaml" \
             >> $GITHUB_OUTPUT
       - name: Compile
-        run: ./mvnw --batch-mode clean install -am -pl ${{ steps.config.outputs.moduleList }} -Pquick,skipShade -Drust.skip=${{ inputs.skipRust }} -Drust.aarch64.skip=true -Dmaven.repo.local=${{ runner.temp }}/.m2/repository
+        run: ./mvnw --batch-mode clean install -am -pl ${{ steps.config.outputs.moduleList }} -Pquick,skipShade -Drust.skip=${{ inputs.skipRust }} -Drust.aarch64.skip -Dmaven.repo.local=${{ runner.temp }}/.m2/repository
         working-directory: ./java
       - name: Test
         id: test
-        run: ./mvnw --batch-mode --fail-at-end verify -pl ${{ steps.config.outputs.moduleList }} -Drust.skip=true -Dmaven.repo.local=${{ runner.temp }}/.m2/repository -e
+        run: ./mvnw --batch-mode --fail-at-end verify -pl ${{ steps.config.outputs.moduleList }} -Drust.skip -Dmaven.repo.local=${{ runner.temp }}/.m2/repository -e
         working-directory: ./java
       - name: Check native library version linking
         if: ${{ ! inputs.skipRust }}

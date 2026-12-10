@@ -4355,10 +4355,8 @@ dependencies = [
  "arrow",
  "async-trait",
  "aws-config",
- "aws-credential-types",
  "aws-types",
  "bytes",
- "chrono",
  "color-eyre",
  "cxx",
  "datafusion",
@@ -4369,7 +4367,6 @@ dependencies = [
  "object_store",
  "objectstore_ext",
  "query_sql",
- "regex",
  "rust_sketch",
  "tempfile",
  "test-log",
@@ -4386,7 +4383,6 @@ dependencies = [
 name = "sleeper_df"
 version = "0.39.1-SNAPSHOT"
 dependencies = [
- "aws-types",
  "cbindgen",
  "chrono",
  "color-eyre",

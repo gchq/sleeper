@@ -19,16 +19,15 @@ package sleeper.clients.report.compaction.job;
 import sleeper.clients.report.job.AverageRowRateReport;
 import sleeper.clients.report.job.StandardJobRunReporter;
 import sleeper.clients.report.job.query.JobQueryType;
+import sleeper.clients.util.tablewriter.AutoSizeTableWriter;
 import sleeper.clients.util.tablewriter.TableField;
 import sleeper.clients.util.tablewriter.TableFieldDefinition;
 import sleeper.clients.util.tablewriter.TableRow;
-import sleeper.clients.util.tablewriter.TableWriter;
 import sleeper.clients.util.tablewriter.TableWriterFactory;
 import sleeper.core.tracker.compaction.job.query.CompactionJobCommittedStatus;
 import sleeper.core.tracker.compaction.job.query.CompactionJobRun;
 import sleeper.core.tracker.compaction.job.query.CompactionJobStatus;
 import sleeper.core.tracker.compaction.job.query.CompactionJobStatusType;
-import sleeper.core.tracker.job.run.AverageRowRate;
 import sleeper.core.tracker.job.run.JobRunReport;
 import sleeper.core.util.DurationStatistics;
 
@@ -87,7 +86,7 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
         out.println("----------------------------");
         printSummary(jobStatusList, queryType);
         if (!queryType.equals(JobQueryType.DETAILED)) {
-            tableFactory.tableBuilder()
+            tableFactory.autoSizeTableBuilder()
                     .showFields(queryType != JobQueryType.UNFINISHED, finishedFields)
                     .itemsAndSplittingWriter(jobStatusList, this::writeJob)
                     .build().write(out);
@@ -101,22 +100,27 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
     }
 
     private void printSummary(List<CompactionJobStatus> jobStatusList, JobQueryType queryType) {
-        if (queryType == JobQueryType.RANGE) {
-            printRangeSummary(jobStatusList);
-        } else if (queryType == JobQueryType.DETAILED) {
+        if (queryType == JobQueryType.DETAILED) {
             printDetailedSummary(jobStatusList);
-        } else if (queryType == JobQueryType.UNFINISHED) {
-            printUnfinishedSummary(jobStatusList);
-        } else if (queryType == JobQueryType.ALL) {
-            printAllSummary(jobStatusList);
+        } else {
+            printSummary(CompactionJobStatusReportSummary.from(jobStatusList), queryType);
         }
     }
 
-    private void printRangeSummary(List<CompactionJobStatus> jobStatusList) {
-        out.printf("Total jobs in defined range: %d%n",
-                jobStatusList.size());
-        printStatusCounts(jobStatusList);
-        printRateAndDelayStatistics(jobStatusList);
+    private void printSummary(CompactionJobStatusReportSummary summary, JobQueryType queryType) {
+        if (queryType == JobQueryType.RANGE) {
+            printRangeSummary(summary);
+        } else if (queryType == JobQueryType.UNFINISHED) {
+            printUnfinishedSummary(summary);
+        } else if (queryType == JobQueryType.ALL) {
+            printAllSummary(summary);
+        }
+    }
+
+    private void printRangeSummary(CompactionJobStatusReportSummary summary) {
+        out.printf("Total jobs in defined range: %d%n", summary.getTotalJobs());
+        printStatusCounts(summary);
+        printRateAndDelayStatistics(summary);
     }
 
     private void printDetailedSummary(List<CompactionJobStatus> jobStatusList) {
@@ -155,46 +159,41 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
         }
     }
 
-    private void printUnfinishedSummary(List<CompactionJobStatus> jobStatusList) {
-        out.printf("Total unfinished jobs: %d%n", jobStatusList.size());
-        printUnfinishedStatusCounts(jobStatusList);
+    private void printUnfinishedSummary(CompactionJobStatusReportSummary summary) {
+        out.printf("Total unfinished jobs: %d%n", summary.getTotalJobs());
+        printUnfinishedStatusCounts(summary);
     }
 
-    private void printAllSummary(List<CompactionJobStatus> jobStatusList) {
-        out.printf("Total jobs: %d%n", jobStatusList.size());
-        printStatusCounts(jobStatusList);
-        printRateAndDelayStatistics(jobStatusList);
+    private void printAllSummary(CompactionJobStatusReportSummary summary) {
+        out.printf("Total jobs: %d%n", summary.getTotalJobs());
+        printStatusCounts(summary);
+        printRateAndDelayStatistics(summary);
     }
 
-    private void printStatusCounts(List<CompactionJobStatus> jobStatusList) {
-        printUnfinishedStatusCounts(jobStatusList);
-        out.printf("Jobs finished successfully: %d%n", jobStatusList.stream().filter(CompactionJobStatus::isAnyRunSuccessful).count());
-        out.printf("Jobs finished successfully with more than one run: %d%n", jobStatusList.stream().filter(CompactionJobStatus::isMultipleRunsAndAnySuccessful).count());
+    private void printStatusCounts(CompactionJobStatusReportSummary summary) {
+        printUnfinishedStatusCounts(summary);
+        out.printf("Jobs finished successfully: %d%n", summary.getJobsFinishedSuccessfully());
+        out.printf("Jobs finished successfully with more than one run: %d%n", summary.getJobsFinishedSuccessfullyWithMultipleRuns());
     }
 
-    private void printUnfinishedStatusCounts(List<CompactionJobStatus> jobStatusList) {
-        out.printf("Jobs not yet started: %d%n", jobStatusList.stream().filter(job -> !job.isStarted()).count());
-        out.printf("Jobs in an unfinished run: %d%n", jobStatusList.stream().filter(CompactionJobStatus::isAnyRunUnfinished).count());
-        out.printf("Jobs in an unfinished run after a failed run: %d%n", jobStatusList.stream().filter(CompactionJobStatus::isAnyRunUnfinishedAndARunFailed).count());
-        out.printf("Failed jobs (may be retried): %d%n", jobStatusList.stream().filter(CompactionJobStatus::isAwaitingRetry).count());
-        out.printf("Runs in progress: %d%n", jobStatusList.stream().mapToInt(CompactionJobStatus::getRunsInProgress).sum());
-        out.printf("Runs awaiting commit: %d%n", jobStatusList.stream().mapToInt(CompactionJobStatus::getRunsAwaitingCommit).sum());
+    private void printUnfinishedStatusCounts(CompactionJobStatusReportSummary summary) {
+        out.printf("Jobs not yet started: %d%n", summary.getJobsNotStarted());
+        out.printf("Jobs in an unfinished run: %d%n", summary.getJobsInUnfinishedRun());
+        out.printf("Jobs in an unfinished run after a failed run: %d%n", summary.getJobsInUnfinishedRunAfterFailedRun());
+        out.printf("Failed jobs (may be retried): %d%n", summary.getJobsAwaitingRetry());
+        out.printf("Runs in progress: %d%n", summary.getRunsInProgress());
+        out.printf("Runs awaiting commit: %d%n", summary.getRunsAwaitingCommit());
     }
 
-    private void printRateAndDelayStatistics(List<CompactionJobStatus> jobs) {
-        AverageRowRateReport.printf("Average compaction rate: %s%n", rowRate(jobs), out);
+    private void printRateAndDelayStatistics(CompactionJobStatusReportSummary summary) {
+        AverageRowRateReport.printf("Average compaction rate: %s%n", summary.getRowRate(), out);
         out.println("Statistics for delay between finish and commit time:");
-        out.println("  " + CompactionJobStatus.computeStatisticsOfDelayBetweenFinishAndCommit(jobs)
+        out.println("  " + summary.getDelayBetweenFinishAndCommit()
                 .map(DurationStatistics::toString)
                 .orElse("no jobs committed"));
     }
 
-    private static AverageRowRate rowRate(List<CompactionJobStatus> jobs) {
-        return AverageRowRate.of(jobs.stream()
-                .flatMap(job -> job.getRunsLatestFirst().stream()));
-    }
-
-    private void writeJob(CompactionJobStatus job, TableWriter.Builder table) {
+    private void writeJob(CompactionJobStatus job, AutoSizeTableWriter.Builder table) {
         if (job.getRunsLatestFirst().isEmpty()) {
             table.row(row -> {
                 row.value(stateField, job.getFurthestStatusType());
