@@ -22,10 +22,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import sleeper.core.partition.PartitionTree;
+import sleeper.core.properties.model.OptionalStack;
 import sleeper.core.statestore.FileReference;
 import sleeper.systemtest.dsl.SleeperDsl;
 import sleeper.systemtest.suite.testutil.SystemTest;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -48,6 +50,7 @@ public class ECSStateStoreScaleST {
     @BeforeEach
     void setUp(SleeperDsl sleeper) {
         sleeper.connectToInstanceAddOfflineTable(ECS_STATESTORE);
+        sleeper.enableOptionalStacks(List.of(OptionalStack.IngestStack));
     }
 
     @Disabled("Temporarily disabled while testing real ingestion")
