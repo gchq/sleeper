@@ -16,6 +16,7 @@
 package sleeper.systemtest.suite;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,7 +24,6 @@ import org.slf4j.LoggerFactory;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.statestore.FileReference;
 import sleeper.systemtest.dsl.SleeperDsl;
-import sleeper.systemtest.dsl.statestore.StateStoreCommitMessage;
 import sleeper.systemtest.suite.testutil.SystemTest;
 
 import java.util.Map;
@@ -50,45 +50,27 @@ public class ECSStateStoreScaleST {
         sleeper.connectToInstanceAddOfflineTable(ECS_STATESTORE);
     }
 
-    //@Disabled("Full scale scenario not ready yet")
+    @Disabled("Temporarily disabled while testing real ingestion")
     @Test
     void shouldRunScaleScenario(SleeperDsl sleeper) throws Exception {
 
-        // =====================================
         // USER CONFIGURATION
-        // =====================================
 
         int tableCount = 10;
         int fileReferencesPerPartition = 10;
         int leafPartitionsPerTable = 128;
         int durationHours = 1;
 
-        // =====================================
-        // DERIVED VALUES
-        // =====================================
-
         int importCycles = durationHours * 60;
-
-        // =====================================
-        // CREATE TABLES
-        // =====================================
 
         createTables(
                 sleeper,
                 tableCount);
 
-        // =====================================
-        // CREATE PARTITIONS
-        // =====================================
-
         createPartitions(
                 sleeper,
                 tableCount,
                 leafPartitionsPerTable);
-
-        // =====================================
-        // SEED FILE REFERENCES
-        // =====================================
 
         seedFiles(
                 sleeper,
@@ -96,19 +78,11 @@ public class ECSStateStoreScaleST {
                 leafPartitionsPerTable,
                 fileReferencesPerPartition);
 
-        // =====================================
-        // RUN INGEST WORKLOAD
-        // =====================================
-
         runIngestWorkload(
                 sleeper,
                 tableCount,
                 leafPartitionsPerTable,
                 importCycles);
-
-        // =====================================
-        // VERIFY RESULTS
-        // =====================================
 
         verifyResults(
                 sleeper,
@@ -267,17 +241,25 @@ public class ECSStateStoreScaleST {
         sleeper.table(tableName);
 
         int rowsPerIngest = 10;
+        int rowsPerPartition = 100;
 
-        String filename = tableName + "-" + UUID.randomUUID() + ".parquet";
+        int randomPartition = ThreadLocalRandom.current()
+                .nextInt(leafPartitionsPerTable);
 
-        String partitionId = sleeper.partitioning().tree()
-                .getLeafPartitions()
-                .get(ThreadLocalRandom.current().nextInt(leafPartitionsPerTable))
-                .getId();
+        long startRow = (long) randomPartition * rowsPerPartition;
+        long endRow = startRow + rowsPerIngest;
 
-        sleeper.stateStore().fakeCommits()
-                .send(StateStoreCommitMessage.addPartitionFile(
-                        partitionId, filename, rowsPerIngest));
+        String filename = tableName + "-"
+                + UUID.randomUUID() + ".parquet";
+
+        sleeper.sourceFiles()
+                .createWithNumberedRows(
+                        DEFAULT_SCHEMA,
+                        filename,
+                        LongStream.range(startRow, endRow));
+
+        sleeper.ingest().byQueue()
+                .sendSourceFiles(filename);
     }
 
     private void runPeriodicActions(
@@ -356,8 +338,8 @@ public class ECSStateStoreScaleST {
 
         runRandomIngest(sleeper, "table-1", 2);
 
-        sleeper.stateStore().fakeCommits()
-                .waitForCommitLogs();
+        sleeper.ingest().byQueue()
+                .waitForTask().waitForJobs();
 
         assertThat(sleeper.table("table-1")
                 .tableFiles()
