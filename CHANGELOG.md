@@ -8,7 +8,7 @@ available [here](docs/development/roadmap.md).
 
 ## Version 0.39.1
 
-### 9th December 2026
+### 11th December 2026
 
 *Note: this may be a breaking change if you have a table with a byte array row key containing bytes of 0x80 or above,
 see below under Bugfixes.*
@@ -49,6 +49,7 @@ State store:
 Build:
 - Added a Maven wrapper. The Java build can now be run with `./mvnw` in the `java` directory, without installing Maven.
 - Upgraded DataFusion to version 56.
+- Enabled link time optimisation for Rust code. This should result in faster, cheaper data operations with DataFusion.
 
 Bugfixes:
 - The AWS SDK now retries failed requests as many times as before 0.39.0. The upgrade to the AWS SDK in 0.39.0 lowered
