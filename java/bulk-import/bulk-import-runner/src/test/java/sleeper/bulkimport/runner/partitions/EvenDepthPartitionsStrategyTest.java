@@ -164,6 +164,6 @@ class EvenDepthPartitionsStrategyTest {
     }
 
     private PartitionTree partitionsForImport(PartitionTree tree) {
-        return new EvenDepthPartitionsStrategy<FakeBulkImportContext>().partitionsForImport(tableProperties, tree, null);
+        return new EvenDepthPartitionsStrategy<FakeBulkImportContext>().partitionsForImport(null, tableProperties, tree, null);
     }
 }

@@ -463,7 +463,7 @@ class BulkImportJobDriverTest {
                     .splitToNewChildren("root", "P1", "P2", 50)
                     .buildTree();
             List<PartitionTree> treesSeenByStrategy = new ArrayList<>();
-            BulkImportPartitionsStrategy<FakeBulkImportContext> strategy = (properties, tree, context) -> {
+            BulkImportPartitionsStrategy<FakeBulkImportContext> strategy = (job, properties, tree, context) -> {
                 treesSeenByStrategy.add(tree);
                 return tree;
             };
@@ -477,6 +477,28 @@ class BulkImportJobDriverTest {
             assertThat(treesSeenByStrategy)
                     .withRepresentation(PartitionsPrinter.representation(tableProperties))
                     .containsExactly(partitionsAfter);
+        }
+
+        @Test
+        void shouldGiveJobToStrategy() throws Exception {
+            // Given
+            BulkImportJob job = singleFileImportJob();
+            List<BulkImportJob> jobsSeenByStrategy = new ArrayList<>();
+            List<FakeBulkImportContext> contextsSeenByStrategy = new ArrayList<>();
+            BulkImportPartitionsStrategy<FakeBulkImportContext> strategy = (strategyJob, properties, tree, context) -> {
+                jobsSeenByStrategy.add(strategyJob);
+                contextsSeenByStrategy.add(context);
+                return tree;
+            };
+
+            // When
+            runJob(job, "test-run", "test-task", Instant.parse("2023-04-06T12:30:01Z"), driver(
+                    successfulWithOutput(List.of()), strategy,
+                    startAndFinishTime(Instant.parse("2023-04-06T12:40:01Z"), Instant.parse("2023-04-06T12:41:01Z"))));
+
+            // Then
+            assertThat(jobsSeenByStrategy).containsExactly(job);
+            assertThat(contextsSeenByStrategy).extracting(FakeBulkImportContext::job).containsExactly(job);
         }
     }
 

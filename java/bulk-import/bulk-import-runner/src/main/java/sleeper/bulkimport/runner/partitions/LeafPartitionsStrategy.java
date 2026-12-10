@@ -15,6 +15,7 @@
  */
 package sleeper.bulkimport.runner.partitions;
 
+import sleeper.bulkimport.core.job.BulkImportJob;
 import sleeper.bulkimport.runner.BulkImportContext;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.properties.table.TableProperties;
@@ -27,7 +28,7 @@ import sleeper.core.properties.table.TableProperties;
 public class LeafPartitionsStrategy<C extends BulkImportContext<C>> implements BulkImportPartitionsStrategy<C> {
 
     @Override
-    public PartitionTree partitionsForImport(TableProperties tableProperties, PartitionTree tree, C context) {
+    public PartitionTree partitionsForImport(BulkImportJob job, TableProperties tableProperties, PartitionTree tree, C context) {
         return tree;
     }
 

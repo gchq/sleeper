@@ -151,7 +151,7 @@ public class BulkImportJobDriver<C extends BulkImportContext<C>> {
                         .fileCount(job.getFiles().size())
                         .build());
 
-                C contextForImport = choosePartitionsForImport(tableProperties, contextAfterSplit);
+                C contextForImport = choosePartitionsForImport(job, tableProperties, contextAfterSplit);
 
                 LOGGER.info("Running bulk import job with id {}", job.getId());
                 List<FileReference> fileReferences = bulkImporter.createFileReferences(contextForImport);
@@ -168,10 +168,10 @@ public class BulkImportJobDriver<C extends BulkImportContext<C>> {
         }
     }
 
-    private C choosePartitionsForImport(TableProperties tableProperties, C context) {
+    private C choosePartitionsForImport(BulkImportJob job, TableProperties tableProperties, C context) {
         BulkImportPartitionsStrategy<C> strategy = partitionsStrategyProvider.apply(tableProperties);
         PartitionTree tableTree = new PartitionTree(context.getPartitions());
-        PartitionTree importTree = strategy.partitionsForImport(tableProperties, tableTree, context);
+        PartitionTree importTree = strategy.partitionsForImport(job, tableProperties, tableTree, context);
         int tableLeafPartitions = tableTree.getLeafPartitions().size();
         int importLeafPartitions = importTree.getLeafPartitions().size();
         if (importTree.equals(tableTree)) {

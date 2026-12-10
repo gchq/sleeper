@@ -15,6 +15,7 @@
  */
 package sleeper.bulkimport.runner.partitions;
 
+import sleeper.bulkimport.core.job.BulkImportJob;
 import sleeper.bulkimport.runner.BulkImportContext;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.properties.table.TableProperties;
@@ -32,12 +33,15 @@ public interface BulkImportPartitionsStrategy<C extends BulkImportContext<C>> {
     /**
      * Chooses the partition tree to use for a bulk import job. Every partition in the returned tree must have the same
      * ID and cover the same region as a partition in the Sleeper table.
+     * <p>
+     * A strategy may use information from the job to make this choice, for example by sampling its input files.
      *
+     * @param  job             the bulk import job
      * @param  tableProperties the properties of the Sleeper table
      * @param  tree            the partition tree of the Sleeper table
-     * @param  context         the context of the bulk import job, including its input data
+     * @param  context         the context of the bulk import job
      * @return                 the partition tree to use for the bulk import job
      */
-    PartitionTree partitionsForImport(TableProperties tableProperties, PartitionTree tree, C context);
+    PartitionTree partitionsForImport(BulkImportJob job, TableProperties tableProperties, PartitionTree tree, C context);
 
 }

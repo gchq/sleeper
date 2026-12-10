@@ -15,6 +15,7 @@
  */
 package sleeper.bulkimport.runner.partitions;
 
+import sleeper.bulkimport.core.job.BulkImportJob;
 import sleeper.bulkimport.runner.BulkImportContext;
 import sleeper.core.partition.Partition;
 import sleeper.core.partition.PartitionTree;
@@ -39,7 +40,7 @@ import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS
 public class EvenDepthPartitionsStrategy<C extends BulkImportContext<C>> implements BulkImportPartitionsStrategy<C> {
 
     @Override
-    public PartitionTree partitionsForImport(TableProperties tableProperties, PartitionTree tree, C context) {
+    public PartitionTree partitionsForImport(BulkImportJob job, TableProperties tableProperties, PartitionTree tree, C context) {
         int target = tableProperties.getInt(BULK_IMPORT_PARTITIONS_EVEN_DEPTH_TARGET);
         Map<String, Partition> idToPartition = new LinkedHashMap<>();
         List<Partition> level = List.of(tree.getRootPartition());
