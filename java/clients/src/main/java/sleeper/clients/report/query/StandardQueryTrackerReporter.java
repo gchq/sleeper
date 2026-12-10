@@ -95,12 +95,12 @@ public class StandardQueryTrackerReporter implements QueryTrackerReporter {
         printSummary(queryType, queries, subQueries);
         out.println();
         out.println("Queries:");
-        queriesTableFactory.tableBuilder().itemsAndWriter(queries, this::writeQueryFields)
+        queriesTableFactory.autoSizeTableBuilder().itemsAndWriter(queries, this::writeQueryFields)
                 .showField(anyHasError(queries), queryErrorMessage)
                 .build().write(out);
         out.println();
         out.println("Subqueries:");
-        subQueriesTableFactory.tableBuilder().itemsAndWriter(subQueries, this::writeSubQueryFields)
+        subQueriesTableFactory.autoSizeTableBuilder().itemsAndWriter(subQueries, this::writeSubQueryFields)
                 .showField(anyHasError(subQueries), subQueryErrorMessage)
                 .build().write(out);
     }
