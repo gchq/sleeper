@@ -27,6 +27,7 @@ import sleeper.bulkimport.runner.partitions.BulkImportPartitionsStrategy;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.partition.PartitionsBuilder;
 import sleeper.core.properties.instance.InstanceProperties;
+import sleeper.core.properties.model.BulkImportPartitionsStrategyType;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.testutils.FixedTablePropertiesProvider;
 import sleeper.core.row.Row;
@@ -406,7 +407,7 @@ class BulkImportJobDriverTest {
         @Test
         void shouldImportToPartitionsHigherUpTheTree() throws Exception {
             // Given
-            tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "level_by_level");
+            tableProperties.setEnum(BULK_IMPORT_PARTITIONS_STRATEGY, BulkImportPartitionsStrategyType.LEVEL_BY_LEVEL);
             tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 2);
             tableProperties.setSchema(createSchemaWithKey("key", new IntType()));
             PartitionTree partitions = new PartitionsBuilder(tableProperties)
@@ -475,6 +476,10 @@ class BulkImportJobDriverTest {
 
             // Then
             assertThat(treesSeenByStrategy)
+                    .withRepresentation(PartitionsPrinter.representation(tableProperties))
+                    .containsExactly(partitionsAfter);
+            assertThat(jobContextsImported)
+                    .extracting(context -> new PartitionTree(context.partitions()))
                     .withRepresentation(PartitionsPrinter.representation(tableProperties))
                     .containsExactly(partitionsAfter);
         }

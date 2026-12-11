@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import sleeper.bulkimport.runner.FakeBulkImportContext;
 import sleeper.core.properties.instance.InstanceProperties;
+import sleeper.core.properties.model.BulkImportPartitionsStrategyType;
 import sleeper.core.properties.table.TableProperties;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +40,7 @@ class BulkImportPartitionsStrategiesTest {
     @Test
     void shouldImportToLeafPartitionsWhenSet() {
         // Given
-        tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "leaf_partitions");
+        tableProperties.setEnum(BULK_IMPORT_PARTITIONS_STRATEGY, BulkImportPartitionsStrategyType.LEAF_PARTITIONS);
 
         // When / Then
         assertThat(strategy()).isInstanceOf(LeafPartitionsStrategy.class);
@@ -48,7 +49,7 @@ class BulkImportPartitionsStrategiesTest {
     @Test
     void shouldUseLevelByLevelStrategyWhenSet() {
         // Given
-        tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "level_by_level");
+        tableProperties.setEnum(BULK_IMPORT_PARTITIONS_STRATEGY, BulkImportPartitionsStrategyType.LEVEL_BY_LEVEL);
 
         // When / Then
         assertThat(strategy()).isInstanceOf(LevelByLevelPartitionsStrategy.class);

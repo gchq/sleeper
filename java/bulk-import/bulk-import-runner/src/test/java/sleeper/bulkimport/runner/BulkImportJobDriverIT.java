@@ -39,6 +39,7 @@ import sleeper.core.partition.Partition;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.partition.PartitionsFromSplitPoints;
 import sleeper.core.properties.instance.InstanceProperties;
+import sleeper.core.properties.model.BulkImportPartitionsStrategyType;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TablePropertiesProvider;
 import sleeper.core.properties.table.TablePropertiesStore;
@@ -447,7 +448,7 @@ class BulkImportJobDriverIT {
     @MethodSource("getStreamOfBulkImportJobRunners")
     void shouldImportToPartitionsHigherUpTheTree(BulkImportJobRunner runner) throws Exception {
         // Given
-        tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "level_by_level");
+        tableProperties.setEnum(BULK_IMPORT_PARTITIONS_STRATEGY, BulkImportPartitionsStrategyType.LEVEL_BY_LEVEL);
         tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 2);
         tablePropertiesStore.save(tableProperties);
         List<Row> rows = getRows();
@@ -476,7 +477,7 @@ class BulkImportJobDriverIT {
     @MethodSource("getStreamOfBulkImportJobRunners")
     void shouldImportToRootPartitionWhenTargetIsOnePartition(BulkImportJobRunner runner) throws Exception {
         // Given
-        tableProperties.set(BULK_IMPORT_PARTITIONS_STRATEGY, "level_by_level");
+        tableProperties.setEnum(BULK_IMPORT_PARTITIONS_STRATEGY, BulkImportPartitionsStrategyType.LEVEL_BY_LEVEL);
         tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 1);
         tablePropertiesStore.save(tableProperties);
         List<Row> rows = getRows();

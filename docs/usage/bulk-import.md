@@ -1,5 +1,5 @@
 Bulk Import
-===========q
+===========
 
 Bulk importing data into a Sleeper table means importing data by using Apache Spark to run a MapReduce-like job to
 take a batch of data then partition, sort and write it out so that the resulting files can be added into a Sleeper
@@ -19,32 +19,6 @@ submitted the partitions will be split automatically, based on the data in the b
 the job's data is a representative sample for the table. If multiple bulk import jobs are submitted simultaneously, they
 will attempt to pre-split separately, which can waste compute resources. You can take control over this by pre-splitting
 the table as described [here](../usage/tables.md#pre-split-partitions).
-
-There are two different strategies for how a bulk import job chooses which partitions to write data to. The default
-strategy is the leaf partitions strategy which writes one file for each leaf partition. If the table has a large number
-of leaf partitions, and the import job is relatively small then each file that is written is small. This means that
-the bulk import job may take longer than expected due to the overhead of opening and closing lots of files. The
-level by level partition strategy avoids this problem by building a subtree of the partition tree in which the tree is
-traversed starting from the root, progressing down evenly until more than the desired number of partitions has been
-found. This strategy can be chosen by changing the value of the table property `sleeper.table.bulk.import.partitions.strategy`
-to `level_by_level`.
-
-By default a bulk import job writes one file in each leaf partition that it has data for. If a job has little data
-compared to the number of leaf partitions in the table, this results in a large number of small files. To avoid this,
-you can reduce the number of partitions a job writes to, by setting the table property
-`sleeper.table.bulk.import.partitions.strategy` to `level_by_level`, and setting a target number of partitions in
-`sleeper.table.bulk.import.partitions.level.by.level.target`. This strategy chooses partitions to ingest to by starting at the root of
-the partition tree and descending one whole level at a time, until the number of partitions reaches the target. Note that
-the target is only a guide - the job may write to more partitions than the target. For example if the tree has 8 leaf
-partitions and the tree is evenly balanced and the target is 5 then the 8 leaf partitions will be used. This is to avoid
-the tree having different numbers of splits at the same level if possible. Future strategies may use more sophisticated
-approaches. Note that this does not change the partitions of the table, and any pre-splitting of partitions happens first.
-
-Currently the target applies to every job for the table regardless of its size - a future improvement will make this
-configurable on a per-job basis. The data for each partition is sorted and written by a single Spark task so a low target
-with a large job will result in a small number of large tasks, which may take a long time to finish. Conversely, setting
-a high target will simply cause all the leaf partitions of the table to be used, which can also be slow if there are a
-large number of partitions. Ensure that the number of partitions exceeds the number of Spark tasks.
 
 Files to be ingested must be accessible to the EMR cluster, and to the lambda that receives the job to submit to the
 cluster. See the [ingest guide](ingest.md#prepare-files) for how to prepare your files for access.
@@ -73,6 +47,34 @@ These can all be deployed independently of each other. Each stack has its own qu
 
 If you have occasional bulk import jobs, or you just want to get started, then we recommend the serverless EMR approach.
 If you will have a lot of jobs running fairly constantly, then the persistent EMR approach is recommended.
+
+#### Bulk import partition writing strategy
+
+There are two different strategies for how a bulk import job chooses which partitions to write data to. The default
+strategy is the leaf partitions strategy which writes one file for each leaf partition. If the table has a large number
+of leaf partitions, and the import job is relatively small then each file that is written is small. This means that
+the bulk import job may take longer than expected due to the overhead of opening and closing lots of files. The
+level by level partition strategy avoids this problem by building a subtree of the partition tree in which the tree is
+traversed starting from the root, progressing down evenly until more than the desired number of partitions has been
+found. This strategy can be chosen by changing the value of the table property `sleeper.table.bulk.import.partitions.strategy`
+to `level_by_level`.
+
+By default a bulk import job writes one file in each leaf partition that it has data for. If a job has little data
+compared to the number of leaf partitions in the table, this results in a large number of small files. To avoid this,
+you can reduce the number of partitions a job writes to, by setting the table property
+`sleeper.table.bulk.import.partitions.strategy` to `level_by_level`, and setting a target number of partitions in
+`sleeper.table.bulk.import.partitions.level.by.level.target`. This strategy chooses partitions to ingest to by starting at the root of
+the partition tree and descending one whole level at a time, until the number of partitions reaches the target. Note that
+the target is only a guide - the job may write to more partitions than the target. For example if the tree has 8 leaf
+partitions and the tree is evenly balanced and the target is 5 then the 8 leaf partitions will be used. This is to avoid
+the tree having different numbers of splits at the same level if possible. Future strategies may use more sophisticated
+approaches. Note that this does not change the partitions of the table, and any pre-splitting of partitions happens first.
+
+Currently the target applies to every job for the table regardless of its size - a future improvement will make this
+configurable on a per-job basis. The data for each partition is sorted and written by a single Spark task so a low target
+with a large job will result in a small number of large tasks, which may take a long time to finish. Conversely, setting
+a high target will simply cause all the leaf partitions of the table to be used, which can also be slow if there are a
+large number of partitions. Ensure that the number of partitions exceeds the number of Spark tasks.
 
 #### Bulk import on EMR Serverless
 
