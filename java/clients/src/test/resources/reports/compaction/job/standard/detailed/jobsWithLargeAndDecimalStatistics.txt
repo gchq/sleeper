@@ -1,24 +1,6 @@
 
 Compaction Job Status Report
 ----------------------------
-Details for job job22222-2222-2222-2222-222222222222:
-State: FINISHED
-Creation time: 2022-10-13T12:01:00Z
-Partition ID: partnCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC
-
-Run on task task-id
-Start time: 2022-10-13T12:01:10Z
-Start update time: 2022-10-13T12:01:10.123Z
-Finish time: 2022-10-13T14:01:10Z
-Finish update time: 2022-10-13T14:01:10.123Z
-Duration: 2h
-Rows read: 1,000,600
-Rows written: 500,300
-Read rate (reads per second): 138.97
-Write rate (writes per second): 69.49
-State store commit time: 2022-10-13T14:01:30Z
-Delay between finish and commit: 20s
---------------------------
 Details for job job11111-1111-1111-1111-111111111111:
 State: FINISHED
 Creation time: 2022-10-13T12:00:00Z
@@ -36,4 +18,22 @@ Read rate (reads per second): 4,878.05
 Write rate (writes per second): 2,439.02
 State store commit time: 2022-10-13T12:00:30Z
 Delay between finish and commit: 19.877s
+--------------------------
+Details for job job22222-2222-2222-2222-222222222222:
+State: FINISHED
+Creation time: 2022-10-13T12:01:00Z
+Partition ID: partnCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC
+
+Run on task task-id
+Start time: 2022-10-13T12:01:10Z
+Start update time: 2022-10-13T12:01:10.123Z
+Finish time: 2022-10-13T14:01:10Z
+Finish update time: 2022-10-13T14:01:10.123Z
+Duration: 2h
+Rows read: 1,000,600
+Rows written: 500,300
+Read rate (reads per second): 138.97
+Write rate (writes per second): 69.49
+State store commit time: 2022-10-13T14:01:30Z
+Delay between finish and commit: 20s
 --------------------------

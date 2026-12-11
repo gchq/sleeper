@@ -77,7 +77,8 @@ copyFolderForParallelRun() {
     pushd $REPO_PARENT_DIR
     sudo rm -rf $COPY_DIR
     mkdir $COPY_DIR
-    sudo rsync -a --exclude=".*" sleeper/ $COPY_DIR
+    # Note that we want to avoid excluding build files from the copy, e.g. java/.mvn/, rust/.cargo/
+    sudo rsync -a --exclude="/.*" sleeper/ $COPY_DIR
     # A Python virtual environment includes an absolute path reference to itself, so update it
     sudo "$SCRIPTS_DIR/functions/run/sedInPlace.sh" \
       -e "s|sleeper/python|$COPY_DIR/python|" \
@@ -122,7 +123,7 @@ runMavenSystemTests() {
     # Generate site HTML
     pushd "$NEW_MAVEN_DIR"
     echo "[$(recorded_time_str "$TEST_END")] Generating site HTML for short ID: $SHORT_ID"
-    mvn --batch-mode site site:stage -pl system-test/system-test-suite \
+    ./mvnw --batch-mode site site:stage -pl system-test/system-test-suite \
        -DskipTests=true \
        -DstagingDirectory="$TEST_OUTPUT_DIR/site"
     popd

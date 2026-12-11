@@ -28,12 +28,14 @@ public class CompactionProgressTestData {
     /**
      * Creates compaction progress, naming the parameters in the order they are given.
      *
-     * @param  rowsProcessed  the number of rows reported in the latest update
-     * @param  lastUpdateTime the time the latest update was received
-     * @param  lastChangeTime the time the number of rows last changed
-     * @return                the progress
+     * @param  previousRowsProcessed the number of rows reported in the update before the latest
+     * @param  rowsProcessed         the number of rows reported in the latest update
+     * @param  lastUpdateTime        the time the latest update was received
+     * @param  lastChangeTime        the time the number of rows last changed
+     * @return                       the progress
      */
-    public static CompactionProgress rowsProcessedLastUpdateAndLastChange(long rowsProcessed, String lastUpdateTime, String lastChangeTime) {
-        return new CompactionProgress(rowsProcessed, Instant.parse(lastUpdateTime), Instant.parse(lastChangeTime));
+    public static CompactionProgress rowsProcessedFromToLastUpdateAndLastChange(
+            long previousRowsProcessed, long rowsProcessed, String lastUpdateTime, String lastChangeTime) {
+        return new CompactionProgress(rowsProcessed, previousRowsProcessed, Instant.parse(lastUpdateTime), Instant.parse(lastChangeTime));
     }
 }

@@ -75,6 +75,6 @@ jobs:
           echo "packageNames=sleeper-rust-builder-al2023,sleeper-rust-builder-sccache" >> delete.properties
           echo "ignoreTagsPattern=^latest$" >> delete.properties
           echo "keepMostRecent=4" >> delete.properties
-          mvn compile exec:java -q -e -Dexec.mainClass=sleeper.build.github.api.containers.DeleteGHCRVersions \
+          ../mvnw compile exec:java -q -e -Dexec.mainClass=sleeper.build.github.api.containers.DeleteGHCRVersions \
             -Dmaven.repo.local=../.m2/repository \
             -Dexec.args=delete.properties

@@ -19,7 +19,6 @@ import sleeper.core.tracker.job.run.JobRuns;
 import sleeper.core.tracker.job.status.JobStatusUpdateRecord;
 import sleeper.core.tracker.job.status.JobStatusUpdates;
 import sleeper.core.tracker.job.status.TimeWindowQuery;
-import sleeper.core.util.DurationStatistics;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -78,23 +77,26 @@ public class CompactionJobStatus {
     }
 
     /**
-     * Creates a list of compaction job statuses from a stream of status update records held in a tracker.
+     * Creates a list of compaction job statuses from a stream of status update records held in a tracker, where all
+     * records for each job are consecutive. Jobs are returned in the order they occur in the input.
      *
-     * @param  records the records held in the tracker
+     * @param  records the records held in the tracker, grouped by job
      * @return         the compaction job statuses
      */
     public static List<CompactionJobStatus> listFrom(Stream<JobStatusUpdateRecord> records) {
-        return streamFrom(records).toList();
+        return streamFromRecordsGroupedByJob(records).toList();
     }
 
     /**
-     * Reads compaction job statuses from a stream of status update records held in a tracker.
+     * Reads compaction job statuses from a stream of status update records held in a tracker, where all records for
+     * each job are consecutive. Only the records for one job are held in memory at a time. Jobs are returned in the
+     * order they occur in the input.
      *
-     * @param  records the records held in the tracker
+     * @param  records the records held in the tracker, grouped by job
      * @return         the compaction job statuses
      */
-    public static Stream<CompactionJobStatus> streamFrom(Stream<JobStatusUpdateRecord> records) {
-        return JobStatusUpdates.streamFrom(records)
+    public static Stream<CompactionJobStatus> streamFromRecordsGroupedByJob(Stream<JobStatusUpdateRecord> records) {
+        return JobStatusUpdates.streamFromRecordsGroupedByJob(records)
                 .map(CompactionJobStatus::from);
     }
 
@@ -105,17 +107,6 @@ public class CompactionJobStatus {
                 .jobRuns(updates.getRuns())
                 .expiryDate(updates.getFirstRecord().getExpiryDate())
                 .build();
-    }
-
-    /**
-     * Computes statistics about how long it took to commit finished compaction jobs.
-     *
-     * @param  jobs the compaction job statuses
-     * @return      the statistics
-     */
-    public static Optional<DurationStatistics> computeStatisticsOfDelayBetweenFinishAndCommit(List<CompactionJobStatus> jobs) {
-        return DurationStatistics.fromIfAny(jobs.stream()
-                .flatMap(CompactionJobStatus::runDelaysBetweenFinishAndCommit));
     }
 
     public Instant getCreateUpdateTime() {
@@ -170,7 +161,12 @@ public class CompactionJobStatus {
         return runsByStatusType.getOrDefault(UNCOMMITTED, 0);
     }
 
-    private Stream<Duration> runDelaysBetweenFinishAndCommit() {
+    /**
+     * Computes the delay between finish and commit for each run of this job that has been committed.
+     *
+     * @return the delay for each committed run
+     */
+    public Stream<Duration> runDelaysBetweenFinishAndCommit() {
         return runsLatestFirst.stream()
                 .flatMap(run -> delayBetweenFinishAndCommit(run).stream());
     }
@@ -245,6 +241,10 @@ public class CompactionJobStatus {
         return jobRuns.firstTime().orElseThrow();
     }
 
+    public Instant getLastUpdateTime() {
+        return jobRuns.lastTime().orElse(createUpdateTime);
+    }
+
     public List<CompactionJobRun> getRunsLatestFirst() {
         return runsLatestFirst;
     }
@@ -257,7 +257,7 @@ public class CompactionJobStatus {
      * A builder for compaction job statuses. Note that this will usually only be used internally in this class,
      * mapping from {@link JobStatusUpdateRecord} objects.
      *
-     * @see CompactionJobStatus#streamFrom
+     * @see CompactionJobStatus#streamFromRecordsGroupedByJob
      * @see CompactionJobStatus#listFrom
      */
     public static final class Builder {

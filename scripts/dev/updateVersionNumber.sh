@@ -29,7 +29,7 @@ echo "Setting new version to ${NEW_VERSION}"
 
 # Update the version number in the pom.xml files in the java code
 pushd "${PROJECT_ROOT}/java"
-mvn versions:set -DnewVersion="${NEW_VERSION}" -DgenerateBackupPoms=false
+./mvnw versions:set -DnewVersion="${NEW_VERSION}" -DgenerateBackupPoms=false
 popd
 
 source "${PROJECT_ROOT}/scripts/functions/sedInPlace.sh"

@@ -57,7 +57,15 @@ public class TableStructure {
         hasSeparatorBelowHeader = builder.hasSeparatorBelowHeader;
     }
 
-    int paddingLengthForFields(int fields) {
+    int rowLength(List<TableFieldSummary> fieldSummaries) {
+        List<TableFieldSummary> visibleFields = fieldSummaries.stream()
+                .filter(TableFieldSummary::isVisible)
+                .toList();
+        int totalValueLength = visibleFields.stream().mapToInt(TableFieldSummary::getMaxValueLength).sum();
+        return totalValueLength + paddingLengthForFields(visibleFields.size());
+    }
+
+    private int paddingLengthForFields(int fields) {
         return internalPaddingLengthForFields(fields) + paddingBeforeRow.length() + paddingAfterRow.length();
     }
 

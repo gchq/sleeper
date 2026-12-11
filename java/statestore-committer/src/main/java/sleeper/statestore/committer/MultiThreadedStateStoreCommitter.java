@@ -135,12 +135,14 @@ public class MultiThreadedStateStoreCommitter {
         try {
             ReceiveMessageResponse response = null;
             while (response == null || !shouldStopRunning.apply(response)) {
+                CapturedMetrics receiveMetrics = new CapturedMetrics();
                 response = sqsClient.receiveMessage(ReceiveMessageRequest.builder()
                         .queueUrl(qUrl)
                         .maxNumberOfMessages(10)
                         .waitTimeSeconds(waitTimeSeconds)
                         // TODO: Need to deal with commits potentially taking longer than this visibility threshold
                         .visibilityTimeout(15 * 60)
+                        .overrideConfiguration(config -> config.addMetricPublisher(receiveMetrics))
                         .build());
 
                 // Only initialise after we receive the first messages, because the instance properties may not have
@@ -153,10 +155,11 @@ public class MultiThreadedStateStoreCommitter {
                 }
 
                 Instant messageReceivedTime = Instant.now();
-                LOGGER.info("Started state store commits batch at {} having received {} messages from queue, have been running for {}, last received commits {} ago",
+                LOGGER.info("Started state store commits batch at {} having received {} messages from queue, have been running for {}, last received commits {} ago, receive call {}",
                         messageReceivedTime, response.messages().size(),
                         LoggedDuration.withShortOutput(startedAt, messageReceivedTime),
-                        LoggedDuration.withShortOutput(lastReceivedCommitsAt, messageReceivedTime));
+                        LoggedDuration.withShortOutput(lastReceivedCommitsAt, messageReceivedTime),
+                        receiveMetrics);
 
                 Map<String, List<StateStoreCommitRequestWithSqsReceipt>> commitRequestsByTableId = response.messages().stream()
                         .map(message -> {
@@ -285,6 +288,7 @@ public class MultiThreadedStateStoreCommitter {
 
         if (successfulRequests.size() > 0) {
             LOGGER.debug("Deleting {} requests for table {} as they have been successfully applied", successfulRequests.size(), tableId);
+            CapturedMetrics deleteMetrics = new CapturedMetrics();
             DeleteMessageBatchResponse deleteResponse = sqsClient.deleteMessageBatch(
                     DeleteMessageBatchRequest.builder()
                             .queueUrl(qUrl)
@@ -294,16 +298,19 @@ public class MultiThreadedStateStoreCommitter {
                                             .receiptHandle(request.getSqsReceipt())
                                             .build())
                                     .toList())
+                            .overrideConfiguration(config -> config.addMetricPublisher(deleteMetrics))
                             .build());
 
             if (!deleteResponse.failed().isEmpty()) {
-                LOGGER.error("Failed to delete {} requests for table {} from SQS queue! Successfully deleted {} requests: {}",
+                LOGGER.error("Failed to delete {} requests for table {} from SQS queue! Successfully deleted {} requests, delete call {}: {}",
                         deleteResponse.failed().size(),
                         tableId,
                         deleteResponse.successful().size(),
+                        deleteMetrics,
                         deleteResponse.failed());
             } else {
-                LOGGER.debug("Successfully deleted {} requests for table {} from SQS queue", deleteResponse.successful().size(), tableId);
+                LOGGER.info("Successfully deleted {} requests for table {} from SQS queue, delete call {}",
+                        deleteResponse.successful().size(), tableId, deleteMetrics);
             }
         }
 

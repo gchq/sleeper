@@ -26,7 +26,7 @@ VERSION_FILE="$TEMPLATES_DIR/version.txt"
 DEPLOY_CONFIG_FILE="$TEMPLATES_DIR/deployConfig.json"
 
 pushd "$MAVEN_DIR"
-VERSION=$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)
+VERSION=$(./mvnw -q -DforceStdout help:evaluate -Dexpression=project.version)
 SCRIPTS_DISTRIBUTION_DIR="$MAVEN_DIR/distribution/target/distribution-$VERSION-bin/scripts"
 
 mkdir -p "$JARS_DIR"

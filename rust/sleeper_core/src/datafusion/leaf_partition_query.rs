@@ -1,20 +1,20 @@
 //! Contains the implementation for performing Sleeper leaf queries
 //! using Apache `DataFusion`.
 /*
-* Copyright 2022-2026 Crown Copyright
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*     http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
+ * Copyright 2022-2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 use crate::{
     CommonConfig, SleeperRegion,
     datafusion::{
@@ -105,16 +105,19 @@ impl<'a> LeafPartitionQuery<'a> {
         // Create query frame and sketches if it has been enabled
         let (sketcher, frame, ctx) = self.build_query_dataframe(&ops).await?;
 
-        // Ensure sort ordering is created before adding more stages to plan, as completer might add stages
-        // to plan which change schema, e.g. adding a data sink stage
+        // Ensure sort ordering is created before adding more stages to plan, as the SQL stage and the completer
+        // might add stages to plan which change schema, e.g. adding a data sink stage
         let sort_ordering = ops.create_physical_sort_expr_ordering(&frame)?;
         let completer = ops.create_output_completer();
 
-        let mut frame = completer.complete_frame(frame)?;
+        // The SQL must be applied before the completer, so that a data sink stage writes the results of the SQL.
+        let frame = if let Some(query) = &self.config.sql_query {
+            add_sql_stage(query, ops.create_sort_order(), frame, &ctx).await?
+        } else {
+            frame
+        };
 
-        if let Some(query) = &self.config.sql_query {
-            frame = add_sql_stage(query, ops.create_sort_order(), frame, &ctx).await?;
-        }
+        let frame = completer.complete_frame(frame)?;
 
         if self.config.explain_plans {
             explain_plan(&frame).await?;

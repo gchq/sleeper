@@ -19,7 +19,7 @@
     <parent>
         <artifactId>aws</artifactId>
         <groupId>sleeper</groupId>
-        <version>0.39.0</version>
+        <version>0.39.1</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -115,6 +115,12 @@
         <dependency>
             <groupId>sleeper</groupId>
             <artifactId>cdk-custom-resources</artifactId>
+            <version>${project.parent.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>sleeper</groupId>
+            <artifactId>cdk-vpc-check-lambda</artifactId>
             <version>${project.parent.version}</version>
             <scope>runtime</scope>
         </dependency>

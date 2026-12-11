@@ -21,15 +21,15 @@ PROJECT_ROOT=$(dirname "$(dirname "${THIS_DIR}")")
 
 pushd "${PROJECT_ROOT}/java"
 echo "Compiling..."
-mvn clean install -Pquick,skipShade -q -pl clients,system-test/system-test-suite -am -Drust.skip
+./mvnw clean install -Pquick,skipShade -q -pl clients,system-test/system-test-suite -am -Drust.skip
 
 echo "Regenerating documentation and templates..."
-mvn exec:java -q -pl clients \
+./mvnw exec:java -q -pl clients \
   -Dexec.mainClass="sleeper.clients.deploy.documentation.GenerateDocumentationAndTemplates" \
   -Dexec.args="$PROJECT_ROOT"
 
 echo "Regenerating system test suite documentation..."
-mvn exec:java -e -q -pl system-test/system-test-suite \
+./mvnw exec:java -e -q -pl system-test/system-test-suite \
   -Dexec.classpathScope="test" \
   -Dexec.mainClass="sleeper.systemtest.suite.documentation.GenerateSystemTestSuiteDocumentation" \
   -Dexec.args="$PROJECT_ROOT"

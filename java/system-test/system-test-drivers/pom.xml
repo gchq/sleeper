@@ -19,11 +19,16 @@
     <parent>
         <groupId>sleeper</groupId>
         <artifactId>system-test</artifactId>
-        <version>0.39.0</version>
+        <version>0.39.1</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
     <artifactId>system-test-drivers</artifactId>
+
+    <properties>
+        <!-- Records calls to the system test DSL as Allure steps -->
+        <test.agent.args>${aspectj.weaver.agent}</test.agent.args>
+    </properties>
 
     <dependencies>
         <dependency>
@@ -180,6 +185,11 @@
             <artifactId>query-core</artifactId>
             <version>${project.parent.version}</version>
             <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

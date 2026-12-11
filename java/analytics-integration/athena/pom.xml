@@ -19,7 +19,7 @@
     <parent>
         <artifactId>analytics-integration</artifactId>
         <groupId>sleeper</groupId>
-        <version>0.39.0</version>
+        <version>0.39.1</version>
     </parent>
 
     <modelVersion>4.0.0</modelVersion>
@@ -56,6 +56,13 @@
             <groupId>com.amazonaws</groupId>
             <artifactId>aws-athena-federation-sdk</artifactId>
             <version>${athena.version}</version>
+            <exclusions>
+                <!-- Conflicts with the newer BouncyCastle provider we use elsewhere -->
+                <exclusion>
+                    <groupId>org.bouncycastle</groupId>
+                    <artifactId>bcprov-jdk15on</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <!-- Arrow dependencies -->
         <dependency>

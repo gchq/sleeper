@@ -10,89 +10,92 @@ jobs:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: ingest
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   # Disabled because GitHub Actions gets rate limited on public ECR, where the EMR base image is held
   # bulk-import-runner:
   #   uses: ./.github/workflows/docker-image-test.yaml
   #   with:
   #     imageName: bulk-import-runner
   #     enableTrivy: false
-  #     mavenOptions: -DskipRust
+  #     mavenOptions: -Drust.skip
   compaction-job-execution:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: compaction-job-execution
       testClassNames: CompactionTaskDockerImageST
       dockerOptions: ${{ inputs.testsDockerOptions }}
+      mavenOptions: -Drust.aarch64.skip
   bulk-export-task-execution:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: bulk-export-task-execution
+      mavenOptions: -Drust.aarch64.skip
   athena-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: athena-lambda
       isLambda: true
+      mavenOptions: -Drust.aarch64.skip
   bulk-import-starter-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: bulk-import-starter-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   bulk-export-planner:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: bulk-export-planner
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   bulk-export-task-creator:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: bulk-export-task-creator
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   ingest-task-creator-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: ingest-task-creator-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   ingest-batcher-submitter-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: ingest-batcher-submitter-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   ingest-batcher-job-creator-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: ingest-batcher-job-creator-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   garbage-collector-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: garbage-collector-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   compaction-job-creator-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: compaction-job-creator-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   compaction-task-creator-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: compaction-task-creator-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   partition-splitter-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: partition-splitter-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   query-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
@@ -100,21 +103,28 @@ jobs:
       isLambda: true
       testClassNames: QueryLambdaDockerImageST
       dockerOptions: ${{ inputs.testsDockerOptions }}
+      mavenOptions: -Drust.aarch64.skip
   custom-resources-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: custom-resources-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
+  vpc-check-lambda:
+    uses: ./.github/workflows/docker-image-test.yaml
+    with:
+      imageName: vpc-check-lambda
+      isLambda: true
+      mavenOptions: -Drust.skip
   metrics-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: metrics-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip
   statestore-lambda:
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: statestore-lambda
       isLambda: true
-      mavenOptions: -DskipRust
+      mavenOptions: -Drust.skip

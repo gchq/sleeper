@@ -24,6 +24,8 @@ import software.amazon.awssdk.services.sts.StsClient;
 import sleeper.configuration.properties.S3InstanceProperties;
 import sleeper.core.properties.instance.InstanceProperties;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
+
 /**
  * Finds the number of messages on a queue, and starts up one EC2 or Fargate task for each, up to a
  * configurable maximum.
@@ -38,11 +40,11 @@ public class RunCompactionTasks {
         String instanceId = args[0];
         int numberOfTasks = Integer.parseInt(args[1]);
 
-        try (S3Client s3Client = S3Client.create();
-                EcsClient ecsClient = EcsClient.create();
-                AutoScalingClient asClient = AutoScalingClient.create();
-                Ec2Client ec2Client = Ec2Client.create();
-                StsClient stsClient = StsClient.create()) {
+        try (S3Client s3Client = buildAwsV2Client(S3Client.builder());
+                EcsClient ecsClient = buildAwsV2Client(EcsClient.builder());
+                AutoScalingClient asClient = buildAwsV2Client(AutoScalingClient.builder());
+                Ec2Client ec2Client = buildAwsV2Client(Ec2Client.builder());
+                StsClient stsClient = buildAwsV2Client(StsClient.builder())) {
             String accountName = stsClient.getCallerIdentity().account();
 
             InstanceProperties instanceProperties = S3InstanceProperties.loadGivenAccountAndInstanceId(s3Client, accountName, instanceId);

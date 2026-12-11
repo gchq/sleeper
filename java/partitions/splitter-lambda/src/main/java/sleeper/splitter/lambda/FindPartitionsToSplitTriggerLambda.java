@@ -35,6 +35,7 @@ import sleeper.invoke.tables.InvokeForTables;
 
 import java.time.Instant;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.FIND_PARTITIONS_TO_SPLIT_QUEUE_URL;
 
@@ -44,14 +45,14 @@ import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.FIND_P
 public class FindPartitionsToSplitTriggerLambda implements RequestHandler<ScheduledEvent, Void> {
     private static final Logger LOGGER = LoggerFactory.getLogger(FindPartitionsToSplitTriggerLambda.class);
 
-    private final DynamoDbClient dynamoClient = DynamoDbClient.builder().build();
-    private final SqsClient sqsClient = SqsClient.builder().build();
+    private final DynamoDbClient dynamoClient = buildAwsV2Client(DynamoDbClient.builder());
+    private final SqsClient sqsClient = buildAwsV2Client(SqsClient.builder());
     private final InstanceProperties instanceProperties;
     private final PropertiesReloader propertiesReloader;
 
     public FindPartitionsToSplitTriggerLambda() {
         String configBucketName = System.getenv(CONFIG_BUCKET.toEnvironmentVariable());
-        S3Client s3Client = S3Client.builder().build();
+        S3Client s3Client = buildAwsV2Client(S3Client.builder());
         instanceProperties = S3InstanceProperties.loadFromBucket(s3Client, configBucketName);
         propertiesReloader = S3PropertiesReloader.ifConfigured(s3Client, instanceProperties);
     }

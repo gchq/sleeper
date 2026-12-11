@@ -144,8 +144,8 @@ public class LambdaHandler {
             .handler("sleeper.cdk.custom.TableDefinerLambda::handleEvent")
             .core().add();
     public static final LambdaHandler VPC_CHECK = builder()
-            .jar(LambdaJar.CUSTOM_RESOURCES)
-            .handler("sleeper.cdk.custom.VpcCheckLambda::handleEvent")
+            .jar(LambdaJar.VPC_CHECK)
+            .handler("sleeper.cdk.vpc.check.VpcCheckLambda::handleEvent")
             .core().add();
     public static final LambdaHandler COPY_CONTAINER = builder()
             .jar(LambdaJar.ARTEFACT_RESOURCES)

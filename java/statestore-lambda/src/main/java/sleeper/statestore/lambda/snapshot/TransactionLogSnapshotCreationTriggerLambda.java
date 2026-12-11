@@ -37,6 +37,7 @@ import sleeper.statestore.transactionlog.DynamoDBTransactionLogStateStore;
 import java.time.Instant;
 import java.util.stream.Stream;
 
+import static sleeper.configuration.utils.AwsV2ClientHelper.buildAwsV2Client;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.TRANSACTION_LOG_SNAPSHOT_CREATION_QUEUE_URL;
 import static sleeper.core.properties.table.TableProperty.STATESTORE_CLASSNAME;
@@ -53,7 +54,11 @@ public class TransactionLogSnapshotCreationTriggerLambda implements RequestHandl
     private final SqsClient sqsClient;
 
     public TransactionLogSnapshotCreationTriggerLambda() {
-        this(S3Client.create(), DynamoDbClient.create(), SqsClient.create(), System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
+        this(
+                buildAwsV2Client(S3Client.builder()),
+                buildAwsV2Client(DynamoDbClient.builder()),
+                buildAwsV2Client(SqsClient.builder()),
+                System.getenv(CONFIG_BUCKET.toEnvironmentVariable()));
     }
 
     public TransactionLogSnapshotCreationTriggerLambda(S3Client s3Client, DynamoDbClient dynamoClient, SqsClient sqsClient, String configBucketName) {

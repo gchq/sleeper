@@ -82,6 +82,7 @@ jobs:
     with:
       pushImages: ${{ inputs.pushImages }}
       context: ./scripts/cli/builder
+      buildContexts: maven-wrapper=./java
       pushTag: ${{ needs.setup.outputs.builderTag }}
       packageName: ${{ needs.setup.outputs.builderPackage }}
       platforms: ${{ needs.setup.outputs.platforms }}
