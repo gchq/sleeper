@@ -56,6 +56,7 @@ import sleeper.foreign.bridge.FFIContext;
 import sleeper.foreign.datafusion.DataFusionAwsConfig;
 import sleeper.ingest.runner.IngestFactory;
 import sleeper.parquet.row.ParquetReaderIterator;
+import sleeper.parquet.row.ParquetRowReaderFactory;
 import sleeper.parquet.row.RowReadSupport;
 import sleeper.query.core.model.LeafPartitionQuery;
 import sleeper.query.core.model.Query;
@@ -67,7 +68,13 @@ import sleeper.query.core.rowretrieval.QueryExecutor;
 import sleeper.query.core.rowretrieval.QueryPlanner;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -94,6 +101,7 @@ import static sleeper.core.properties.table.TableProperty.COMPRESSION_CODEC;
 import static sleeper.core.properties.table.TableProperty.FILTERING_CONFIG;
 import static sleeper.core.properties.table.TableProperty.ITERATOR_CLASS_NAME;
 import static sleeper.core.properties.table.TableProperty.ITERATOR_CONFIG;
+import static sleeper.core.properties.table.TableProperty.TABLE_ID;
 import static sleeper.core.properties.testutils.InstancePropertiesTestHelper.createTestInstanceProperties;
 import static sleeper.core.properties.testutils.TablePropertiesTestHelper.createTestTablePropertiesWithNoSchema;
 import static sleeper.core.statestore.testutils.StateStoreUpdatesWrapper.update;
@@ -1253,6 +1261,24 @@ public class DataFusionLeafPartitionRowRetrieverIT {
         }
 
         @Test
+        void shouldHoldFieldsInTheOrderTheSqlSelectsThem() throws Exception {
+            // Given
+            String sql = "SELECT value2, value1 + 1 AS plus_one, key, value1 FROM query_results WHERE key < 3;";
+
+            // When
+            List<Row> results = executeSql(sql);
+            List<Row> resultsFromFile = executeSqlToFile(sql);
+
+            // Then
+            // - The fields are in the order of the SQL, whether read directly or from a results file
+            List<String> expected = List.of(
+                    "Row{values={value2=100, plus_one=11, key=1, value1=10}}",
+                    "Row{values={value2=200, plus_one=21, key=2, value1=20}}");
+            assertThat(results).extracting(Row::toString).isEqualTo(expected);
+            assertThat(resultsFromFile).extracting(Row::toString).isEqualTo(expected);
+        }
+
+        @Test
         void shouldApplySqlLimitClause() throws Exception {
             // Given
             Query query = Query.builder()
@@ -1354,6 +1380,148 @@ public class DataFusionLeafPartitionRowRetrieverIT {
 
             // Then
             assertThat(results).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("SQL query returning types that are not in the table schema")
+    class SqlQueryReturningOtherTypes {
+        // Each test reads the results of the SQL in both of the ways they can be returned, which use different code to
+        // convert values to Java: directly from DataFusion as Arrow, and from a results file written by DataFusion.
+
+        @BeforeEach
+        void setUp() throws Exception {
+            tableProperties.setSchema(getLongKeySchema());
+            update(stateStore).initialise(new PartitionsBuilder(tableProperties).singlePartition("root").buildList());
+            ingestData(List.of(
+                    new Row(Map.of("key", 1L, "value1", 10L, "value2", 100L)),
+                    new Row(Map.of("key", 2L, "value1", 20L, "value2", 200L)),
+                    new Row(Map.of("key", 3L, "value1", 30L, "value2", 300L))));
+        }
+
+        @Test
+        void shouldReadAggregatesOverAllRows() throws Exception {
+            // Given
+            String sql = "SELECT count(*) AS count, avg(value1) AS average, max(value2) AS maximum FROM query_results;";
+
+            // When
+            List<Row> results = executeSql(sql);
+            List<Row> resultsFromFile = executeSqlToFile(sql);
+
+            // Then
+            Row expected = new Row(Map.of(
+                    "count", 3L,
+                    "average", 20.0,
+                    "maximum", 300L));
+            assertThat(results).containsExactly(expected);
+            assertThat(resultsFromFile).containsExactly(expected);
+        }
+
+        @Test
+        void shouldReadBooleanDecimalFloatingPointAndUnsignedNumbers() throws Exception {
+            // Given
+            String sql = "SELECT key > 1 AS is_over_one, " +
+                    "CAST(value1 AS DECIMAL(10, 2)) AS decimal, " +
+                    "CAST(key AS DOUBLE) / 4 AS quarter, " +
+                    "CAST(key AS BIGINT UNSIGNED) AS unsigned " +
+                    "FROM query_results WHERE key = 3;";
+
+            // When
+            List<Row> results = executeSql(sql);
+            List<Row> resultsFromFile = executeSqlToFile(sql);
+
+            // Then
+            Row expected = new Row(Map.of(
+                    "is_over_one", true,
+                    "decimal", new BigDecimal("30.00"),
+                    "quarter", 0.75,
+                    "unsigned", BigInteger.valueOf(3)));
+            assertThat(results).containsExactly(expected);
+            assertThat(resultsFromFile).containsExactly(expected);
+        }
+
+        @Test
+        void shouldReadDatesAndTimes() throws Exception {
+            // Given
+            String sql = "SELECT DATE '2026-12-11' AS date, " +
+                    "TIME '10:11:12.123' AS time, " +
+                    "TIMESTAMP '2026-12-11 10:11:12.123456' AS timestamp, " +
+                    "TIMESTAMP '2026-12-11 10:11:12' AT TIME ZONE 'UTC' AS timestamp_with_zone " +
+                    "FROM query_results WHERE key = 3;";
+
+            // When
+            List<Row> results = executeSql(sql);
+            List<Row> resultsFromFile = executeSqlToFile(sql);
+
+            // Then
+            Row expected = new Row(Map.of(
+                    "date", LocalDate.parse("2026-12-11"),
+                    "time", LocalTime.parse("10:11:12.123"),
+                    "timestamp", LocalDateTime.parse("2026-12-11T10:11:12.123456"),
+                    "timestamp_with_zone", Instant.parse("2026-12-11T10:11:12Z")));
+            assertThat(results).containsExactly(expected);
+            assertThat(resultsFromFile).containsExactly(expected);
+        }
+
+        @Test
+        void shouldReadListStructAndMap() throws Exception {
+            // Given
+            String sql = "SELECT make_array(key, value1) AS list, " +
+                    "named_struct('id', key, 'label', concat('k', key)) AS struct, " +
+                    "map(make_array('a', 'b'), make_array(key, value1)) AS map " +
+                    "FROM query_results WHERE key = 3;";
+
+            // When
+            List<Row> results = executeSql(sql);
+            List<Row> resultsFromFile = executeSqlToFile(sql);
+
+            // Then
+            Row expected = new Row(Map.of(
+                    "list", List.of(3L, 30L),
+                    "struct", Map.of("id", 3L, "label", "k3"),
+                    "map", Map.of("a", 3L, "b", 30L)));
+            assertThat(results).containsExactly(expected);
+            assertThat(resultsFromFile).containsExactly(expected);
+        }
+
+        @Test
+        void shouldReadDictionaryEncodedString() throws Exception {
+            // Given
+            String sql = "SELECT arrow_cast(concat('k', key % 2), 'Dictionary(Int32, Utf8)') AS encoded " +
+                    "FROM query_results;";
+
+            // When
+            List<Row> results = executeSql(sql);
+            List<Row> resultsFromFile = executeSqlToFile(sql);
+
+            // Then
+            List<Row> expected = List.of(
+                    new Row(Map.of("encoded", "k1")),
+                    new Row(Map.of("encoded", "k0")),
+                    new Row(Map.of("encoded", "k1")));
+            assertThat(results).isEqualTo(expected);
+            assertThat(resultsFromFile).isEqualTo(expected);
+        }
+
+        @Test
+        void shouldReadNullComputedBySql() throws Exception {
+            // Given
+            String sql = "SELECT key, CASE WHEN key > 2 THEN concat('k', key) END AS label " +
+                    "FROM query_results WHERE key > 1;";
+
+            // When
+            List<Row> results = executeSql(sql);
+            List<Row> resultsFromFile = executeSqlToFile(sql);
+
+            // Then
+            Row rowWithNull = new Row();
+            rowWithNull.put("key", 2L);
+            rowWithNull.put("label", null);
+            List<Row> expected = List.of(
+                    rowWithNull,
+                    new Row(Map.of("key", 3L, "label", "k3")));
+            assertThat(results).isEqualTo(expected);
+            assertThat(resultsFromFile).isEqualTo(expected);
         }
     }
 
@@ -1871,6 +2039,43 @@ public class DataFusionLeafPartitionRowRetrieverIT {
             }
             return rows;
         }
+    }
+
+    private List<Row> executeSql(String sql) throws Exception {
+        return execute(Query.builder()
+                .tableName("myTable")
+                .queryId("id")
+                .regions(List.of(sqlQueryRegion()))
+                .processingConfig(QueryProcessingConfig.builder().sqlQuery(sql).build())
+                .build());
+    }
+
+    private List<Row> executeSqlToFile(String sql) throws Exception {
+        LeafPartitionQuery query = LeafPartitionQuery.builder()
+                .tableId(tableProperties.get(TABLE_ID))
+                .queryId("id")
+                .subQueryId("sub-id")
+                .leafPartitionId("root")
+                .partitionRegion(stateStore.getAllPartitions().get(0).getRegion())
+                .regions(List.of(sqlQueryRegion()))
+                .files(stateStore.getFileReferences().stream().map(FileReference::getFilename).toList())
+                .processingConfig(QueryProcessingConfig.builder().sqlQuery(sql).build())
+                .build();
+        String outputFile = TableFilePaths.buildDataFilePathPrefix(instanceProperties, tableProperties)
+                .constructPartitionParquetFilePath("output", "result.parquet");
+        DataFusionLeafPartitionRowRetriever dataFusion = (DataFusionLeafPartitionRowRetriever) new DataFusionLeafPartitionRowRetriever.Provider(
+                DataFusionAwsConfig.overrideEndpoint("dummy"), ALLOCATOR, CONTEXT).getRowRetriever(tableProperties);
+        dataFusion.queryToFile(query, outputFile, tableProperties.getSchema(), tableProperties);
+        List<Row> rows = new ArrayList<>();
+        try (CloseableIterator<Row> iterator = ParquetRowReaderFactory.parquetGenericRowIterator(
+                new org.apache.hadoop.fs.Path(outputFile), new Configuration())) {
+            iterator.forEachRemaining(rows::add);
+        }
+        return rows;
+    }
+
+    private Region sqlQueryRegion() {
+        return new Region(rangeFactory().createRange("key", 1L, true, 10L, true));
     }
 
     private RangeFactory rangeFactory() {

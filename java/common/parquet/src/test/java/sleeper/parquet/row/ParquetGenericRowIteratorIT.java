@@ -538,6 +538,29 @@ class ParquetGenericRowIteratorIT {
                 new Row(Map.of("count(*)", 3L, "query_results.value + Int64(1)", 4L)));
     }
 
+    @Test
+    void shouldHoldFieldsInTheOrderTheyAreDeclaredInTheFile() throws IOException {
+        // Given
+        // - SQL can return fields in any order, and some of them may have no value
+        MessageType parquetSchema = Types.buildMessage()
+                .required(PrimitiveTypeName.INT64).named("z")
+                .optional(PrimitiveTypeName.INT64).named("m")
+                .required(PrimitiveTypeName.INT64).named("a")
+                .optional(PrimitiveTypeName.INT64).named("k")
+                .named("results");
+        Path path = newPath();
+        try (ParquetWriter<Group> writer = ExampleParquetWriter.builder(path).withType(parquetSchema).build()) {
+            writer.write(new SimpleGroupFactory(parquetSchema).newGroup()
+                    .append("z", 1L)
+                    .append("a", 2L)
+                    .append("k", 3L));
+        }
+
+        // When / Then
+        assertThat(readRows(path)).extracting(Row::toString)
+                .containsExactly("Row{values={z=1, m=null, a=2, k=3}}");
+    }
+
     private Path newPath() throws IOException {
         return new Path(createTempDirectory(folder, null).toString() + "/file.parquet");
     }
