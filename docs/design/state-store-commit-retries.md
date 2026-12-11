@@ -289,6 +289,17 @@ deleted.
 This is an additional operational concern if you want to delete a Sleeper table. We could consider what happens during
 deletion or reinitialisation in more depth.
 
+## Issues based on this analysis
+
+TODO replace potential approaches section with this.
+
+We've based some issues on this analysis. Further information about potential approaches is on the issues:
+
+- https://github.com/gchq/sleeper/issues/8878 Discard state store commits which fail write-time validation.
+- https://github.com/gchq/sleeper/issues/8877 Duplicate transaction log entries become unreadable when first copy is deleted.
+- https://github.com/gchq/sleeper/issues/8618 State store commit failures in lambda are ignored.
+- https://github.com/gchq/sleeper/issues/8364 State store commits do not recover after a temporary failure, and redrive may produce unexpected behaviour.
+
 ## Potential approaches
 
 We have plans to improve on this in issues
@@ -346,55 +357,6 @@ validated commits all have clean handling if they are discarded.
 
 There is an exception to this in pending compaction job batch failures, but we'll look at that separately. We assume we
 can log validation failure in the committer and move on.
-
-### Transaction body file references
-
-In the section above where we looked at
-[problems with duplicate delivery for transactions validated at read time](#transactions-validated-at-read-time),
-we found there are cases where the same transaction body file is used for multiple log entries. This happens if a
-transaction to add files or commit compaction gets duplicated. Because validation of these happens at read time, the
-duplicate is added to the log even if the state changes do not pass validation. We can consider some options for how to
-improve on this.
-
-1. When the committer brings itself up to date, check whether any of the entries it reads have a body file it's about to
-   add to the log. This would only catch the case where the retry happens in the same invocation, so it might not be
-   worth the complication.
-2. Detect when a message is redelivered, and copy the transaction body file to a fresh key before committing. This could
-   orphan the original copy of the file, and we can't reliably detect when a message is redelivered, although SQS gives
-   an ApproximateReceiveCount.
-3. Before deleting transactions, read the rest of the transaction log from the deletion point to the head, and don't
-   delete any body files that we find references for. This can still result in unreadable commits if a committer writes
-   a retry to the log at the same time as the deletion happens.
-4. Give each commit a unique ID, and track that that ID has been committed in the same DynamoDB transaction as the log
-   entry is added. This could solve the problem, but may decrease the throughput through the committer, which is
-   important to the scalability of the system.
-5. Ignore transaction log entries where the transaction body file has been deleted. We may be able to rely on the fact
-   that in all cases where the same file is in multiple entries, the second entry will not validate at read time, and
-   will result in no changes to the state.
-6. Ensure that transaction body files are only deleted after they have remained unreferenced for some longer period of
-   time. This can involve extra tracking that can happen at transaction deletion.
-7. Give each commit a unique ID, save it in the log entry, but don't track it anywhere else. Don't use it as an
-   idempotency token in the committer, but consider where else we could use it. This is option 4 without making the
-   committer idempotent.
-8. Have the state store committer always make a copy of a transaction body file before adding to the log. An S3 copy is
-   cheap, but it does add latency to the committer. We'd need some cleanup for these files. This is option 2 without the
-   check for a redelivery.
-9. Instead of deleting transaction body files in the transaction deleter, use an S3 lifecycle rule. This would rely on a
-   snapshot being created, so if snapshots are disabled for any reason this would cause problems.
-
-Option 5 seems appealing because of its simplicity. We'd need to be careful about documenting the invariant we rely on
-for this. It would also mean that if a transaction body file is lost for any other reason, we would lose data. This may
-be better or worse than a louder failure, and needs consideration.
-
-Option 9 also seems very simple, and doesn't come with the disadvantages of option 5. If we make the age off for the
-lifecycle rule configurable, we could still have the option to disable the age-off if we disable snapshots.
-
-In the case where phantom files are added back to the state store, option 5 would also mean that those are ignored if it
-used a transaction body file, and that has already been deleted. This could also mean that different processes would
-disagree on the state if the transaction body file is deleted for a transaction that has already been seen to add a
-phantom file back to the table. Whether this actually happens will depend on the delay before GC, the delay before
-transactions are deleted, and whether the transaction is big enough. Usually data is added in a small number of files,
-so those transactions may not be big enough to be held in a file.
 
 ### Avoiding phantom files
 
