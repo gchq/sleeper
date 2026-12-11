@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.instance;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TableProperty;
 import sleeper.core.schema.Schema;
@@ -37,11 +39,13 @@ public class SystemTestTablesDsl {
         return createManyWithProperties(numberOfTables, schema, Map.of());
     }
 
+    @Step("Create table {name}")
     public SystemTestTablesDsl create(String name, Schema schema) {
         instance.createTable(name, schema, Map.of());
         return this;
     }
 
+    @Step("Create table with properties: {name}")
     public SystemTestTablesDsl createWithProperties(String name, Schema schema, Map<TableProperty, String> setProperties) {
         instance.createTable(name, schema, setProperties);
         return this;
@@ -51,19 +55,23 @@ public class SystemTestTablesDsl {
         return createWithProperties(names, schema, Map.of());
     }
 
+    @Step("Create tables with properties: {names}")
     public SystemTestTablesDsl createWithProperties(List<String> names, Schema schema, Map<TableProperty, String> setProperties) {
         names.forEach(name -> instance.createTable(name, schema, setProperties));
         return this;
     }
 
+    @Step("Create {numberOfTables} table(s)")
     public List<String> createManyWithProperties(int numberOfTables, Schema schema, Map<TableProperty, String> setProperties) {
         return instance.createTables(numberOfTables, schema, setProperties);
     }
 
+    @Step("List tables")
     public List<TableStatus> list() {
         return instance.loadTables();
     }
 
+    @Step("For each table")
     public void forEach(Runnable runnable) {
         instance.streamTableProperties().forEach(properties -> {
             instance.setCurrentTable(properties);
@@ -72,6 +80,7 @@ public class SystemTestTablesDsl {
         instance.setCurrentTable((TableProperties) null);
     }
 
+    @Step("For each of tables {tableNames}")
     public void forEachOf(List<String> tableNames, Runnable runnable) {
         tableNames.forEach(name -> {
             instance.setCurrentTable(name);
@@ -80,6 +89,7 @@ public class SystemTestTablesDsl {
         instance.setCurrentTable((TableProperties) null);
     }
 
+    @Step("Get properties of tables {descriptors}")
     public Stream<TableProperties> streamPropertiesOf(List<String> descriptors) {
         return descriptors.stream().map(descriptor -> instance.getTablePropertiesByDescriptor(descriptor).orElseThrow());
     }

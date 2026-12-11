@@ -1,4 +1,9 @@
 Steps:
+  Connect to instance main with an online table: passed
+  Update table properties: passed
+  Update table properties: passed
+  Ingest numbered rows directly: passed
+  Split partitions: passed
   Split files into child partitions with 3 compaction job(s): broken
     | Timed out after 60 retries waiting for 1m 0s until compaction jobs were created
     Force creation of 3 compaction job(s): broken

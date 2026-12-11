@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.python;
 
+import io.qameta.allure.Step;
+
 import sleeper.systemtest.dsl.SystemTestContext;
 import sleeper.systemtest.dsl.SystemTestDrivers;
 import sleeper.systemtest.dsl.ingest.IngestByAnyQueueDriver;
@@ -47,6 +49,7 @@ public class PythonIngestDsl {
         pollDriver = drivers.pollWithRetries();
     }
 
+    @Step("Upload a local file and send an ingest job for it via Python: {file}")
     public PythonIngestDsl uploadingLocalFile(Path tempDir, String file) {
         String jobId = UUID.randomUUID().toString();
         localFileDriver.uploadLocalFileAndSendJob(tempDir, jobId, file);
@@ -54,6 +57,7 @@ public class PythonIngestDsl {
         return this;
     }
 
+    @Step("Send an ingest job via Python for files: {files}")
     public PythonIngestDsl fromS3(String... files) {
         String jobId = UUID.randomUUID().toString();
         fromS3Driver.sendJobWithFiles(jobId, files);
@@ -61,11 +65,13 @@ public class PythonIngestDsl {
         return this;
     }
 
+    @Step("Wait for an ingest task to start one of the jobs sent via Python")
     public PythonIngestDsl waitForTask() {
         tasksDriver.waitForTasksForCurrentInstance().waitUntilOneTaskStartedAJob(sentJobs.getJobIds(), pollDriver);
         return this;
     }
 
+    @Step("Wait for ingest jobs sent via Python to finish")
     public void waitForJobs() {
         waitForJobs.waitForJobs(sentJobs.getJobIds(),
                 pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(10), Duration.ofMinutes(10)));

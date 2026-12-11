@@ -15,6 +15,8 @@
  */
 package sleeper.systemtest.dsl.bulkexport;
 
+import io.qameta.allure.Step;
+
 import sleeper.bulkexport.core.model.BulkExportQuery;
 import sleeper.systemtest.dsl.SystemTestContext;
 import sleeper.systemtest.dsl.instance.SystemTestInstanceContext;
@@ -35,6 +37,7 @@ public class BulkExportDsl {
         driver = instance.adminRoleDrivers().bulkExport(context);
     }
 
+    @Step("Send a bulk export query for all rows")
     public BulkExportDsl sendAllRowsQuery() {
         driver.sendJob(generateBulkExportQuery());
         return this;

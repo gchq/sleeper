@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.iterator.closeable.CloseableIterator;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.model.OptionalStack;
@@ -34,8 +36,8 @@ import sleeper.systemtest.dsl.instance.DeadLettersDsl;
 import sleeper.systemtest.dsl.instance.SystemTestInstanceConfiguration;
 import sleeper.systemtest.dsl.instance.SystemTestOptionalStacks;
 import sleeper.systemtest.dsl.instance.SystemTestParameters;
-import sleeper.systemtest.dsl.instance.SystemTestTableFiles;
 import sleeper.systemtest.dsl.instance.SystemTestTablesDsl;
+import sleeper.systemtest.dsl.instance.TableFilesDsl;
 import sleeper.systemtest.dsl.metrics.TableMetricsDsl;
 import sleeper.systemtest.dsl.partitioning.PartitioningDsl;
 import sleeper.systemtest.dsl.python.PythonApiDsl;
@@ -87,32 +89,39 @@ public class SleeperDsl {
         this.context = context;
     }
 
+    @Step("Connect to instance {configuration.shortName} with an online table")
     public void connectToInstanceAddOnlineTable(SystemTestInstanceConfiguration configuration) {
         context.instance().connectTo(configuration);
         context.instance().addDefaultTables(Map.of(TABLE_ONLINE, "true"));
     }
 
+    @Step("Connect to instance {configuration.shortName} with an offline table")
     public void connectToInstanceAddOfflineTable(SystemTestInstanceConfiguration configuration) {
         context.instance().connectTo(configuration);
         context.instance().addDefaultTables(Map.of(TABLE_ONLINE, "false"));
     }
 
+    @Step("Connect to instance {configuration.shortName} with no tables")
     public void connectToInstanceNoTables(SystemTestInstanceConfiguration configuration) {
         context.instance().connectTo(configuration);
     }
 
+    @Step("Get instance properties")
     public InstanceProperties instanceProperties() {
         return context.instance().getInstanceProperties();
     }
 
+    @Step("Get table properties")
     public TableProperties tableProperties() {
         return context.instance().getTableProperties();
     }
 
+    @Step("Get table descriptor")
     public String tableDescriptor() {
         return context.instance().getTableDescriptor();
     }
 
+    @Step("Update table properties")
     public void updateTableProperties(Map<TableProperty, String> values) {
         context.instance().updateTableProperties(values);
     }
@@ -121,8 +130,8 @@ public class SleeperDsl {
         return new SourceFilesDsl(context, baseDrivers.sourceFiles(context));
     }
 
-    public SystemTestTableFiles tableFiles() {
-        return new SystemTestTableFiles(context.instance());
+    public TableFilesDsl tableFiles() {
+        return new TableFilesDsl(context.instance());
     }
 
     public PartitioningDsl partitioning() {
@@ -177,45 +186,55 @@ public class SleeperDsl {
         return new LocalFilesDsl(context.instance(), baseDrivers.localFiles(context), tempDir);
     }
 
+    @Step("Set overrides for generated values")
     public void setGeneratorOverrides(GenerateNumberedValueOverrides overrides) {
         context.instance().setGeneratorOverrides(overrides);
     }
 
+    @Step("Generate numbered rows")
     public GenerateNumberedRows generateNumberedRows() {
         return context.instance().numberedRows();
     }
 
+    @Step("Generate numbered rows")
     public GenerateNumberedRows generateNumberedRows(Schema schema) {
         return context.instance().numberedRows(schema);
     }
 
+    @Step("Scramble numbered rows")
     public RowNumbers scrambleNumberedRows(LongStream longStream) {
         return RowNumbers.scrambleNumberedRows(longStream);
     }
 
+    @Step("Get the split points directory")
     public Path getSplitPointsDirectory() {
         return parameters.getScriptsDirectory()
                 .resolve("test/splitpoints");
     }
 
+    @Step("Read rows from file {file.filename}")
     public CloseableIterator<Row> getRows(AllReferencesToAFile file) {
         Schema schema = context.instance().getTableProperties().getSchema();
         DataFilesDriver driver = context.instance().adminRoleDrivers().dataFiles(context);
         return driver.getRows(schema, file.getFilename());
     }
 
+    @Step("Enable optional stack {stack}")
     public void enableOptionalStack(OptionalStack stack) {
         new SystemTestOptionalStacks(context.instance()).addOptionalStack(stack);
     }
 
+    @Step("Enable optional stacks {stacks}")
     public void enableOptionalStacks(Collection<OptionalStack> stacks) {
         new SystemTestOptionalStacks(context.instance()).addOptionalStacks(stacks);
     }
 
+    @Step("Disable optional stack {stack}")
     public void disableOptionalStack(OptionalStack stack) {
         new SystemTestOptionalStacks(context.instance()).removeOptionalStack(stack);
     }
 
+    @Step("Disable optional stacks {stacks}")
     public void disableOptionalStacks(Collection<OptionalStack> stacks) {
         new SystemTestOptionalStacks(context.instance()).removeOptionalStacks(stacks);
     }
@@ -228,6 +247,7 @@ public class SleeperDsl {
         return new SystemTestTablesDsl(context.instance());
     }
 
+    @Step("Use table {name}")
     public SleeperDsl table(String name) {
         context.instance().setCurrentTable(name);
         return this;

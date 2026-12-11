@@ -1,4 +1,9 @@
 Steps:
+  Connect to instance main with an online table: passed
+  Update table properties: passed
+  Update table properties: passed
+  Ingest numbered rows directly: passed
+  Split partitions: passed
   Split files into child partitions with 2 compaction job(s): passed
     Force creation of 2 compaction job(s): passed
     Wait for 1 compaction task(s) to start: passed

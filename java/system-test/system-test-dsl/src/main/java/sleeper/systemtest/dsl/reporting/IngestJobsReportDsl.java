@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.reporting;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.tracker.ingest.job.query.IngestJobStatus;
 
 import java.util.List;
@@ -29,10 +31,12 @@ public class IngestJobsReportDsl {
         this.jobs = jobs;
     }
 
+    @Step("Calculate statistics of finished ingest jobs")
     public JobsFinishedStatistics finishedStatistics() {
         return JobsFinishedStatistics.fromIngestJobs(jobs);
     }
 
+    @Step("List ingest job IDs")
     public List<String> jobIds() {
         return jobs.stream()
                 .map(IngestJobStatus::getJobId)

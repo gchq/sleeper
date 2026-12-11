@@ -30,7 +30,7 @@ import static sleeper.systemtest.dsl.testutil.InMemoryTestInstance.IN_MEMORY_MAI
 import static sleeper.systemtest.dsl.util.SystemTestSchema.DEFAULT_SCHEMA;
 
 @InMemoryDslTest
-public class SystemTestTableFilesSortedCheckTest {
+public class TableFilesDslSortedCheckTest {
 
     Path tempDir;
 

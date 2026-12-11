@@ -16,6 +16,7 @@
 
 package sleeper.systemtest.dsl.sourcedata;
 
+import io.qameta.allure.Step;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -75,6 +76,7 @@ public class DataGenerationClusterDsl {
                 pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(10), Duration.ofMinutes(2)));
     }
 
+    @Step("Run {numberOfJobs} data generation job(s)")
     public DataGenerationClusterDsl runDataGenerationJobs(int numberOfJobs, Consumer<SystemTestDataGenerationJob.Builder> config, PollWithRetries poll) {
         SystemTestDataGenerationJob jobSpec = SystemTestDataGenerationJob.builder()
                 .applyMutation(config)
@@ -88,29 +90,35 @@ public class DataGenerationClusterDsl {
         return this;
     }
 
+    @Step("Send all generated files as one job to the queue in {queueUrlProperty}")
     public DataGenerationClusterDsl sendAllGeneratedFilesAsOneJob(CdkDefinedInstanceProperty queueUrlProperty) {
         sentJobs.addSentJob(ingestByQueue.sendJobGetId(queueUrlProperty, lastGeneratedFiles.getIngestJobFilesCombiningAll()));
         return this;
     }
 
+    @Step("Wait for an ingest task to start one of the generated jobs")
     public DataGenerationClusterDsl waitForStandardIngestTask() {
         tasksDriver.waitForTasksForCurrentInstance().waitUntilOneTaskStartedAJob(jobIds(), pollDriver);
         return this;
     }
 
+    @Step("Wait for {expectedTasks} ingest task(s) to start the generated jobs")
     public DataGenerationClusterDsl waitForStandardIngestTasks(int expectedTasks, PollWithRetries poll) {
         tasksDriver.waitForTasksForCurrentInstance().waitUntilNumTasksStartedAJob(expectedTasks, jobIds(), poll);
         return this;
     }
 
+    @Step("Wait for generated ingest jobs to finish")
     public void waitForIngestJobs() {
         waitForIngestJobs.waitForJobs(jobIds());
     }
 
+    @Step("Wait for generated ingest jobs to finish")
     public void waitForIngestJobs(PollWithRetries poll) {
         waitForIngestJobs.waitForJobs(jobIds(), poll);
     }
 
+    @Step("Wait for generated bulk import jobs to finish")
     public void waitForBulkImportJobs(PollWithRetries poll) {
         waitForBulkImportJobs.waitForJobs(jobIds(), poll);
     }
@@ -127,6 +135,7 @@ public class DataGenerationClusterDsl {
                 pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(5), Duration.ofMinutes(1)));
     }
 
+    @Step("Wait for {expectedFileReferences} file reference(s) to be added by data generation")
     public void waitForTotalFileReferences(int expectedFileReferences, PollWithRetries poll) {
         try {
             poll.pollUntil("file references are added", () -> {
@@ -147,10 +156,12 @@ public class DataGenerationClusterDsl {
         return instance.getStateStore().getFileReferences();
     }
 
+    @Step("Find ingest job IDs in the source bucket")
     public List<String> findIngestJobIdsInSourceBucket() {
         return sourceFiles.findGeneratedFiles().getJobIdsFromIndividualFiles();
     }
 
+    @Step("Check whether the data generation cluster is disabled")
     public boolean isDisabled() {
         return !context.isSystemTestClusterEnabled();
     }

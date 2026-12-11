@@ -15,6 +15,7 @@
  */
 package sleeper.systemtest.dsl.statestore;
 
+import io.qameta.allure.Step;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,6 +62,7 @@ public class StateStoreDsl {
         return new StateStoreFakeCommitsDsl(context, driver, logsDriver, pollDriver);
     }
 
+    @Step("Measure state store commits per second for the table")
     public double commitsPerSecondForTable() {
         TableStatus table = context.instance().getTableStatus();
         double commitsPerSecond = commitsPerSecondByTableId()
@@ -69,6 +71,7 @@ public class StateStoreDsl {
         return commitsPerSecond;
     }
 
+    @Step("Measure state store commits per second for each table")
     public Map<String, Double> commitsPerSecondByTable() {
         Map<String, Double> byTableId = commitsPerSecondByTableId();
         SystemTestInstanceContext instance = context.instance();
@@ -90,55 +93,66 @@ public class StateStoreDsl {
                                 .collect(toSet()));
     }
 
+    @Step("Trigger state store snapshot creation")
     public StateStoreDsl invokeSnapshotCreation() {
         adminDriver.triggerCreateSnapshots(
                 context.instance().streamTableProperties().map(TableProperties::getStatus));
         return this;
     }
 
+    @Step("Trigger state store snapshot creation for a set of tables")
     public StateStoreDsl invokeSnapshotCreationForTablesByDescriptor(Stream<String> descriptors) {
         adminDriver.triggerCreateSnapshots(context.instance().streamTableStatusByDescriptors(descriptors));
         return this;
     }
 
+    @Step("Trigger state store snapshot deletion for a set of tables")
     public StateStoreDsl invokeSnapshotDeletionForTablesByDescriptor(Stream<String> descriptors) {
         adminDriver.triggerDeleteSnapshots(context.instance().streamTableStatusByDescriptors(descriptors));
         return this;
     }
 
+    @Step("Trigger state store transaction deletion for a set of tables")
     public StateStoreDsl invokeTransactionDeletionForTablesByDescriptor(Stream<String> descriptors) {
         adminDriver.triggerDeleteTransactions(context.instance().streamTableStatusByDescriptors(descriptors));
         return this;
     }
 
+    @Step("Wait for a files snapshot")
     public StateStoreDsl waitForFilesSnapshot(Predicate<AllReferencesToAllFiles> condition) {
         snapshotWaits().waitForFilesSnapshot(PollWithRetries.intervalAndPollingTimeout(Duration.ofSeconds(1), Duration.ofMinutes(2)), condition);
         return this;
     }
 
+    @Step("Wait for a partitions snapshot")
     public StateStoreDsl waitForPartitionsSnapshot(Predicate<PartitionTree> condition) {
         snapshotWaits().waitForPartitionsSnapshot(PollWithRetries.intervalAndPollingTimeout(Duration.ofSeconds(1), Duration.ofMinutes(2)), condition);
         return this;
     }
 
+    @Step("Wait for a files snapshot")
     public AllReferencesToAllFiles waitForFilesSnapshot(PollWithRetries intervalAndPollingTimeout, Predicate<AllReferencesToAllFiles> condition) {
         return snapshotWaits().waitForFilesSnapshot(intervalAndPollingTimeout, condition);
     }
 
+    @Step("Wait for a partitions snapshot")
     public PartitionTree waitForPartitionsSnapshot(PollWithRetries intervalAndPollingTimeout, Predicate<PartitionTree> condition) {
         return snapshotWaits().waitForPartitionsSnapshot(intervalAndPollingTimeout, condition);
     }
 
+    @Step("Wait for files snapshots to decrease to {number}")
     public StateStoreDsl waitForFilesSnapshotsToDecreaseTo(int number) {
         snapshotWaits().waitForFilesSnapshotCountDecrease(PollWithRetries.intervalAndPollingTimeout(Duration.ofSeconds(1), Duration.ofMinutes(2)), number);
         return this;
     }
 
+    @Step("Wait for partitions snapshots to decrease to {number}")
     public StateStoreDsl waitForPartitionsSnapshotsToDecreaseTo(int number) {
         snapshotWaits().waitForPartitionsSnapshotCountDecrease(PollWithRetries.intervalAndPollingTimeout(Duration.ofSeconds(1), Duration.ofMinutes(2)), number);
         return this;
     }
 
+    @Step("Wait for file transactions to be deleted")
     public StateStoreDsl waitForNoFileTransactions() {
         try {
             pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(1), Duration.ofMinutes(2))
@@ -151,6 +165,7 @@ public class StateStoreDsl {
         return this;
     }
 
+    @Step("Wait for partition transactions to be deleted")
     public StateStoreDsl waitForNoPartitionTransactions() {
         try {
             pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(1), Duration.ofMinutes(2))
@@ -177,6 +192,7 @@ public class StateStoreDsl {
                 context.instance().getInstanceProperties(), context.instance().getTableProperties());
     }
 
+    @Step("Add an unreadable files snapshot")
     public void addUnreadableFilesSnapshot() {
         adminDriver.addUnreadableFilesSnapshot(
                 context.instance().getInstanceProperties(), context.instance().getTableProperties());

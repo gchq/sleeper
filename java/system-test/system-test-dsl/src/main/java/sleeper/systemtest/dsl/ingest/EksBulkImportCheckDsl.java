@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.ingest;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.util.PollWithRetries;
 import sleeper.systemtest.dsl.SystemTestContext;
 import sleeper.systemtest.dsl.SystemTestDrivers;
@@ -45,6 +47,7 @@ public class EksBulkImportCheckDsl {
      * @param  poll the polling configuration
      * @return      a map of job ID to final execution status
      */
+    @Step("Wait for EKS bulk import state machine executions to finish")
     public Collection<String> waitUntilExecutionsFinishedGetStatuses(PollWithRetries poll) {
         try {
             return pollDriver.poll(poll)
@@ -57,10 +60,12 @@ public class EksBulkImportCheckDsl {
         }
     }
 
+    @Step("List EKS bulk import driver pods")
     public List<String> getDriverPods() {
         return adminDriver.getDriverPods();
     }
 
+    @Step("List EKS jobs for bulk import")
     public List<String> getJobs() {
         return adminDriver.getJobs();
     }

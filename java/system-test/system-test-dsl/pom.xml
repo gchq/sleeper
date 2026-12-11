@@ -154,6 +154,12 @@
             <artifactId>approvaltests</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Reads the bytecode of the DSL to check how its steps are declared -->
+        <dependency>
+            <groupId>org.ow2.asm</groupId>
+            <artifactId>asm</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-params</artifactId>

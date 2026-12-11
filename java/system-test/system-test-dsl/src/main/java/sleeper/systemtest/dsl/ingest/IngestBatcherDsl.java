@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.ingest;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.util.PollWithRetries;
 import sleeper.ingest.batcher.core.IngestBatcherTrackedFile;
 import sleeper.systemtest.dsl.SystemTestContext;
@@ -55,6 +57,7 @@ public class IngestBatcherDsl {
         pollDriver = drivers.pollWithRetries();
     }
 
+    @Step("Send files to the ingest batcher, expecting {expectedJobs} job(s): {filenames}")
     public IngestBatcherDsl sendSourceFilesExpectingJobs(int expectedJobs, String... filenames) {
         Set<String> jobIdsBefore = jobIdsInStore().collect(toUnmodifiableSet());
         driver.sendFiles(sourceFiles.lastFolderWrittenTo().getIngestJobFilesInBucket(Stream.of(filenames)));
@@ -74,16 +77,19 @@ public class IngestBatcherDsl {
         return this;
     }
 
+    @Step("Wait for an ingest task to start one of the jobs from the ingest batcher")
     public IngestBatcherDsl waitForStandardIngestTask() {
         tasksDriver.waitForTasksForCurrentInstance().waitUntilOneTaskStartedAJob(sentJobs.getJobIds(), pollDriver);
         return this;
     }
 
+    @Step("Wait for ingest jobs from the ingest batcher to finish")
     public IngestBatcherDsl waitForIngestJobs() {
         waitForIngest.waitForJobs(sentJobs.getJobIds());
         return this;
     }
 
+    @Step("Wait for bulk import jobs from the ingest batcher to finish")
     public IngestBatcherDsl waitForBulkImportJobs(PollWithRetries pollWithRetries) {
         waitForBulkImport.waitForJobs(sentJobs.getJobIds(), pollWithRetries);
         return this;

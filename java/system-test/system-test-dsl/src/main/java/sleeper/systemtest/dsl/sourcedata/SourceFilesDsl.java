@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.sourcedata;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.row.Row;
 import sleeper.core.schema.Schema;
 import sleeper.systemtest.dsl.SystemTestContext;
@@ -40,20 +42,24 @@ public class SourceFilesDsl {
         this.sourceFolder = SourceFilesFolder.writeToSystemTestBucket(context);
     }
 
+    @Step("Following steps will write source files to the data bucket")
     public SourceFilesDsl inDataBucket() {
         sourceFolder = SourceFilesFolder.writeToDataBucket(instance);
         return this;
     }
 
+    @Step("Following steps will write sketches for source files")
     public SourceFilesDsl writeSketches() {
         writeSketches = true;
         return this;
     }
 
+    @Step("Create source file with numbered rows: {filename}")
     public SourceFilesDsl createWithNumberedRows(String filename, LongStream numbers) {
         return create(filename, instance.numberedRows().iteratorFrom(numbers));
     }
 
+    @Step("Create source file with numbered rows: {filename}")
     public SourceFilesDsl createWithNumberedRows(Schema schema, String filename, LongStream numbers) {
         return create(schema, filename, instance.numberedRows(schema).iteratorFrom(numbers));
     }
@@ -62,6 +68,7 @@ public class SourceFilesDsl {
         return create(filename, List.of(rows));
     }
 
+    @Step("Create source file: {filename}")
     public SourceFilesDsl create(String filename, Iterable<Row> rows) {
         return create(filename, rows.iterator());
     }

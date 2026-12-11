@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.metrics;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.metrics.TableMetrics;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.systemtest.dsl.instance.SystemTestInstanceContext;
@@ -32,16 +34,19 @@ public class TableMetricsDsl {
         this.driver = driver;
     }
 
+    @Step("Trigger table metrics generation")
     public TableMetricsDsl generate() {
         driver.triggerTableMetricsGeneration(instance.streamTableProperties().map(TableProperties::getStatus));
         return this;
     }
 
+    @Step("Trigger table metrics generation for the given tables")
     public TableMetricsDsl triggerForTablesByDescriptor(Stream<String> descriptors) {
         driver.triggerTableMetricsGeneration(instance.streamTableStatusByDescriptors(descriptors));
         return this;
     }
 
+    @Step("Wait for and retrieve table metrics")
     public TableMetrics get() {
         return driver.getTableMetrics(instance.getTableProperties());
     }

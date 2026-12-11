@@ -16,6 +16,7 @@
 
 package sleeper.systemtest.dsl.instance;
 
+import io.qameta.allure.Step;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,30 +33,34 @@ import java.util.stream.Collectors;
 
 import static java.util.Map.entry;
 
-public class SystemTestTableFiles {
-    public static final Logger LOGGER = LoggerFactory.getLogger(SystemTestTableFiles.class);
+public class TableFilesDsl {
+    public static final Logger LOGGER = LoggerFactory.getLogger(TableFilesDsl.class);
 
     private final SystemTestInstanceContext instance;
 
-    public SystemTestTableFiles(SystemTestInstanceContext instance) {
+    public TableFilesDsl(SystemTestInstanceContext instance) {
         this.instance = instance;
     }
 
+    @Step("Get all files in the state store")
     public AllReferencesToAllFiles all() {
-        return instance.getStateStore().getAllFilesWithMaxUnreferenced(10000);
+        return loadAllFiles();
     }
 
+    @Step("Get file references in the state store")
     public List<FileReference> references() {
         return instance.getStateStore().getFileReferences();
     }
 
+    @Step("Count rows by filename in the state store")
     public Map<String, Long> rowsByFilename() {
-        return all().rowsByFilename();
+        return loadAllFiles().rowsByFilename();
     }
 
-    public SystemTestTableFiles waitForState(Predicate<AllReferencesToAllFiles> stateCheck, PollWithRetries poll) throws InterruptedException {
+    @Step("Wait for files in the state store to meet expected state")
+    public TableFilesDsl waitForState(Predicate<AllReferencesToAllFiles> stateCheck, PollWithRetries poll) throws InterruptedException {
         poll.pollUntil("files meet expected state", () -> {
-            AllReferencesToAllFiles files = all();
+            AllReferencesToAllFiles files = loadAllFiles();
             LOGGER.info("Found {} file references, {} referenced files, {} unreferenced files",
                     files.countFileReferences(),
                     files.getFilesWithReferences().size(),
@@ -65,24 +70,31 @@ public class SystemTestTableFiles {
         return this;
     }
 
+    @Step("Get all files in the state store of each table")
     public Map<String, AllReferencesToAllFiles> filesByTable() {
         return instance.streamTableProperties().parallel()
                 .map(this::getFiles)
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
+    @Step("Get file references in the state store of each table")
     public Map<String, List<FileReference>> referencesByTable() {
         return instance.streamTableProperties().parallel()
                 .map(this::getReferences)
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
+    @Step("Get file references in the state store of tables: {tableDescriptors}")
     public Map<String, List<FileReference>> referencesByTable(List<String> tableDescriptors) {
         return tableDescriptors.stream()
                 .map(descriptor -> instance.getTablePropertiesByDescriptor(descriptor).orElseThrow())
                 .parallel()
                 .map(this::getReferences)
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    private AllReferencesToAllFiles loadAllFiles() {
+        return instance.getStateStore().getAllFilesWithMaxUnreferenced(10000);
     }
 
     private Map.Entry<String, List<FileReference>> getReferences(TableProperties properties) {
