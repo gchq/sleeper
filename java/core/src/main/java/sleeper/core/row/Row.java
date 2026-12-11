@@ -179,7 +179,7 @@ public class Row {
      */
     @Override
     public String toString() {
-        Map<String, Object> cloneWithWrappedByteArray = new LinkedHashMap<>();
+        Map<String, Object> cloneWithWrappedByteArray = isOrdered() ? new LinkedHashMap<>() : new HashMap<>();
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             if (entry.getValue() instanceof byte[]) {
                 cloneWithWrappedByteArray.put(entry.getKey(), ByteArray.wrap((byte[]) entry.getValue()));
