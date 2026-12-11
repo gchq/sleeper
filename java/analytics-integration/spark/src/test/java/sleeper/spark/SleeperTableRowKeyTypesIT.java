@@ -17,7 +17,6 @@ package sleeper.spark;
 
 import org.apache.spark.sql.Dataset;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -295,9 +294,6 @@ public class SleeperTableRowKeyTypesIT extends SleeperTableITBase {
         }
 
         @Test
-        @Disabled("Fails as the row with key [110, 1] is returned. The range is converted to have an exclusive maximum of "
-                + "[110, -128], which is the next value when bytes are compared as signed, but DataFusion compares bytes as unsigned. "
-                + "Currently fails earlier with an IllegalArgumentException, as RangeIntersector cannot intersect byte array ranges")
         void shouldFilterByRowKeyUpToInclusiveMaximumThatIsPrefixOfStoredKey() {
             // When
             // - The key [110, 1] is greater than [110], so is outside of the range
@@ -308,9 +304,6 @@ public class SleeperTableRowKeyTypesIT extends SleeperTableITBase {
         }
 
         @Test
-        @Disabled("Fails as the row with key [30, 1] is not returned. The range is converted to have an inclusive minimum of "
-                + "[30, -128], which is the next value when bytes are compared as signed, but DataFusion compares bytes as unsigned. "
-                + "Currently fails earlier with an IllegalArgumentException, as RangeIntersector cannot intersect byte array ranges")
         void shouldFilterByRowKeyFromExclusiveMinimumThatIsPrefixOfStoredKey() {
             // When
             // - The key [30, 1] is greater than [30], so is inside the range
@@ -321,8 +314,6 @@ public class SleeperTableRowKeyTypesIT extends SleeperTableITBase {
         }
 
         @Test
-        @Disabled("Fails as no rows are returned. Sleeper compares bytes as signed when assigning rows to partitions, so these "
-                + "keys are held in the left partition, but DataFusion compares bytes as unsigned when applying the partition region")
         void shouldReadRowsWithRowKeyBytesOf128OrMore() throws Exception {
             // Given
             ingest(table, tableStateStore, List.of(byteKeyRow(130), byteKeyRow(200), byteKeyRow(250)));
