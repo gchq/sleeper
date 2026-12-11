@@ -293,10 +293,12 @@ deletion or reinitialisation in more depth.
 
 TODO replace potential approaches section with this.
 
-We've based some issues on this analysis. Further information about potential approaches is on the issues:
+We've based some issues on this analysis. Further information is on the issues:
 
 - https://github.com/gchq/sleeper/issues/8878 Discard state store commits which fail write-time validation.
 - https://github.com/gchq/sleeper/issues/8877 Duplicate transaction log entries become unreadable when first copy is deleted.
+- https://github.com/gchq/sleeper/issues/8929 Transaction body file is never deleted if a commit fails to send.
+- https://github.com/gchq/sleeper/issues/8930 Expire transaction body files instead of deleting them with the transaction log entry.
 - https://github.com/gchq/sleeper/issues/8618 State store commit failures in lambda are ignored.
 - https://github.com/gchq/sleeper/issues/8364 State store commits do not recover after a temporary failure, and redrive may produce unexpected behaviour.
 
@@ -311,12 +313,6 @@ From a standpoint of ordering of commits, it's safe to enable retries on the que
 need to be sent to the back of the queue or not.
 
 We think we can discard validation failures when adding commits. We'll look at the details of this.
-
-For commits validated at read time, failures are already handled and reported correctly, but there's a case where the
-same transaction body file can be included in multiple log entries, and that needs extra handling. At time of writing
-this is just ingest and compaction commit.
-
-When sending commits, we need to add some handling to ensure the transaction log body file is deleted if it fails.
 
 We need to review how batches of pending compaction jobs are handled when they fail.
 
@@ -345,18 +341,6 @@ this call, it will stall for the full visibility timeout. We may need to reduce 
 
 We will want to ensure that any non-retryable failure is consumed and does not return back to SQS. This includes
 deserialisation failures, transaction validation failures, and transactions whose body file has been deleted.
-
-### Validation failures
-
-For validation failures adding commits, we can introduce handling to detect and delete the invalid commits immediately.
-This lets us focus retries on infrastructure problems.
-
-We could consider reporting on the failures, but we may want to avoid updating a job tracker inside the state store
-committer as that would add latency. For now we'll assume we don't need to report on this, since the write-time
-validated commits all have clean handling if they are discarded.
-
-There is an exception to this in pending compaction job batch failures, but we'll look at that separately. We assume we
-can log validation failure in the committer and move on.
 
 ### Avoiding phantom files
 
