@@ -110,6 +110,7 @@ import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_PARQ
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_PARTITIONS_SNAPSHOT_BATCH_SIZE;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_PARTITION_SPLIT_ASYNC_COMMIT;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_ROW_GROUP_SIZE;
+import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_STATESTORE_COMMITTER_UPDATE_ON_EVERY_BATCH;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_STATESTORE_COMMITTER_UPDATE_ON_EVERY_COMMIT;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_STATISTICS_TRUNCATE_LENGTH;
@@ -570,6 +571,19 @@ public interface TableProperty extends SleeperProperty, TablePropertyComputeValu
             .defaultProperty(DEFAULT_MIN_TRANSACTIONS_AHEAD_TO_LOAD_SNAPSHOT)
             .description("The minimum number of transactions that a snapshot must be ahead of the local " +
                     "state, before we load the snapshot instead of updating from the transaction log.")
+            .propertyGroup(TablePropertyGroup.METADATA)
+            .build();
+    TableProperty SNAPSHOT_CREATION_MAX_READ_SECS = Index.propertyBuilder("sleeper.table.statestore.transactionlog.snapshot.creation.max.read.seconds")
+            .defaultProperty(DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS)
+            .description("The maximum number of seconds to spend creating transaction log snapshots for a table before " +
+                    "we stop reading transactions. If this time passes, the snapshot is created at the last transaction " +
+                    "read, and the next snapshot continues from there. This lets snapshot creation make progress when " +
+                    "there are too many transactions to read before the snapshot creation lambda times out. Files are " +
+                    "snapshotted before partitions, using the same time limit. This should leave enough of the timeout " +
+                    "set in the instance property `sleeper.statestore.snapshot.creation.lambda.timeout.seconds` to save " +
+                    "the files snapshot, then create the partitions snapshot. If the lambda handles more than one table " +
+                    "at once, as set in `sleeper.statestore.snapshot.creation.batch.size`, each table is given this much " +
+                    "time.")
             .propertyGroup(TablePropertyGroup.METADATA)
             .build();
     TableProperty TRANSACTION_LOG_SNAPSHOT_EXPIRY_IN_DAYS = Index.propertyBuilder("sleeper.table.statestore.transactionlog.snapshot.expiry.days")
