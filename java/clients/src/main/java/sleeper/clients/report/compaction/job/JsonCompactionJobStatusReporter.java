@@ -29,7 +29,7 @@ import sleeper.core.tracker.job.run.JobRunTime;
 import sleeper.core.tracker.job.run.JobRuns;
 
 import java.io.PrintStream;
-import java.util.List;
+import java.util.stream.Stream;
 
 import static sleeper.clients.report.job.JsonJobRunReporter.jobRunsJsonSerializer;
 
@@ -53,7 +53,7 @@ public class JsonCompactionJobStatusReporter implements CompactionJobStatusRepor
     }
 
     @Override
-    public void report(List<CompactionJobStatus> statusList, JobQueryType queryType) {
-        out.println(gson.toJson(statusList));
+    public void report(Stream<CompactionJobStatus> jobStatuses, JobQueryType queryType) {
+        out.println(gson.toJson(jobStatuses.toList()));
     }
 }

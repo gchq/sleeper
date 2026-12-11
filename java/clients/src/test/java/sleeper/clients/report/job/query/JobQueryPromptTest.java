@@ -37,7 +37,7 @@ public class JobQueryPromptTest extends JobQueryTestBase {
     @Test
     public void shouldCreateAllQueryWithNoParameters() {
         // Given
-        when(tracker.getAllJobs(tableId)).thenReturn(exampleStatusList);
+        when(tracker.streamAllJobs(tableId)).thenReturn(exampleStatusList.stream());
         in.enterNextPrompt("a");
 
         // When
@@ -51,7 +51,7 @@ public class JobQueryPromptTest extends JobQueryTestBase {
     @Test
     public void shouldCreateUnfinishedQueryWithNoParameters() {
         // Given
-        when(tracker.getUnfinishedJobs(tableId)).thenReturn(exampleStatusList);
+        when(tracker.streamUnfinishedJobs(tableId)).thenReturn(exampleStatusList.stream());
         in.enterNextPrompt("u");
 
         // When
@@ -97,7 +97,7 @@ public class JobQueryPromptTest extends JobQueryTestBase {
         // Given
         Instant start = Instant.parse("2022-11-23T11:54:42.000Z");
         Instant end = Instant.parse("2022-11-30T11:54:42.000Z");
-        when(tracker.getJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList);
+        when(tracker.streamJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList.stream());
         in.enterNextPrompts("r", "20221123115442", "20221130115442");
 
         // When
@@ -113,7 +113,7 @@ public class JobQueryPromptTest extends JobQueryTestBase {
         // Given
         Instant start = Instant.parse("2022-11-23T11:54:42.000Z");
         Instant end = Instant.parse("2022-11-30T11:54:42.000Z");
-        when(tracker.getJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList);
+        when(tracker.streamJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList.stream());
         in.enterNextPrompts("r", "20221123115442", "");
 
         // When
@@ -129,7 +129,7 @@ public class JobQueryPromptTest extends JobQueryTestBase {
         // Given
         Instant start = Instant.parse("2022-11-30T07:54:42.000Z");
         Instant end = Instant.parse("2022-11-30T11:54:42.000Z");
-        when(tracker.getJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList);
+        when(tracker.streamJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList.stream());
         in.enterNextPrompts("r", "", "20221130115442");
 
         // When
@@ -145,7 +145,7 @@ public class JobQueryPromptTest extends JobQueryTestBase {
         // Given
         Instant start = Instant.parse("2022-11-23T11:54:42.000Z");
         Instant end = Instant.parse("2022-11-30T11:54:42.000Z");
-        when(tracker.getJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList);
+        when(tracker.streamJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList.stream());
         in.enterNextPrompts("r", "abc", "20221123115442", "20221130115442");
 
         // When
@@ -161,7 +161,7 @@ public class JobQueryPromptTest extends JobQueryTestBase {
         // Given
         Instant start = Instant.parse("2022-11-23T11:54:42.000Z");
         Instant end = Instant.parse("2022-11-30T11:54:42.000Z");
-        when(tracker.getJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList);
+        when(tracker.streamJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList.stream());
         in.enterNextPrompts("r", "20221123115442", "abc", "20221130115442");
 
         // When
@@ -175,7 +175,7 @@ public class JobQueryPromptTest extends JobQueryTestBase {
     @Test
     public void shouldRepeatQueryTypePromptWithInvalidQueryType() {
         // Given
-        when(tracker.getAllJobs(tableId)).thenReturn(exampleStatusList);
+        when(tracker.streamAllJobs(tableId)).thenReturn(exampleStatusList.stream());
         in.enterNextPrompts("abc", "a");
 
         // When
