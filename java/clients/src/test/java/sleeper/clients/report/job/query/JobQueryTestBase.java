@@ -74,7 +74,7 @@ public class JobQueryTestBase {
     }
 
     private List<CompactionJobStatus> queryStatuses(JobQueryType queryType, String queryParameters, Supplier<Instant> timeSupplier) {
-        return queryFrom(queryType, queryParameters, timeSupplier).run(tracker, tableId);
+        return queryFrom(queryType, queryParameters, timeSupplier).run(tracker, tableId).toList();
     }
 
     private JobQuery queryFrom(JobQueryType queryType, String queryParameters, Supplier<Instant> timeSupplier) {

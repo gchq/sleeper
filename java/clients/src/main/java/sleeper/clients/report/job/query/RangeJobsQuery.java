@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.TimeZone;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * A query to generate a report from a job tracker, for jobs that occurred in a given time period.
@@ -84,8 +85,8 @@ public class RangeJobsQuery implements JobQuery {
     }
 
     @Override
-    public List<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId) {
-        return tracker.getJobsInTimePeriod(tableId, start, end);
+    public Stream<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId) {
+        return tracker.streamJobsInTimePeriod(tableId, start, end);
     }
 
     @Override

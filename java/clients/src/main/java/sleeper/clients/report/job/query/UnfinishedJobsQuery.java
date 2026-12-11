@@ -22,6 +22,7 @@ import sleeper.core.tracker.ingest.job.query.IngestJobStatus;
 import sleeper.core.util.cli.CommandOption;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * A query to generate a report on jobs in a job tracker that have not yet finished.
@@ -43,8 +44,8 @@ public class UnfinishedJobsQuery implements JobQuery {
     }
 
     @Override
-    public List<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId) {
-        return tracker.getUnfinishedJobs(tableId);
+    public Stream<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId) {
+        return tracker.streamUnfinishedJobs(tableId);
     }
 
     @Override

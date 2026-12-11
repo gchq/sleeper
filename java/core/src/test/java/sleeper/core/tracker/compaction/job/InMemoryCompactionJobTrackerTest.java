@@ -256,6 +256,30 @@ class InMemoryCompactionJobTrackerTest {
         }
 
         @Test
+        void shouldStreamUnfinishedJobs() {
+            // Given
+            Instant createdTime1 = Instant.parse("2023-03-29T12:27:42Z");
+            Instant startedTime1 = Instant.parse("2023-03-29T12:27:43Z");
+            String taskId1 = "test-task-1";
+            var job1 = addStartedJob(createdTime1, startedTime1, taskId1);
+
+            Instant createdTime2 = Instant.parse("2023-03-29T13:27:42Z");
+            Instant startedTime2 = Instant.parse("2023-03-29T13:27:43Z");
+            Instant finishedTime2 = Instant.parse("2023-03-29T13:27:44Z");
+            Instant committedTime2 = Instant.parse("2023-03-29T13:27:45Z");
+            String taskId2 = "test-task-2";
+            addFinishedJobCommitted(createdTime2, summary(startedTime2, finishedTime2, 100, 100), committedTime2,
+                    taskId2);
+
+            // When / Then
+            assertThat(tracker.streamUnfinishedJobs(tableId))
+                    .containsExactly(
+                            jobStatusFrom(records().fromUpdates(
+                                    forJobRunOnTask(job1.getJobId(), defaultCreatedStatus(createdTime1)),
+                                    forJobRunOnTask(job1.getJobId(), taskId1, compactionStartedStatus(startedTime1)))));
+        }
+
+        @Test
         void shouldGetNoJobsWhenNoneUnfinished() {
             // Given
             addFinishedJobCommitted(Instant.parse("2023-03-29T15:10:12Z"),
@@ -300,6 +324,27 @@ class InMemoryCompactionJobTrackerTest {
         }
 
         @Test
+        void shouldStreamJobsByTaskId() {
+            // Given
+            Instant createdTime1 = Instant.parse("2023-03-29T12:27:42Z");
+            Instant startedTime1 = Instant.parse("2023-03-29T12:27:43Z");
+            String taskId1 = "test-task-1";
+            var job1 = addStartedJob(createdTime1, startedTime1, taskId1);
+
+            Instant createdTime2 = Instant.parse("2023-03-29T13:27:42Z");
+            Instant startedTime2 = Instant.parse("2023-03-29T13:27:43Z");
+            String taskId2 = "test-task-2";
+            addStartedJob(createdTime2, startedTime2, taskId2);
+
+            // When / Then
+            assertThat(tracker.streamJobsByTaskId(tableId, taskId1))
+                    .containsExactly(
+                            jobStatusFrom(records().fromUpdates(
+                                    forJobRunOnTask(job1.getJobId(), defaultCreatedStatus(createdTime1)),
+                                    forJobRunOnTask(job1.getJobId(), taskId1, compactionStartedStatus(startedTime1)))));
+        }
+
+        @Test
         void shouldGetNoJobsWhenNoneForGivenTask() {
             // Given
             addFinishedJobUncommitted(Instant.parse("2023-03-29T15:10:12Z"),
@@ -336,6 +381,29 @@ class InMemoryCompactionJobTrackerTest {
 
             // When / Then
             assertThat(tracker.getJobsInTimePeriod(tableId,
+                    Instant.parse("2023-03-29T12:00:00Z"),
+                    Instant.parse("2023-03-29T13:00:00Z")))
+                    .containsExactly(
+                            jobStatusFrom(records().fromUpdates(
+                                    forJobRunOnTask(job1.getJobId(), defaultCreatedStatus(createdTime1)),
+                                    forJobRunOnTask(job1.getJobId(), taskId1, compactionStartedStatus(startedTime1)))));
+        }
+
+        @Test
+        void shouldStreamJobsInTimePeriod() {
+            // Given
+            Instant createdTime1 = Instant.parse("2023-03-29T12:27:42Z");
+            Instant startedTime1 = Instant.parse("2023-03-29T12:27:43Z");
+            String taskId1 = "test-task-1";
+            var job1 = addStartedJob(createdTime1, startedTime1, taskId1);
+
+            Instant createdTime2 = Instant.parse("2023-03-29T13:27:42Z");
+            Instant startedTime2 = Instant.parse("2023-03-29T13:27:43Z");
+            String taskId2 = "test-task-2";
+            addStartedJob(createdTime2, startedTime2, taskId2);
+
+            // When / Then
+            assertThat(tracker.streamJobsInTimePeriod(tableId,
                     Instant.parse("2023-03-29T12:00:00Z"),
                     Instant.parse("2023-03-29T13:00:00Z")))
                     .containsExactly(
