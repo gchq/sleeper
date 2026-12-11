@@ -16,6 +16,7 @@
 
 package sleeper.systemtest.dsl.query;
 
+import io.qameta.allure.Step;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,16 +45,19 @@ public class QueryDsl {
         this.adminDrivers = context.instance().adminRoleDrivers();
     }
 
+    @Step("Following steps will run queries by queue")
     public QueryDsl byQueue() {
         driver = adminDrivers.queryByQueue(context);
         return this;
     }
 
+    @Step("Following steps will run queries directly")
     public QueryDsl direct() {
         driver = adminDrivers.directQuery(context);
         return this;
     }
 
+    @Step("Following steps will run queries by web socket")
     public QueryDsl webSocket() {
         // Note that this relies on permissions of the base credentials,
         // as the instance admin does not currently have working permissions for the web socket.
@@ -62,31 +66,36 @@ public class QueryDsl {
         return this;
     }
 
+    @Step("Query all rows in the table")
     public List<Row> allRowsInTable() {
-        return driver.run(queryCreator().allRowsQuery());
+        return runAllRowsQuery();
     }
 
+    @Step("Start running queries continuously in the background")
     public BackgroundQueries startContinuousQueries() {
         BackgroundQueries queries = new BackgroundQueries(this);
         queries.start();
         return queries;
     }
 
+    @Step("Query all rows in each table")
     public Map<String, List<Row>> allRowsByTable() {
         return driver.runForAllTables(QueryCreator::allRowsQuery);
     }
 
+    @Step("Query by row key {key}")
     public List<Row> byRowKey(String key, QueryRange... ranges) {
         return driver.run(queryCreator().byRowKey(key, List.of(ranges)));
     }
 
-    public TimedQueryResultsDsl timedByRowKey(String key, QueryRange... ranges) {
+    public TimedQueryResults timedByRowKey(String key, QueryRange... ranges) {
         Instant startTime = Instant.now();
         List<Row> rows = byRowKey(key, ranges);
         Instant endTime = Instant.now();
-        return new TimedQueryResultsDsl(startTime, endTime, rows);
+        return returnTimedResults(startTime, endTime, rows);
     }
 
+    @Step("Query all rows with processing configuration")
     public List<Row> allRowsWithProcessingConfig(
             Consumer<QueryProcessingConfig.Builder> config) {
         QueryProcessingConfig.Builder builder = QueryProcessingConfig.builder();
@@ -94,6 +103,7 @@ public class QueryDsl {
         return driver.run(queryCreator().allRowsQuery(builder.build()));
     }
 
+    @Step("Empty the query results bucket")
     public void emptyResultsBucket() {
         adminDrivers.clearQueryResults(context).deleteAllQueryResults();
     }
@@ -113,7 +123,7 @@ public class QueryDsl {
             queryThread = new Thread(() -> {
                 try {
                     while (!stopQueries.get()) {
-                        queryDsl.allRowsInTable();
+                        queryDsl.runAllRowsQuery();
 
                         queriesCompleted.incrementAndGet();
 
@@ -156,7 +166,16 @@ public class QueryDsl {
         }
     }
 
+    private List<Row> runAllRowsQuery() {
+        return driver.run(queryCreator().allRowsQuery());
+    }
+
     private QueryCreator queryCreator() {
         return new QueryCreator(context.instance());
+    }
+
+    @Step("Track how long the query took")
+    private TimedQueryResults returnTimedResults(Instant startTime, Instant endTime, List<Row> rows) {
+        return new TimedQueryResults(startTime, endTime, rows);
     }
 }

@@ -1,0 +1,15 @@
+Calls to the system test DSL are recorded as Allure steps, so that a report of a test shows each DSL call the test made. Each call should record exactly one step. A DSL class is a class whose name ends in Dsl.
+
+- Every public DSL method needs Allure's @Step annotation, with a readable name template that fills in its arguments, e.g. @Step("Wait for {expectedTasks} compaction task(s) to start"). The exception is a method that only returns another sub-DSL, such as compaction() on SleeperDsl.
+- An overload that only supplies defaults leaves @Step off, and delegates to the full overload with the same name, which has @Step. Each call then records one step, whichever overload it goes through.
+- A step that calls another step shows it as a nested step. This is followed through private helpers and lambdas. If that's intended because the parts are worth seeing, mark the caller @CompositeStep (sleeper.systemtest.dsl.CompositeStep). Otherwise remove @Step from the method that only delegates, or move the shared code into a method without @Step.
+- Each step name says what the step does without the context of the test around it, so different methods can't share a step name. Overloads of the same method may share one.
+
+Public DSL methods missing @Step:
+- sleeper.systemtest.dsl.steps.DslStepConventionTest.UnannotatedMethodDsl.doSomething()
+
+Steps calling other steps, without @CompositeStep:
+- sleeper.systemtest.dsl.steps.DslStepConventionTest.StepOnDelegatingOverloadDsl.waitForTasks(int) calls step sleeper.systemtest.dsl.steps.DslStepConventionTest.StepOnDelegatingOverloadDsl.waitForTasks(int, Duration)
+
+Step names shared by different methods:
+- "Do something" is used by sleeper.systemtest.dsl.steps.DslStepConventionTest.SharedNameDsl.first, sleeper.systemtest.dsl.steps.DslStepConventionTest.SharedNameDsl.second

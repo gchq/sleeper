@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.python;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.row.Row;
 import sleeper.systemtest.dsl.SystemTestContext;
 import sleeper.systemtest.dsl.instance.SystemTestInstanceContext;
@@ -38,6 +40,7 @@ public class PythonQueryDsl {
         this.outputDir = outputDir;
     }
 
+    @Step("Query via Python for {keyName} with exact keys: {keyValues}")
     public PythonQueryDsl exactKeys(String keyName, String... keyValues) {
         String queryId = UUID.randomUUID().toString();
         driver.exactKeys(outputDir, queryId, keyName, List.of(keyValues));
@@ -49,6 +52,7 @@ public class PythonQueryDsl {
         return range(key, instance.getTableName(), min, max);
     }
 
+    @Step("Query via Python for {key} from {min} to {max} in table {table}")
     public PythonQueryDsl range(String key, String table, Object min, Object max) {
         String queryId = UUID.randomUUID().toString();
         driver.range(outputDir, queryId, key, table, min, max);
@@ -56,6 +60,7 @@ public class PythonQueryDsl {
         return this;
     }
 
+    @Step("Query via Python for {key} from {min} to {max}")
     public PythonQueryDsl range(String key, Object min, boolean minInclusive, Object max, boolean maxInclusive) {
         String queryId = UUID.randomUUID().toString();
         driver.range(outputDir, queryId, key, min, minInclusive, max, maxInclusive);
@@ -63,6 +68,7 @@ public class PythonQueryDsl {
         return this;
     }
 
+    @Step("Read results of queries sent via Python")
     public Stream<Row> results() {
         return queryIds.stream().flatMap(queryId -> driver.results(outputDir, queryId));
     }

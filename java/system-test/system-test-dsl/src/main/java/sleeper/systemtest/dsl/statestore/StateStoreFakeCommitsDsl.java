@@ -15,6 +15,7 @@
  */
 package sleeper.systemtest.dsl.statestore;
 
+import io.qameta.allure.Step;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -64,31 +65,37 @@ public class StateStoreFakeCommitsDsl {
         getRunsAfterTime = context.reporting().getRecordingStartTime();
     }
 
+    @Step("Run setup to prepare the state store")
     public StateStoreFakeCommitsDsl setupStateStore(StateStoreSetup setup) {
         setup.setup(instance.getStateStore());
         return this;
     }
 
+    @Step("Send fake state store commits in parallel batches")
     public StateStoreFakeCommitsDsl sendBatched(Stream<StateStoreCommitMessage.Commit> commits) {
         sendParallelBatches(forCurrentTable(commits));
         return this;
     }
 
+    @Step("Send fake state store commits in parallel batches for each table")
     public StateStoreFakeCommitsDsl sendBatchedForEachTable(Stream<StateStoreCommitMessage.Commit> commits) {
         sendParallelBatches(forEachTable(commits));
         return this;
     }
 
+    @Step("Send fake state store commits in order for each table")
     public StateStoreFakeCommitsDsl sendBatchedInOrderForEachTable(Stream<StateStoreCommitMessage.Commit> commits) {
         sendSequentialBatches(forEachTable(commits));
         return this;
     }
 
+    @Step("Send a fake state store commit")
     public StateStoreFakeCommitsDsl send(StateStoreCommitMessage.Commit commit) {
         sendSequentialBatches(forCurrentTable(Stream.of(commit)));
         return this;
     }
 
+    @Step("Wait for state store committer logs to become readable with the commits")
     public StateStoreFakeCommitsDsl waitForCommitLogs() throws InterruptedException {
         waiter.waitForCommitLogs(
                 pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(20), Duration.ofMinutes(5)),
@@ -96,38 +103,40 @@ public class StateStoreFakeCommitsDsl {
         return this;
     }
 
+    @Step("Pause receiving state store commit messages")
     public StateStoreFakeCommitsDsl pauseReceivingCommitMessages() {
         driver.pauseReceivingMessages();
         return this;
     }
 
+    @Step("Resume receiving state store commit messages")
     public StateStoreFakeCommitsDsl resumeReceivingCommitMessages() {
         driver.resumeReceivingMessages();
         return this;
     }
 
+    @Step("Fake compacting all files to one per partition in the state store, adding transactions directly to the log")
     public void compactAllFilesToOnePerPartition() {
         CompactionJobFactory jobFactory = new CompactionJobFactory(instance.getInstanceProperties(), instance.getTableProperties());
-        setupStateStore(stateStore -> {
-            List<FileReference> allReferences = stateStore.getFileReferences();
-            Map<String, List<FileReference>> partitionIdToReferences = allReferences
-                    .stream().collect(groupingBy(FileReference::getPartitionId));
-            Map<String, Long> partitionIdToRows = allReferences
-                    .stream().collect(groupingBy(FileReference::getPartitionId, summingLong(FileReference::getNumberOfRows)));
-            List<CompactionJob> jobs = partitionIdToReferences.entrySet().stream()
-                    .map(entry -> jobFactory.createCompactionJob(entry.getValue(), entry.getKey()))
-                    .toList();
-            new AssignJobIdsTransaction(jobs.stream()
-                    .map(CompactionJob::createAssignJobIdRequest)
-                    .toList())
-                    .synchronousCommit(stateStore);
-            new ReplaceFileReferencesTransaction(jobs.stream()
-                    .map(job -> job.replaceFileReferencesRequestBuilder(
-                            partitionIdToRows.get(job.getPartitionId()))
-                            .build())
-                    .toList())
-                    .synchronousCommit(stateStore);
-        });
+        StateStore stateStore = instance.getStateStore();
+        List<FileReference> allReferences = stateStore.getFileReferences();
+        Map<String, List<FileReference>> partitionIdToReferences = allReferences
+                .stream().collect(groupingBy(FileReference::getPartitionId));
+        Map<String, Long> partitionIdToRows = allReferences
+                .stream().collect(groupingBy(FileReference::getPartitionId, summingLong(FileReference::getNumberOfRows)));
+        List<CompactionJob> jobs = partitionIdToReferences.entrySet().stream()
+                .map(entry -> jobFactory.createCompactionJob(entry.getValue(), entry.getKey()))
+                .toList();
+        new AssignJobIdsTransaction(jobs.stream()
+                .map(CompactionJob::createAssignJobIdRequest)
+                .toList())
+                .synchronousCommit(stateStore);
+        new ReplaceFileReferencesTransaction(jobs.stream()
+                .map(job -> job.replaceFileReferencesRequestBuilder(
+                        partitionIdToRows.get(job.getPartitionId()))
+                        .build())
+                .toList())
+                .synchronousCommit(stateStore);
     }
 
     private void sendParallelBatches(Stream<StateStoreCommitRequest> messages) {

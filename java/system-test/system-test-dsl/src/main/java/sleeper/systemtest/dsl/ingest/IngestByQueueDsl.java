@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.ingest;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.properties.instance.CdkDefinedInstanceProperty;
 import sleeper.core.util.PollWithRetries;
 import sleeper.systemtest.dsl.sourcedata.IngestSourceFilesContext;
@@ -37,8 +39,8 @@ public class IngestByQueueDsl {
 
     public IngestByQueueDsl(
             SentIngestJobsContext sentJobs, IngestSourceFilesContext sourceFiles, IngestByQueue ingest,
-            CdkDefinedInstanceProperty defaultQueueProperty,
-            IngestTasksDriver tasksDriver, WaitForJobs waitForJobs, PollWithRetriesDriver pollDriver) {
+            CdkDefinedInstanceProperty defaultQueueProperty, IngestTasksDriver tasksDriver,
+            WaitForJobs waitForJobs, PollWithRetriesDriver pollDriver) {
         this.sentJobs = sentJobs;
         this.sourceFiles = sourceFiles;
         this.ingest = ingest;
@@ -52,25 +54,30 @@ public class IngestByQueueDsl {
         return sendSourceFiles(defaultQueueProperty, files);
     }
 
+    @Step("Send files for ingest via {queueProperty}: {files}")
     public IngestByQueueDsl sendSourceFiles(CdkDefinedInstanceProperty queueProperty, String... files) {
         sentJobs.addSentJob(ingest.sendJobGetId(queueProperty, sourceFiles(files)));
         return this;
     }
 
+    @Step("Send files for ingest into every table: {files}")
     public IngestByQueueDsl sendSourceFilesToAllTables(String... files) {
         sentJobs.addSentJobs(ingest.sendJobToAllTablesGetIds(defaultQueueProperty, sourceFiles(files)));
         return this;
     }
 
+    @Step("Wait for an ingest task to start one of the jobs just sent")
     public IngestByQueueDsl waitForTask() {
         tasksDriver.waitForTasksForCurrentInstance().waitUntilOneTaskStartedAJob(sentJobs.getJobIds(), pollDriver);
         return this;
     }
 
+    @Step("Wait for ingest jobs to finish")
     public void waitForJobs() {
         waitForJobs.waitForJobs(sentJobs.getJobIds());
     }
 
+    @Step("Wait for ingest jobs to finish")
     public void waitForJobs(PollWithRetries pollWithRetries) {
         waitForJobs.waitForJobs(sentJobs.getJobIds(), pollWithRetries);
     }

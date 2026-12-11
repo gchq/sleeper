@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.python;
 
+import io.qameta.allure.Step;
+
 import sleeper.systemtest.dsl.SystemTestContext;
 import sleeper.systemtest.dsl.SystemTestDrivers;
 import sleeper.systemtest.dsl.ingest.IngestByAnyQueueDriver;
@@ -40,6 +42,7 @@ public class PythonBulkImportDsl {
         pollDriver = drivers.pollWithRetries();
     }
 
+    @Step("Send a bulk import job via Python for files: {files}")
     public PythonBulkImportDsl fromS3(String... files) {
         String jobId = UUID.randomUUID().toString();
         ingestDriver.sendJobWithFiles(jobId, files);
@@ -47,6 +50,7 @@ public class PythonBulkImportDsl {
         return this;
     }
 
+    @Step("Wait for bulk import jobs sent via Python to finish")
     public void waitForJobs() {
         waitForJobs.waitForJobs(sentJobs.getJobIds(),
                 pollDriver.pollWithIntervalAndTimeout(Duration.ofSeconds(10), Duration.ofMinutes(10)));

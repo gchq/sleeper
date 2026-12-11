@@ -13,18 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package sleeper.systemtest.dsl.query;
 
-import sleeper.core.row.Row;
+package sleeper.systemtest.dsl;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
-public record TimedQueryResultsDsl(Instant startTime, Instant endTime, List<Row> rows) {
-
-    public Duration duration() {
-        return Duration.between(startTime, endTime);
-    }
-
+/**
+ * Marks a DSL step that calls other steps on purpose, so that they are recorded as nested steps. This has no
+ * behaviour at runtime, but is used when verifying that steps are annotated correctly.
+ */
+@Retention(RetentionPolicy.CLASS)
+@Target(ElementType.METHOD)
+public @interface CompositeStep {
 }
