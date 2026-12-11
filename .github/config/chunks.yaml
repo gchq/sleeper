@@ -4,7 +4,6 @@ chunks:
     workflow: chunk-clients-cdk.yaml
     modules:
       - clients
-      - analytics-integration/spark
       - deployment/cdk
       - deployment/cdk-custom-resources
       - deployment/cdk-vpc-check-lambda
@@ -64,6 +63,7 @@ chunks:
       - query/query-datafusion
       - compaction/compaction-datafusion
       - analytics-integration/athena
+      - analytics-integration/spark
       - common/foreign-bridge
   ingest:
     name: Ingest

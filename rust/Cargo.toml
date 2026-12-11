@@ -25,7 +25,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.39.1-SNAPSHOT"
+version = "0.39.1"
 edition = "2024"
 rust-version = "1.96"
 publish = false
@@ -62,8 +62,7 @@ object_store = { version = "0.14.2" }         # Remote cloud storage access
 # owo-colors = { version = "4.3.0" }                  # Colourised output
 predicates = { version = "3.1.4" }                  # Test assertions
 rand = { version = "0.10.4" }                       # Random number generation
-regex = { version = "1.12.4" }                      # Regular expressions
-serde_json = { version = "1.0.150" }                # Process metadata JSON
+serde_json = { version = "1.0.157" }                # Process metadata JSON
 tempfile = { version = "3.26.0" }                   # Create temporary files
 test-log = { version = "0.2.21" }
 testing_logger = { version = "0.1.1" }              # Assert on logger output in tests
@@ -78,8 +77,9 @@ uuid = { version = "1.23.3", features = ["v4"] }    # UUID generation
 datasketches_cpp_version = "5.3.1"
 
 [profile.release]
-incremental = true
-lto = false
+incremental = false
+lto = "fat"
+codegen-units = 1
 overflow-checks = true
 debug = false
 strip = true

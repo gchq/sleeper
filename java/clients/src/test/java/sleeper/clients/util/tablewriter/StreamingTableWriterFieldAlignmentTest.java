@@ -22,22 +22,43 @@ import sleeper.clients.testutil.ToStringConsoleOutput;
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.clients.testutil.ClientTestUtils.example;
 
-class TableWriterFieldAlignmentTest {
+class StreamingTableWriterFieldAlignmentTest {
+
+    TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
+    ToStringConsoleOutput output = new ToStringConsoleOutput();
 
     @Test
     void shouldAlignFieldValuesToTheRight() throws Exception {
         // Given
-        TableWriterFactory.Builder factoryBuilder = TableWriterFactory.builder();
         TableField field = factoryBuilder.addNumericField("Field");
-        TableWriterFactory factory = factoryBuilder.build();
-        ToStringConsoleOutput output = new ToStringConsoleOutput();
 
         // When
-        factory.tableBuilder()
-                .row(row -> row.value(field, "1.0"))
-                .build().write(output.getPrintStream());
+        try (StreamingTableWriter table = tableBuilder()
+                .build(output.getPrintStream())) {
+            table.row(row -> row.value(field, "1.0"));
+        }
 
         // Then
         assertThat(output).hasToString(example("reports/table/alignedRight.txt"));
+    }
+
+    @Test
+    void shouldAlignHeaderAndValuesToTheRightWhenWidthIsLongerThanHeader() throws Exception {
+        // Given
+        TableField field = factoryBuilder.addNumericField("Field");
+
+        // When
+        try (StreamingTableWriter table = tableBuilder()
+                .fieldWidth(field, 8)
+                .build(output.getPrintStream())) {
+            table.row(row -> row.value(field, "1.0"));
+        }
+
+        // Then
+        assertThat(output).hasToString(example("reports/table/streaming/alignedRightPadded.txt"));
+    }
+
+    private StreamingTableWriter.Builder tableBuilder() {
+        return factoryBuilder.build().streamingTableBuilder();
     }
 }

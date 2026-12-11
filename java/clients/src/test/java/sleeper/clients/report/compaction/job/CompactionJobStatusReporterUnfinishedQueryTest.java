@@ -42,6 +42,26 @@ public class CompactionJobStatusReporterUnfinishedQueryTest extends CompactionJo
     }
 
     @Test
+    public void shouldReportCompactionJobStatusForMultipleUnfinishedRunsOfSameJob() throws Exception {
+        // Given
+        List<CompactionJobStatus> statusList = unfinishedOnly(jobsWithMultipleUnfinishedRuns());
+
+        // When / Then
+        assertThat(verboseReportString(StandardCompactionJobStatusReporter::new, statusList, JobQueryType.UNFINISHED))
+                .isEqualTo(example("reports/compaction/job/standard/unfinished/jobsWithMultipleUnfinishedRuns.txt"));
+    }
+
+    @Test
+    public void shouldReportUnfinishedJobsWithMultipleRunsIncludingFailure() throws Exception {
+        // Given
+        List<CompactionJobStatus> statusList = unfinishedOnly(jobsWithMultipleRuns());
+
+        // When / Then
+        assertThat(verboseReportString(StandardCompactionJobStatusReporter::new, statusList, JobQueryType.UNFINISHED))
+                .isEqualTo(example("reports/compaction/job/standard/unfinished/jobWithMultipleRuns.txt"));
+    }
+
+    @Test
     public void shouldReportNoCompactionJobStatusIfNoJobsUnfinished() throws Exception {
         // Given
         List<CompactionJobStatus> statusList = Collections.emptyList();

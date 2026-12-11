@@ -17,7 +17,6 @@ package sleeper.core.tracker.job.run;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
@@ -57,10 +56,9 @@ public class AverageRowRate {
      * @return      an instance of this class
      */
     public static AverageRowRate of(Stream<JobRunReport> runs) {
-        return builder().summaries(runs
-                .filter(JobRunReport::isFinishedSuccessfully)
-                .map(JobRunReport::getFinishedSummary)
-                .filter(Objects::nonNull)).build();
+        Builder builder = builder();
+        runs.forEach(builder::run);
+        return builder.build();
     }
 
     public static Builder builder() {
@@ -141,6 +139,23 @@ public class AverageRowRate {
          */
         public Builder summaries(Stream<JobRunSummary> summaries) {
             summaries.forEach(this::summary);
+            return this;
+        }
+
+        /**
+         * Updates the average row rate from a job run. Only includes the run if it finished successfully and has a
+         * summary of rows processed.
+         *
+         * @param  run the {@link JobRunReport}
+         * @return     the builder
+         */
+        public Builder run(JobRunReport run) {
+            if (run.isFinishedSuccessfully()) {
+                JobRunSummary summary = run.getFinishedSummary();
+                if (summary != null) {
+                    summary(summary);
+                }
+            }
             return this;
         }
 

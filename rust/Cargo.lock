@@ -19,7 +19,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "aggregator_udfs"
-version = "0.39.1-SNAPSHOT"
+version = "0.39.1"
 dependencies = [
  "datafusion",
  "mockall",
@@ -132,7 +132,7 @@ dependencies = [
 
 [[package]]
 name = "apps"
-version = "0.39.1-SNAPSHOT"
+version = "0.39.1"
 dependencies = [
  "assert_cmd",
  "chrono",
@@ -2286,7 +2286,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "filter_udfs"
-version = "0.39.1-SNAPSHOT"
+version = "0.39.1"
 dependencies = [
  "datafusion",
 ]
@@ -3438,7 +3438,7 @@ dependencies = [
 
 [[package]]
 name = "objectstore_ext"
-version = "0.39.1-SNAPSHOT"
+version = "0.39.1"
 dependencies = [
  "async-trait",
  "aws-config",
@@ -3626,9 +3626,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkg-config"
@@ -3726,7 +3726,7 @@ dependencies = [
 
 [[package]]
 name = "query_sql"
-version = "0.39.1-SNAPSHOT"
+version = "0.39.1"
 dependencies = [
  "datafusion",
  "tokio",
@@ -4003,7 +4003,7 @@ dependencies = [
 
 [[package]]
 name = "rust_sketch"
-version = "0.39.1-SNAPSHOT"
+version = "0.39.1"
 dependencies = [
  "cargo_metadata",
  "cxx",
@@ -4035,9 +4035,9 @@ dependencies = [
 
 [[package]]
 name = "rustix"
-version = "1.1.5"
+version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "891efababe418670775f199f0d233d84843c227a0949a883ce15b37c78d6629d"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
 dependencies = [
  "bitflags",
  "errno",
@@ -4234,9 +4234,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
@@ -4349,16 +4349,14 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "sleeper_core"
-version = "0.39.1-SNAPSHOT"
+version = "0.39.1"
 dependencies = [
  "aggregator_udfs",
  "arrow",
  "async-trait",
  "aws-config",
- "aws-credential-types",
  "aws-types",
  "bytes",
- "chrono",
  "color-eyre",
  "cxx",
  "datafusion",
@@ -4369,7 +4367,6 @@ dependencies = [
  "object_store",
  "objectstore_ext",
  "query_sql",
- "regex",
  "rust_sketch",
  "tempfile",
  "test-log",
@@ -4384,9 +4381,8 @@ dependencies = [
 
 [[package]]
 name = "sleeper_df"
-version = "0.39.1-SNAPSHOT"
+version = "0.39.1"
 dependencies = [
- "aws-types",
  "cbindgen",
  "chrono",
  "color-eyre",
@@ -4598,7 +4594,7 @@ dependencies = [
 
 [[package]]
 name = "test_util"
-version = "0.39.1-SNAPSHOT"
+version = "0.39.1"
 dependencies = [
  "bytes",
  "color-eyre",
