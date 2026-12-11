@@ -50,7 +50,7 @@ public class RowIteratorFromArrowReader implements CloseableIterator<Row> {
     /**
      * Creates an iterator whose rows hold their fields in the order they are held in the batch. This is used when the
      * fields are not the same as the fields in the schema of the table, e.g. when an SQL query on top of a query
-     * returns different fields
+     * returns different fields.
      *
      * @param  arrowReader the reader to read rows from
      * @return             the iterator

@@ -1253,6 +1253,28 @@ public class DataFusionLeafPartitionRowRetrieverIT {
         }
 
         @Test
+        void shouldHoldFieldsInTheOrderTheSqlSelectsThem() throws Exception {
+            // Given
+            Query query = Query.builder()
+                    .tableName("myTable")
+                    .queryId("id")
+                    .regions(List.of(new Region(rangeFactory().createRange("key", 1L, true, 10L, true))))
+                    .processingConfig(QueryProcessingConfig.builder()
+                            .sqlQuery("SELECT value2, value1 + 1 AS plus_one, key, value1 FROM query_results WHERE key < 3;")
+                            .build())
+                    .build();
+
+            // When
+            List<Row> results = execute(query);
+
+            // Then
+            // - The fields are in the order of the SQL
+            assertThat(results).extracting(Row::toString).containsExactly(
+                    "Row{values={value2=100, plus_one=11, key=1, value1=10}}",
+                    "Row{values={value2=200, plus_one=21, key=2, value1=20}}");
+        }
+
+        @Test
         void shouldApplySqlLimitClause() throws Exception {
             // Given
             Query query = Query.builder()
