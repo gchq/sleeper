@@ -24,14 +24,18 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-public class TableWriter {
+/**
+ * Writes a table to an output, holding all the rows in memory until the table is written. This allows the width of
+ * each field to fit the longest value in that field. For large tables, see {@link StreamingTableWriter}.
+ */
+public class AutoSizeTableWriter {
 
     private final TableStructure structure;
     private final List<TableField> fields;
     private final List<TableRow> rows;
     private final HiddenTableFields hiddenFields;
 
-    private TableWriter(Builder builder) {
+    private AutoSizeTableWriter(Builder builder) {
         this.structure = builder.structure;
         this.fields = builder.fields;
         this.rows = builder.rows;
@@ -117,8 +121,8 @@ public class TableWriter {
             return showFields(showFields, Arrays.asList(fields));
         }
 
-        public TableWriter build() {
-            return new TableWriter(this);
+        public AutoSizeTableWriter build() {
+            return new AutoSizeTableWriter(this);
         }
     }
 }

@@ -48,6 +48,7 @@ import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.co
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.failedCompactionRun;
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.finishedCompactionRun;
 import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.startedCompactionRun;
+import static sleeper.core.tracker.compaction.job.CompactionJobStatusTestData.uncommittedCompactionRun;
 import static sleeper.core.tracker.job.run.JobRunSummaryTestHelper.summary;
 import static sleeper.core.tracker.job.run.JobRunTestData.jobRunOnTask;
 import static sleeper.core.tracker.job.status.TestJobStatusUpdateRecords.forJobRunOnTask;
@@ -120,9 +121,35 @@ public abstract class CompactionJobStatusReporterTestBase {
     }
 
     protected static List<CompactionJobStatus> mixedUnfinishedJobStatuses() {
-        return mixedJobStatuses().stream()
+        return unfinishedOnly(mixedJobStatuses());
+    }
+
+    protected static List<CompactionJobStatus> unfinishedOnly(List<CompactionJobStatus> statuses) {
+        return statuses.stream()
                 .filter(CompactionJobStatus::isUnstartedOrInProgress)
                 .collect(Collectors.toList());
+    }
+
+    protected static List<CompactionJobStatus> jobsWithMultipleUnfinishedRuns() {
+        CompactionJobTestDataHelper dataHelper = new CompactionJobTestDataHelper();
+
+        CompactionJobStatus twoRunsInProgress = compactionJobCreated(dataHelper.singleFileCompaction(job(1)),
+                Instant.parse("2022-10-10T10:00:00.001Z"),
+                startedCompactionRun(task(2), Instant.parse("2022-10-10T10:01:15.001Z")),
+                startedCompactionRun(task(1), Instant.parse("2022-10-10T10:01:00.001Z")));
+
+        CompactionJobStatus twoRunsAwaitingCommit = compactionJobCreated(dataHelper.singleFileCompaction(job(2)),
+                Instant.parse("2022-10-11T10:00:00.001Z"),
+                uncommittedCompactionRun(task(2), summary(
+                        Instant.parse("2022-10-11T10:01:15.001Z"), Duration.ofSeconds(30), 300L, 150L)),
+                uncommittedCompactionRun(task(1), summary(
+                        Instant.parse("2022-10-11T10:01:00.001Z"), Duration.ofSeconds(30), 300L, 150L)));
+
+        CompactionJobStatus oneRunInProgress = compactionJobCreated(dataHelper.singleFileCompaction(job(3)),
+                Instant.parse("2022-10-12T10:00:00.001Z"),
+                startedCompactionRun(task(1), Instant.parse("2022-10-12T10:01:00.001Z")));
+
+        return inTrackerOrder(oneRunInProgress, twoRunsAwaitingCommit, twoRunsInProgress);
     }
 
     protected static List<CompactionJobStatus> jobsWithMultipleRuns() {
