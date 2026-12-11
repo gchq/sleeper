@@ -31,11 +31,15 @@ import sleeper.statestore.transactionlog.DynamoDBTransactionLogStateStore;
 import sleeper.statestore.transactionlog.snapshots.DynamoDBTransactionLogSnapshotCreator.LatestSnapshotsMetadataLoader;
 import sleeper.statestore.transactionlog.snapshots.DynamoDBTransactionLogSnapshotSaver.SnapshotMetadataSaver;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static sleeper.core.properties.table.TableProperty.SNAPSHOT_CREATION_MAX_READ_SECS;
 import static sleeper.core.properties.table.TableProperty.TABLE_ID;
 import static sleeper.core.statestore.FileReferenceTestData.DEFAULT_UPDATE_TIME;
 import static sleeper.core.statestore.testutils.StateStoreUpdatesWrapper.update;
+import static sleeper.core.testutils.SupplierTestHelper.supplyTimes;
 
 public class TransactionLogSnapshotCreatorIT extends TransactionLogSnapshotTestBase {
 
@@ -330,6 +334,45 @@ public class TransactionLogSnapshotCreatorIT extends TransactionLogSnapshotTestB
         assertThat(filesInDataBucket())
                 .containsExactlyInAnyOrder(
                         partitionsSnapshotObjectKey(table, 1));
+    }
+
+    @Test
+    void shouldStopReadingTransactionsAtDeadlineSetByTableProperty() throws Exception {
+        // Given a table that stops reading transactions 10 seconds after snapshot creation starts
+        TableProperties table = createTable("test-table-id-1", "test-table-1");
+        table.setNumber(SNAPSHOT_CREATION_MAX_READ_SECS, 10);
+        PartitionTree partitions = new PartitionsBuilder(schema).singlePartition("root").buildTree();
+        FileReferenceFactory factory = FileReferenceFactory.fromUpdatedAt(partitions, DEFAULT_UPDATE_TIME);
+        FileReference file1 = factory.rootFile("file1.parquet", 100L);
+        FileReference file2 = factory.rootFile("file2.parquet", 200L);
+        FileReference file3 = factory.rootFile("file3.parquet", 300L);
+        StateStore inMemoryStateStore = createStateStoreWithInMemoryTransactionLog(table);
+        update(inMemoryStateStore).initialise(partitions.getAllPartitions());
+        update(inMemoryStateStore).addFile(file1);
+        update(inMemoryStateStore).addFile(file2);
+        update(inMemoryStateStore).addFile(file3);
+        timeSupplier = supplyTimes(
+                Instant.parse("2026-12-11T10:00:00Z"), // Start snapshot creation, so the deadline is 10:00:10
+                Instant.parse("2026-12-11T10:00:01Z"), // Start reading files
+                Instant.parse("2026-12-11T10:00:01Z"), // Finish checking for a files snapshot to load
+                Instant.parse("2026-12-11T10:00:05Z"), // After first file transaction, before deadline
+                Instant.parse("2026-12-11T10:00:10Z"), // After second file transaction, at deadline
+                Instant.parse("2026-12-11T10:00:10Z"), // Finish reading files
+                Instant.parse("2026-12-11T10:00:11Z"), // Start reading partitions
+                Instant.parse("2026-12-11T10:00:11Z"), // Finish checking for a partitions snapshot to load
+                Instant.parse("2026-12-11T10:00:12Z"), // After partition transaction, after deadline
+                Instant.parse("2026-12-11T10:00:12Z")); // Finish reading partitions
+
+        // When
+        createSnapshots(table);
+
+        // Then the files snapshot stopped at the deadline, and partitions still made progress
+        assertThat(snapshotStore(table).getLatestSnapshots())
+                .isEqualTo(new LatestSnapshots(
+                        filesSnapshot(table, 2),
+                        partitionsSnapshot(table, 1)));
+        assertThat(createStateStore(table).getFileReferences())
+                .containsExactlyInAnyOrder(file1, file2);
     }
 
     private StateStore createStateStore(TableProperties tableProperties) {

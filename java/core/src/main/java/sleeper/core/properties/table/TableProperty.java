@@ -572,14 +572,15 @@ public interface TableProperty extends SleeperProperty, TablePropertyComputeValu
             .build();
     TableProperty SNAPSHOT_CREATION_MAX_READ_SECS = Index.propertyBuilder("sleeper.table.statestore.transactionlog.snapshot.creation.max.read.seconds")
             .defaultProperty(DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS)
-            .description("The maximum number of seconds to spend creating a transaction log snapshot before we stop " +
-                    "reading transactions. If this time passes, the snapshot is created at the last transaction read, " +
-                    "and the next snapshot continues from there. This lets snapshot creation make progress when there " +
-                    "are too many transactions to read before the snapshot creation lambda times out. This should leave " +
-                    "enough time to write the snapshot within the timeout set in the instance property " +
-                    "`sleeper.statestore.snapshot.creation.lambda.timeout.seconds`. If the lambda handles more than " +
-                    "one table at once, as set in `sleeper.statestore.snapshot.creation.batch.size`, each table is " +
-                    "given this much time.")
+            .description("The maximum number of seconds to spend creating transaction log snapshots for a table before " +
+                    "we stop reading transactions. If this time passes, the snapshot is created at the last transaction " +
+                    "read, and the next snapshot continues from there. This lets snapshot creation make progress when " +
+                    "there are too many transactions to read before the snapshot creation lambda times out. Files are " +
+                    "snapshotted before partitions, using the same time limit. This should leave enough of the timeout " +
+                    "set in the instance property `sleeper.statestore.snapshot.creation.lambda.timeout.seconds` to save " +
+                    "the files snapshot, then create the partitions snapshot. If the lambda handles more than one table " +
+                    "at once, as set in `sleeper.statestore.snapshot.creation.batch.size`, each table is given this much " +
+                    "time.")
             .propertyGroup(TablePropertyGroup.METADATA)
             .build();
     TableProperty TRANSACTION_LOG_SNAPSHOT_EXPIRY_IN_DAYS = Index.propertyBuilder("sleeper.table.statestore.transactionlog.snapshot.expiry.days")

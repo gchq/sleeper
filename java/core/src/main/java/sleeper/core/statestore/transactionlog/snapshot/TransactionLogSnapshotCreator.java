@@ -26,6 +26,7 @@ import sleeper.core.statestore.transactionlog.transaction.StateStoreTransaction;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Creates snapshots of the state derived from a transaction log.
@@ -51,6 +52,7 @@ public class TransactionLogSnapshotCreator {
      * @param  transactionType      the type of transactions to read from the log
      * @param  tableProperties      the configuration of the Sleeper table the log is for
      * @param  deadline             the time after which to stop reading transactions
+     * @param  timeSupplier         the supplier of the current time, to check against the deadline
      * @return                      the new snapshot, if there were updates since the last snapshot
      */
     public static <T> Optional<TransactionLogSnapshot> createSnapshotIfChanged(
@@ -59,9 +61,10 @@ public class TransactionLogSnapshotCreator {
             TransactionBodyStore transactionBodyStore,
             Class<? extends StateStoreTransaction<T>> transactionType,
             TableProperties tableProperties,
-            Instant deadline) {
+            Instant deadline,
+            Supplier<Instant> timeSupplier) {
         TransactionLogSnapshot newSnapshot = updateState(
-                lastSnapshot, transactionType, logStore, transactionBodyStore, tableProperties, deadline);
+                lastSnapshot, transactionType, logStore, transactionBodyStore, tableProperties, deadline, timeSupplier);
         if (lastSnapshot.getTransactionNumber() >= newSnapshot.getTransactionNumber()) {
             LOGGER.info("No new {}s found after transaction number {}, skipping snapshot creation.",
                     transactionType.getSimpleName(),
@@ -81,7 +84,8 @@ public class TransactionLogSnapshotCreator {
             TransactionLogStore logStore,
             TransactionBodyStore transactionBodyStore,
             TableProperties tableProperties,
-            Instant deadline) {
+            Instant deadline,
+            Supplier<Instant> timeSupplier) {
         T state = lastSnapshot.getState();
         TransactionLogHead<T> head = TransactionLogHead.builder()
                 .transactionType(transactionType)
@@ -90,6 +94,7 @@ public class TransactionLogSnapshotCreator {
                 .lastTransactionNumber(lastSnapshot.getTransactionNumber())
                 .state(state)
                 .tableProperties(tableProperties)
+                .stateUpdateClock(timeSupplier)
                 .build();
         head.updateUntil(deadline);
         return new TransactionLogSnapshot(state, head.getLastTransactionNumber());

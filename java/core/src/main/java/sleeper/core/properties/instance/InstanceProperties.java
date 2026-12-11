@@ -42,6 +42,8 @@ import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.DNS_SU
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.REGION;
 import static sleeper.core.properties.instance.CommonProperty.ID;
 import static sleeper.core.properties.instance.CommonProperty.TAGS;
+import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS;
+import static sleeper.core.properties.instance.TableStateProperty.SNAPSHOT_CREATION_LAMBDA_TIMEOUT_IN_SECONDS;
 
 /**
  * Contains values of the properties to configure an instance of Sleeper.
@@ -86,9 +88,23 @@ public class InstanceProperties extends SleeperProperties<InstanceProperty> {
         return Stream.concat(
                 Stream.of(
                         PersistentEMRManagedScalingBounds.validationCriteria(),
-                        CompactionProgressCheckSettings.validationCriteria()),
+                        CompactionProgressCheckSettings.validationCriteria(),
+                        snapshotCreationTimeLimitValidationCriteria()),
                 SparkDynamicAllocationBounds.instanceDefaultsValidationCriteria().stream())
                 .toList();
+    }
+
+    /**
+     * Checks the time limit for reading transactions is less than the snapshot creation lambda timeout. Otherwise the
+     * lambda would time out before the time limit is reached.
+     *
+     * @return a validation criteria that fails if the time limit is not less than the lambda timeout
+     */
+    private static SleeperPropertiesValidationCriteria<InstanceProperty> snapshotCreationTimeLimitValidationCriteria() {
+        return SleeperPropertiesValidationCriteria.forProperties(
+                List.of(DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS, SNAPSHOT_CREATION_LAMBDA_TIMEOUT_IN_SECONDS),
+                properties -> properties.getLong(DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS)
+                        < properties.getLong(SNAPSHOT_CREATION_LAMBDA_TIMEOUT_IN_SECONDS));
     }
 
     /**

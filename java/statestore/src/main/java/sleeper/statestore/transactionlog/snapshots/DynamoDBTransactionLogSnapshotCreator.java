@@ -40,6 +40,7 @@ import sleeper.statestore.transactionlog.snapshots.DynamoDBTransactionLogSnapsho
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import static sleeper.core.properties.table.TableProperty.SNAPSHOT_CREATION_MAX_READ_SECS;
 
@@ -55,6 +56,7 @@ public class DynamoDBTransactionLogSnapshotCreator {
     private final LatestSnapshotsMetadataLoader latestMetadataLoader;
     private final DynamoDBTransactionLogSnapshotSaver snapshotSaver;
     private final StateStoreArrowFileReadStore fileStore;
+    private final Supplier<Instant> timeSupplier;
 
     /**
      * Builds a snapshot creator for a given Sleeper table.
@@ -78,14 +80,15 @@ public class DynamoDBTransactionLogSnapshotCreator {
                 instanceProperties, tableProperties, dynamoDBClient);
         return new DynamoDBTransactionLogSnapshotCreator(instanceProperties, tableProperties,
                 fileTransactionStore, partitionTransactionStore, transactionBodyStore, s3Client, s3TransferManager,
-                snapshotStore::getLatestSnapshots, snapshotStore::saveSnapshot);
+                snapshotStore::getLatestSnapshots, snapshotStore::saveSnapshot, Instant::now);
     }
 
     public DynamoDBTransactionLogSnapshotCreator(
             InstanceProperties instanceProperties, TableProperties tableProperties,
             TransactionLogStore filesLogStore, TransactionLogStore partitionsLogStore, TransactionBodyStore transactionBodyStore,
             S3Client s3Client, S3TransferManager s3TransferManager,
-            LatestSnapshotsMetadataLoader latestMetadataLoader, SnapshotMetadataSaver metadataSaver) {
+            LatestSnapshotsMetadataLoader latestMetadataLoader, SnapshotMetadataSaver metadataSaver,
+            Supplier<Instant> timeSupplier) {
         this.tableProperties = tableProperties;
         this.filesLogStore = filesLogStore;
         this.partitionsLogStore = partitionsLogStore;
@@ -94,6 +97,7 @@ public class DynamoDBTransactionLogSnapshotCreator {
         this.snapshotSaver = new DynamoDBTransactionLogSnapshotSaver(
                 latestMetadataLoader, metadataSaver, instanceProperties, tableProperties, s3Client, s3TransferManager);
         this.fileStore = new StateStoreArrowFileReadStore(instanceProperties, s3Client);
+        this.timeSupplier = timeSupplier;
     }
 
     /**
@@ -101,7 +105,7 @@ public class DynamoDBTransactionLogSnapshotCreator {
      */
     public void createSnapshot() {
         LOGGER.info("Creating snapshot for table {}", tableProperties.getStatus());
-        Instant deadline = Instant.now().plusSeconds(tableProperties.getLong(SNAPSHOT_CREATION_MAX_READ_SECS));
+        Instant deadline = timeSupplier.get().plusSeconds(tableProperties.getLong(SNAPSHOT_CREATION_MAX_READ_SECS));
         LatestSnapshots latestSnapshots = latestMetadataLoader.load();
         LOGGER.info("Found latest snapshots: {}", latestSnapshots);
         updateFilesSnapshot(latestSnapshots, deadline);
@@ -117,7 +121,7 @@ public class DynamoDBTransactionLogSnapshotCreator {
                 oldSnapshot.getTransactionNumber(), LoggedDuration.withShortOutput(loadStartTime, Instant.now()));
         try {
             Optional<TransactionLogSnapshot> newSnapshot = TransactionLogSnapshotCreator.createSnapshotIfChanged(
-                    oldSnapshot, filesLogStore, transactionBodyStore, FileReferenceTransaction.class, tableProperties, deadline);
+                    oldSnapshot, filesLogStore, transactionBodyStore, FileReferenceTransaction.class, tableProperties, deadline, timeSupplier);
             if (newSnapshot.isPresent()) {
                 Instant saveStartTime = Instant.now();
                 snapshotSaver.saveFilesSnapshot(newSnapshot.get());
@@ -138,7 +142,7 @@ public class DynamoDBTransactionLogSnapshotCreator {
                 oldSnapshot.getTransactionNumber(), LoggedDuration.withShortOutput(loadStartTime, Instant.now()));
         try {
             Optional<TransactionLogSnapshot> newSnapshot = TransactionLogSnapshotCreator.createSnapshotIfChanged(
-                    oldSnapshot, partitionsLogStore, transactionBodyStore, PartitionTransaction.class, tableProperties, deadline);
+                    oldSnapshot, partitionsLogStore, transactionBodyStore, PartitionTransaction.class, tableProperties, deadline, timeSupplier);
             if (newSnapshot.isPresent()) {
                 Instant saveStartTime = Instant.now();
                 snapshotSaver.savePartitionsSnapshot(newSnapshot.get());
