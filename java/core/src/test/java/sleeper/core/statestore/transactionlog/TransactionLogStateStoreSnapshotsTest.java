@@ -358,6 +358,28 @@ public class TransactionLogStateStoreSnapshotsTest extends InMemoryTransactionLo
         }
 
         @Test
+        void shouldReadAllTransactionsWhenDeadlineHasNotPassed() throws Exception {
+            // Given
+            FileReference file1 = fileFactory().rootFile("file-1.parquet", 100);
+            FileReference file2 = fileFactory().rootFile("file-2.parquet", 200);
+            FileReference file3 = fileFactory().rootFile("file-3.parquet", 300);
+            InMemoryTransactionLogSnapshotSetup snapshotSetup = setupSnapshotWithFreshState(tableProperties, stateStore -> {
+                update(stateStore).addFile(file1);
+                update(stateStore).addFile(file2);
+                update(stateStore).addFile(file3);
+            });
+
+            // When
+            TransactionLogSnapshot snapshot = snapshotSetup.createFilesSnapshotUntil(
+                    TransactionLogSnapshot.filesInitialState(), Instant.MAX, Instant::now);
+
+            // Then
+            StateStoreFiles files = snapshot.getState();
+            assertThat(snapshot.getTransactionNumber()).isEqualTo(3);
+            assertThat(files.references()).containsExactlyInAnyOrder(file1, file2, file3);
+        }
+
+        @Test
         void shouldStopWhenTimeReachesDeadline() throws Exception {
             // Given
             FileReference file1 = fileFactory().rootFile("file-1.parquet", 100);
