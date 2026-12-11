@@ -41,6 +41,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -49,10 +50,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RowIteratorFromArrowReaderTest {
-
-    private static final Schema SCHEMA = new Schema(List.of(
-            new Field("key", FieldType.nullable(new ArrowType.Int(64, true)), null),
-            new Field("value", FieldType.nullable(new ArrowType.Utf8()), null)));
 
     private final BufferAllocator allocator = new RootAllocator(Long.MAX_VALUE);
 
@@ -64,54 +61,63 @@ class RowIteratorFromArrowReaderTest {
     @Test
     void shouldReadRowsFromOneBatch() throws Exception {
         // Given
-        ArrowStreamReader reader = readerOfBatches(List.of(
-                List.of(row(1L, "a"), row(2L, "b"))));
+        ArrowStreamReader reader = arrowStream(
+                fields(longField("id"), stringField("name")),
+                batch(values(1L, "a"), values(2L, "b")));
 
         // When / Then
-        assertThat(readRows(reader)).containsExactly(row(1L, "a"), row(2L, "b"));
+        assertThat(readRows(reader)).containsExactly(
+                new Row(Map.of("id", 1L, "name", "a")),
+                new Row(Map.of("id", 2L, "name", "b")));
     }
 
     @Test
     void shouldReadRowsFromSeveralBatches() throws Exception {
         // Given
-        ArrowStreamReader reader = readerOfBatches(List.of(
-                List.of(row(1L, "a"), row(2L, "b")),
-                List.of(row(3L, "c")),
-                List.of(row(4L, "d"), row(5L, "e"))));
+        ArrowStreamReader reader = arrowStream(
+                fields(longField("id")),
+                batch(values(1L), values(2L)),
+                batch(values(3L)),
+                batch(values(4L), values(5L)));
 
         // When / Then
         assertThat(readRows(reader)).containsExactly(
-                row(1L, "a"), row(2L, "b"), row(3L, "c"), row(4L, "d"), row(5L, "e"));
+                idRow(1L), idRow(2L), idRow(3L), idRow(4L), idRow(5L));
     }
 
     @Test
     void shouldReadRowsAfterABatchWithNoRows() throws Exception {
         // Given
-        ArrowStreamReader reader = readerOfBatches(List.of(
-                List.of(row(1L, "a")),
-                List.of(),
-                List.of(),
-                List.of(row(2L, "b"))));
+        ArrowStreamReader reader = arrowStream(
+                fields(longField("id")),
+                batch(values(1L)),
+                batch(),
+                batch(),
+                batch(values(2L)));
 
         // When / Then
-        assertThat(readRows(reader)).containsExactly(row(1L, "a"), row(2L, "b"));
+        assertThat(readRows(reader)).containsExactly(idRow(1L), idRow(2L));
     }
 
     @Test
     void shouldReadRowsWhenFirstBatchHasNoRows() throws Exception {
         // Given
-        ArrowStreamReader reader = readerOfBatches(List.of(
-                List.of(),
-                List.of(row(1L, "a"))));
+        ArrowStreamReader reader = arrowStream(
+                fields(longField("id")),
+                batch(),
+                batch(values(1L)));
 
         // When / Then
-        assertThat(readRows(reader)).containsExactly(row(1L, "a"));
+        assertThat(readRows(reader)).containsExactly(idRow(1L));
     }
 
     @Test
     void shouldReadNoRowsWhenEveryBatchHasNoRows() throws Exception {
         // Given
-        ArrowStreamReader reader = readerOfBatches(List.of(List.of(), List.of()));
+        ArrowStreamReader reader = arrowStream(
+                fields(longField("id")),
+                batch(),
+                batch());
 
         // When / Then
         assertThat(readRows(reader)).isEmpty();
@@ -120,7 +126,7 @@ class RowIteratorFromArrowReaderTest {
     @Test
     void shouldReadNoRowsWhenThereAreNoBatches() throws Exception {
         // Given
-        ArrowStreamReader reader = readerOfBatches(List.of());
+        ArrowStreamReader reader = arrowStream(fields(longField("id")));
 
         // When / Then
         assertThat(readRows(reader)).isEmpty();
@@ -129,21 +135,26 @@ class RowIteratorFromArrowReaderTest {
     @Test
     void shouldReadNullValues() throws Exception {
         // Given
-        Row rowWithNullValue = new Row();
-        rowWithNullValue.put("key", 1L);
-        rowWithNullValue.put("value", null);
-        ArrowStreamReader reader = readerOfBatches(List.of(
-                List.of(rowWithNullValue, row(2L, "b"))));
+        ArrowStreamReader reader = arrowStream(
+                fields(longField("id"), stringField("name")),
+                batch(values(1L, null), values(null, "b")));
 
         // When / Then
-        assertThat(readRows(reader)).containsExactly(rowWithNullValue, row(2L, "b"));
+        Row rowWithNullName = new Row();
+        rowWithNullName.put("id", 1L);
+        rowWithNullName.put("name", null);
+        Row rowWithNullId = new Row();
+        rowWithNullId.put("id", null);
+        rowWithNullId.put("name", "b");
+        assertThat(readRows(reader)).containsExactly(rowWithNullName, rowWithNullId);
     }
 
     @Test
     void shouldFailReadingPastTheLastRow() throws Exception {
         // Given
-        ArrowStreamReader reader = readerOfBatches(List.of(
-                List.of(row(1L, "a"))));
+        ArrowStreamReader reader = arrowStream(
+                fields(longField("id")),
+                batch(values(1L)));
 
         // When / Then
         try (RowIteratorFromArrowReader iterator = new RowIteratorFromArrowReader(reader)) {
@@ -156,18 +167,19 @@ class RowIteratorFromArrowReaderTest {
     @Test
     void shouldGiveSameAnswerWhenAskedRepeatedlyWhetherThereIsANextRow() throws Exception {
         // Given
-        ArrowStreamReader reader = readerOfBatches(List.of(
-                List.of(row(1L, "a")),
-                List.of(row(2L, "b"))));
+        ArrowStreamReader reader = arrowStream(
+                fields(longField("id")),
+                batch(values(1L)),
+                batch(values(2L)));
 
         // When / Then
         try (RowIteratorFromArrowReader iterator = new RowIteratorFromArrowReader(reader)) {
             assertThat(iterator.hasNext()).isTrue();
             assertThat(iterator.hasNext()).isTrue();
-            assertThat(iterator.next()).isEqualTo(row(1L, "a"));
+            assertThat(iterator.next()).isEqualTo(idRow(1L));
             assertThat(iterator.hasNext()).isTrue();
             assertThat(iterator.hasNext()).isTrue();
-            assertThat(iterator.next()).isEqualTo(row(2L, "b"));
+            assertThat(iterator.next()).isEqualTo(idRow(2L));
             assertThat(iterator.hasNext()).isFalse();
             assertThat(iterator.hasNext()).isFalse();
         }
@@ -175,10 +187,11 @@ class RowIteratorFromArrowReaderTest {
 
     @Test
     void shouldHoldFieldsInTheOrderOfTheStreamWhenRowsAreOrdered() throws Exception {
-        // Given
-        ArrowStreamReader reader = readerOfBatches(List.of(
-                List.of(row(1L, "a")),
-                List.of(row(2L, "b"))));
+        // Given fields that are not declared in alphabetical order
+        ArrowStreamReader reader = arrowStream(
+                fields(longField("z"), stringField("m"), longField("a")),
+                batch(values(1L, "x", 10L)),
+                batch(values(2L, "y", 20L)));
 
         // When
         List<String> rows = new ArrayList<>();
@@ -188,8 +201,8 @@ class RowIteratorFromArrowReaderTest {
 
         // Then
         assertThat(rows).containsExactly(
-                "Row{values={key=1, value=a}}",
-                "Row{values={key=2, value=b}}");
+                "Row{values={z=1, m=x, a=10}}",
+                "Row{values={z=2, m=y, a=20}}");
     }
 
     @Test
@@ -223,8 +236,8 @@ class RowIteratorFromArrowReaderTest {
                 new Row(Map.of("value", "banana")));
     }
 
-    private static Row row(long key, String value) {
-        return new Row(Map.of("key", key, "value", value));
+    private static Row idRow(long id) {
+        return new Row(Map.of("id", id));
     }
 
     private List<Row> readRows(ArrowStreamReader reader) throws IOException {
@@ -235,23 +248,45 @@ class RowIteratorFromArrowReaderTest {
         return rows;
     }
 
+    private static Schema fields(Field... fields) {
+        return new Schema(List.of(fields));
+    }
+
+    private static Field longField(String name) {
+        return new Field(name, FieldType.nullable(new ArrowType.Int(64, true)), null);
+    }
+
+    private static Field stringField(String name) {
+        return new Field(name, FieldType.nullable(new ArrowType.Utf8()), null);
+    }
+
+    // The values of one row in an Arrow batch, in the order of the fields
+    private static List<Object> values(Object... values) {
+        return Arrays.asList(values);
+    }
+
+    @SafeVarargs
+    private static List<List<Object>> batch(List<Object>... rows) {
+        return List.of(rows);
+    }
+
     // Writes the batches as an Arrow stream held in memory, and returns a reader over it
-    private ArrowStreamReader readerOfBatches(List<List<Row>> batches) throws IOException {
+    @SafeVarargs
+    private ArrowStreamReader arrowStream(Schema schema, List<List<Object>>... batches) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (VectorSchemaRoot root = VectorSchemaRoot.create(SCHEMA, allocator);
+        try (VectorSchemaRoot root = VectorSchemaRoot.create(schema, allocator);
                 ArrowStreamWriter writer = new ArrowStreamWriter(root, null, bytes)) {
-            BigIntVector keys = (BigIntVector) root.getVector("key");
-            VarCharVector values = (VarCharVector) root.getVector("value");
+            List<FieldVector> vectors = root.getFieldVectors();
             writer.start();
-            for (List<Row> batch : batches) {
+            for (List<List<Object>> batch : batches) {
                 root.clear();
-                for (int i = 0; i < batch.size(); i++) {
-                    Row row = batch.get(i);
-                    keys.setSafe(i, (Long) row.get("key"));
-                    if (row.get("value") == null) {
-                        values.setNull(i);
-                    } else {
-                        values.setSafe(i, new Text((String) row.get("value")));
+                for (int rowNo = 0; rowNo < batch.size(); rowNo++) {
+                    List<Object> values = batch.get(rowNo);
+                    if (values.size() != vectors.size()) {
+                        throw new IllegalArgumentException("Expected " + vectors.size() + " values in row, found " + values.size());
+                    }
+                    for (int i = 0; i < vectors.size(); i++) {
+                        setValue(vectors.get(i), rowNo, values.get(i));
                     }
                 }
                 root.setRowCount(batch.size());
@@ -260,5 +295,24 @@ class RowIteratorFromArrowReaderTest {
             writer.end();
         }
         return new ArrowStreamReader(new ByteArrayInputStream(bytes.toByteArray()), allocator);
+    }
+
+    // Only supports the types of field used in these tests
+    private static void setValue(FieldVector vector, int rowNo, Object value) {
+        if (vector instanceof BigIntVector longs) {
+            if (value == null) {
+                longs.setNull(rowNo);
+            } else {
+                longs.setSafe(rowNo, (Long) value);
+            }
+        } else if (vector instanceof VarCharVector strings) {
+            if (value == null) {
+                strings.setNull(rowNo);
+            } else {
+                strings.setSafe(rowNo, new Text((String) value));
+            }
+        } else {
+            throw new IllegalArgumentException("Unsupported vector type: " + vector.getClass().getSimpleName());
+        }
     }
 }
