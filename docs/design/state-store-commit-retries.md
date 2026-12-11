@@ -304,15 +304,8 @@ We've based some issues on this analysis. Further information is on the issues:
 
 ## Potential approaches
 
-We have plans to improve on this in issues
-[#8618 - State store commit failures in lambda are ignored](https://github.com/gchq/sleeper/issues/8618) and
-[#8364 - State store commits do not recover after a temporary failure, and redrive may produce unexpected behaviour](https://github.com/gchq/sleeper/issues/8364).
-Here are some outcomes of this analysis.
-
 From a standpoint of ordering of commits, it's safe to enable retries on the queue. We need to consider whether retries
 need to be sent to the back of the queue or not.
-
-We think we can discard validation failures when adding commits. We'll look at the details of this.
 
 We need to review how batches of pending compaction jobs are handled when they fail.
 
