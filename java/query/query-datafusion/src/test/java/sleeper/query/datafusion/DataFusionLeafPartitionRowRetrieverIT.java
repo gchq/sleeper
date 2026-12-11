@@ -1263,23 +1263,19 @@ public class DataFusionLeafPartitionRowRetrieverIT {
         @Test
         void shouldHoldFieldsInTheOrderTheSqlSelectsThem() throws Exception {
             // Given
-            Query query = Query.builder()
-                    .tableName("myTable")
-                    .queryId("id")
-                    .regions(List.of(new Region(rangeFactory().createRange("key", 1L, true, 10L, true))))
-                    .processingConfig(QueryProcessingConfig.builder()
-                            .sqlQuery("SELECT value2, value1 + 1 AS plus_one, key, value1 FROM query_results WHERE key < 3;")
-                            .build())
-                    .build();
+            String sql = "SELECT value2, value1 + 1 AS plus_one, key, value1 FROM query_results WHERE key < 3;";
 
             // When
-            List<Row> results = execute(query);
+            List<Row> results = executeSql(sql);
+            List<Row> resultsFromFile = executeSqlToFile(sql);
 
             // Then
-            // - The fields are in the order of the SQL
-            assertThat(results).extracting(Row::toString).containsExactly(
+            // - The fields are in the order of the SQL, whether read directly or from a results file
+            List<String> expected = List.of(
                     "Row{values={value2=100, plus_one=11, key=1, value1=10}}",
                     "Row{values={value2=200, plus_one=21, key=2, value1=20}}");
+            assertThat(results).extracting(Row::toString).isEqualTo(expected);
+            assertThat(resultsFromFile).extracting(Row::toString).isEqualTo(expected);
         }
 
         @Test
@@ -1526,43 +1522,6 @@ public class DataFusionLeafPartitionRowRetrieverIT {
                     new Row(Map.of("key", 3L, "label", "k3")));
             assertThat(results).isEqualTo(expected);
             assertThat(resultsFromFile).isEqualTo(expected);
-        }
-
-        private List<Row> executeSql(String sql) throws Exception {
-            return execute(Query.builder()
-                    .tableName("myTable")
-                    .queryId("id")
-                    .regions(List.of(queryRegion()))
-                    .processingConfig(QueryProcessingConfig.builder().sqlQuery(sql).build())
-                    .build());
-        }
-
-        private List<Row> executeSqlToFile(String sql) throws Exception {
-            LeafPartitionQuery query = LeafPartitionQuery.builder()
-                    .tableId(tableProperties.get(TABLE_ID))
-                    .queryId("id")
-                    .subQueryId("sub-id")
-                    .leafPartitionId("root")
-                    .partitionRegion(stateStore.getAllPartitions().get(0).getRegion())
-                    .regions(List.of(queryRegion()))
-                    .files(stateStore.getFileReferences().stream().map(FileReference::getFilename).toList())
-                    .processingConfig(QueryProcessingConfig.builder().sqlQuery(sql).build())
-                    .build();
-            String outputFile = TableFilePaths.buildDataFilePathPrefix(instanceProperties, tableProperties)
-                    .constructPartitionParquetFilePath("output", "result.parquet");
-            DataFusionLeafPartitionRowRetriever dataFusion = (DataFusionLeafPartitionRowRetriever) new DataFusionLeafPartitionRowRetriever.Provider(
-                    DataFusionAwsConfig.overrideEndpoint("dummy"), ALLOCATOR, CONTEXT).getRowRetriever(tableProperties);
-            dataFusion.queryToFile(query, outputFile, tableProperties.getSchema(), tableProperties);
-            List<Row> rows = new ArrayList<>();
-            try (CloseableIterator<Row> iterator = ParquetRowReaderFactory.parquetGenericRowIterator(
-                    new org.apache.hadoop.fs.Path(outputFile), new Configuration())) {
-                iterator.forEachRemaining(rows::add);
-            }
-            return rows;
-        }
-
-        private Region queryRegion() {
-            return new Region(rangeFactory().createRange("key", 1L, true, 10L, true));
         }
     }
 
@@ -2080,6 +2039,43 @@ public class DataFusionLeafPartitionRowRetrieverIT {
             }
             return rows;
         }
+    }
+
+    private List<Row> executeSql(String sql) throws Exception {
+        return execute(Query.builder()
+                .tableName("myTable")
+                .queryId("id")
+                .regions(List.of(sqlQueryRegion()))
+                .processingConfig(QueryProcessingConfig.builder().sqlQuery(sql).build())
+                .build());
+    }
+
+    private List<Row> executeSqlToFile(String sql) throws Exception {
+        LeafPartitionQuery query = LeafPartitionQuery.builder()
+                .tableId(tableProperties.get(TABLE_ID))
+                .queryId("id")
+                .subQueryId("sub-id")
+                .leafPartitionId("root")
+                .partitionRegion(stateStore.getAllPartitions().get(0).getRegion())
+                .regions(List.of(sqlQueryRegion()))
+                .files(stateStore.getFileReferences().stream().map(FileReference::getFilename).toList())
+                .processingConfig(QueryProcessingConfig.builder().sqlQuery(sql).build())
+                .build();
+        String outputFile = TableFilePaths.buildDataFilePathPrefix(instanceProperties, tableProperties)
+                .constructPartitionParquetFilePath("output", "result.parquet");
+        DataFusionLeafPartitionRowRetriever dataFusion = (DataFusionLeafPartitionRowRetriever) new DataFusionLeafPartitionRowRetriever.Provider(
+                DataFusionAwsConfig.overrideEndpoint("dummy"), ALLOCATOR, CONTEXT).getRowRetriever(tableProperties);
+        dataFusion.queryToFile(query, outputFile, tableProperties.getSchema(), tableProperties);
+        List<Row> rows = new ArrayList<>();
+        try (CloseableIterator<Row> iterator = ParquetRowReaderFactory.parquetGenericRowIterator(
+                new org.apache.hadoop.fs.Path(outputFile), new Configuration())) {
+            iterator.forEachRemaining(rows::add);
+        }
+        return rows;
+    }
+
+    private Region sqlQueryRegion() {
+        return new Region(rangeFactory().createRange("key", 1L, true, 10L, true));
     }
 
     private RangeFactory rangeFactory() {
