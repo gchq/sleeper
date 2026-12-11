@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * A query to generate a detailed report on specific jobs, against a job tracker.
@@ -57,13 +58,13 @@ public class DetailedJobsQuery implements JobQuery {
     }
 
     @Override
-    public List<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId) {
-        return run(tracker::getJob);
+    public Stream<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId) {
+        return stream(tracker::getJob);
     }
 
     @Override
     public List<IngestJobStatus> run(IngestJobTracker tracker, String tableId) {
-        return run(tracker::getJob);
+        return stream(tracker::getJob).collect(Collectors.toList());
     }
 
     @Override
@@ -71,11 +72,10 @@ public class DetailedJobsQuery implements JobQuery {
         return JobQueryType.DETAILED;
     }
 
-    private <T> List<T> run(Function<String, Optional<T>> getJob) {
+    private <T> Stream<T> stream(Function<String, Optional<T>> getJob) {
         return jobIds.stream()
                 .map(getJob)
-                .filter(Optional::isPresent).map(Optional::get)
-                .collect(Collectors.toList());
+                .flatMap(Optional::stream);
     }
 
     /**

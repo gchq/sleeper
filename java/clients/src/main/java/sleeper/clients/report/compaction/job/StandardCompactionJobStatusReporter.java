@@ -80,7 +80,8 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
     }
 
     @Override
-    public void report(List<CompactionJobStatus> jobStatusList, JobQueryType queryType) {
+    public void report(Stream<CompactionJobStatus> jobStatuses, JobQueryType queryType) {
+        List<CompactionJobStatus> jobStatusList = jobStatuses.toList();
         out.println();
         out.println("Compaction Job Status Report");
         out.println("----------------------------");
