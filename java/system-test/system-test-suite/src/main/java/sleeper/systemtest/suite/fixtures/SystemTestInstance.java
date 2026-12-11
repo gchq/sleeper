@@ -90,6 +90,7 @@ import static sleeper.core.properties.instance.PersistentEMRProperty.BULK_IMPORT
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_DATA_ENGINE;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_INGEST_PARTITION_FILE_WRITER_TYPE;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_INGEST_ROW_BATCH_TYPE;
+import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS;
 import static sleeper.core.properties.instance.TableStateProperty.SNAPSHOT_CREATION_BATCH_SIZE;
 import static sleeper.core.properties.instance.TableStateProperty.SNAPSHOT_CREATION_LAMBDA_TIMEOUT_IN_SECONDS;
 import static sleeper.core.properties.instance.TableStateProperty.SNAPSHOT_DELETION_BATCH_SIZE;
@@ -360,6 +361,8 @@ public class SystemTestInstance {
         properties.setNumber(GARBAGE_COLLECTOR_LAMBDA_TIMEOUT_IN_SECONDS, 60);
         properties.setNumber(SNAPSHOT_CREATION_LAMBDA_TIMEOUT_IN_SECONDS, 60);
         properties.setNumber(TRANSACTION_DELETION_LAMBDA_TIMEOUT_SECS, 60);
+        // This must be less than the snapshot creation lambda timeout
+        properties.setNumber(DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS, 30);
         // This must be greater than the commit batcher lambda timeout (default 30 seconds) plus the batching window
         properties.setNumber(COMPACTION_COMMIT_QUEUE_TIMEOUT_IN_SECONDS, 40);
         properties.setNumber(COMPACTION_COMMIT_MAX_RETRIES, 1);

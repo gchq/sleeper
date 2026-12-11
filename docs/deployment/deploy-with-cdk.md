@@ -13,6 +13,12 @@ upload the artefacts. You can also include this in your own CDK app with `Sleepe
 upload the artefacts as a separate step, or implement your own way to do this that may be specific to your Maven and
 Docker repositories.
 
+The ECR repositories have lifecycle rules that keep the newest 2 tagged images, and delete untagged images after 7
+days. An image becomes untagged when another image is uploaded with the same tag. Keeping 2 tagged images means the
+previous version is still available if a deployment fails after new images are uploaded. If you upload images without
+deploying the instance afterwards, the instance may still use an older image, which will be deleted once it's outside
+these limits.
+
 The scripted deployment uploads the jars from the local `scripts/jars` directory within the Git repository. The Docker
 images are either built from the local `scripts/docker` directory or pulled from a remote repository if that is
 configured. You could replicate that behaviour yourself with the script `scripts/deploy/uploadArtefacts.sh`, or use our
