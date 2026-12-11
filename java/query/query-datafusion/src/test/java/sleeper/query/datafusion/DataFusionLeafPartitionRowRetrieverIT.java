@@ -67,7 +67,13 @@ import sleeper.query.core.rowretrieval.QueryExecutor;
 import sleeper.query.core.rowretrieval.QueryPlanner;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -1376,6 +1382,119 @@ public class DataFusionLeafPartitionRowRetrieverIT {
 
             // Then
             assertThat(results).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("SQL query returning types that are not in the table schema")
+    class SqlQueryReturningOtherTypes {
+
+        @BeforeEach
+        void setUp() throws Exception {
+            tableProperties.setSchema(getLongKeySchema());
+            update(stateStore).initialise(new PartitionsBuilder(tableProperties).singlePartition("root").buildList());
+            ingestData(List.of(
+                    new Row(Map.of("key", 1L, "value1", 10L, "value2", 100L)),
+                    new Row(Map.of("key", 2L, "value1", 20L, "value2", 200L)),
+                    new Row(Map.of("key", 3L, "value1", 30L, "value2", 300L))));
+        }
+
+        @Test
+        void shouldReadAggregatesOverAllRows() throws Exception {
+            // When
+            List<Row> results = executeSql("SELECT count(*) AS count, avg(value1) AS average, max(value2) AS maximum FROM query_results;");
+
+            // Then
+            assertThat(results).containsExactly(new Row(Map.of(
+                    "count", 3L,
+                    "average", 20.0,
+                    "maximum", 300L)));
+        }
+
+        @Test
+        void shouldReadBooleanDecimalFloatingPointAndUnsignedNumbers() throws Exception {
+            // When
+            List<Row> results = executeSql("SELECT key > 1 AS is_over_one, " +
+                    "CAST(value1 AS DECIMAL(10, 2)) AS decimal, " +
+                    "CAST(key AS DOUBLE) / 4 AS quarter, " +
+                    "CAST(key AS BIGINT UNSIGNED) AS unsigned " +
+                    "FROM query_results WHERE key = 3;");
+
+            // Then
+            assertThat(results).containsExactly(new Row(Map.of(
+                    "is_over_one", true,
+                    "decimal", new BigDecimal("30.00"),
+                    "quarter", 0.75,
+                    "unsigned", BigInteger.valueOf(3))));
+        }
+
+        @Test
+        void shouldReadDatesAndTimes() throws Exception {
+            // When
+            List<Row> results = executeSql("SELECT DATE '2026-12-11' AS date, " +
+                    "TIME '10:11:12.123' AS time, " +
+                    "TIMESTAMP '2026-12-11 10:11:12.123456' AS timestamp, " +
+                    "TIMESTAMP '2026-12-11 10:11:12' AT TIME ZONE 'UTC' AS timestamp_with_zone " +
+                    "FROM query_results WHERE key = 3;");
+
+            // Then
+            assertThat(results).containsExactly(new Row(Map.of(
+                    "date", LocalDate.parse("2026-12-11"),
+                    "time", LocalTime.parse("10:11:12.123"),
+                    "timestamp", LocalDateTime.parse("2026-12-11T10:11:12.123456"),
+                    "timestamp_with_zone", Instant.parse("2026-12-11T10:11:12Z"))));
+        }
+
+        @Test
+        void shouldReadListStructAndMap() throws Exception {
+            // When
+            List<Row> results = executeSql("SELECT make_array(key, value1) AS list, " +
+                    "named_struct('id', key, 'label', concat('k', key)) AS struct, " +
+                    "map(make_array('a', 'b'), make_array(key, value1)) AS map " +
+                    "FROM query_results WHERE key = 3;");
+
+            // Then
+            assertThat(results).containsExactly(new Row(Map.of(
+                    "list", List.of(3L, 30L),
+                    "struct", Map.of("id", 3L, "label", "k3"),
+                    "map", Map.of("a", 3L, "b", 30L))));
+        }
+
+        @Test
+        void shouldReadDictionaryEncodedString() throws Exception {
+            // When
+            List<Row> results = executeSql("SELECT arrow_cast(concat('k', key % 2), 'Dictionary(Int32, Utf8)') AS encoded " +
+                    "FROM query_results;");
+
+            // Then
+            assertThat(results).containsExactly(
+                    new Row(Map.of("encoded", "k1")),
+                    new Row(Map.of("encoded", "k0")),
+                    new Row(Map.of("encoded", "k1")));
+        }
+
+        @Test
+        void shouldReadNullComputedBySql() throws Exception {
+            // When
+            List<Row> results = executeSql("SELECT key, CASE WHEN key > 2 THEN concat('k', key) END AS label " +
+                    "FROM query_results WHERE key > 1;");
+
+            // Then
+            Row rowWithNull = new Row();
+            rowWithNull.put("key", 2L);
+            rowWithNull.put("label", null);
+            assertThat(results).containsExactly(
+                    rowWithNull,
+                    new Row(Map.of("key", 3L, "label", "k3")));
+        }
+
+        private List<Row> executeSql(String sql) throws Exception {
+            return execute(Query.builder()
+                    .tableName("myTable")
+                    .queryId("id")
+                    .regions(List.of(new Region(rangeFactory().createRange("key", 1L, true, 10L, true))))
+                    .processingConfig(QueryProcessingConfig.builder().sqlQuery(sql).build())
+                    .build());
         }
     }
 
