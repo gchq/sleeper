@@ -135,19 +135,27 @@ public class DslStepConventionTest {
         void shouldFindStepNameSharedByMethodsInSameClass() {
             assertThat(analyse(SharedNameDsl.class).findDuplicateStepNames())
                     .containsExactly("\"Do something\" is used by " +
-                            fixtureName("SharedNameDsl.first") + ", " + fixtureName("SharedNameDsl.second"));
+                            fixtureName("SharedNameDsl.first()") + ", " + fixtureName("SharedNameDsl.second()"));
         }
 
         @Test
         void shouldFindStepNameSharedByMethodsInDifferentClasses() {
             assertThat(analyse(ChildDsl.class, RecursionDsl.class).findDuplicateStepNames())
                     .containsExactly("\"Do something\" is used by " +
-                            fixtureName("ChildDsl.doSomething") + ", " + fixtureName("RecursionDsl.doSomething"));
+                            fixtureName("ChildDsl.doSomething()") + ", " + fixtureName("RecursionDsl.doSomething()"));
         }
 
         @Test
-        void shouldAllowOverloadsToShareStepName() {
-            assertThat(analyse(IndependentOverloadsDsl.class).findDuplicateStepNames()).isEmpty();
+        void shouldFindStepNameSharedByOverloads() {
+            assertThat(analyse(IndependentOverloadsDsl.class).findDuplicateStepNames())
+                    .containsExactly("\"Wait for jobs\" is used by " +
+                            fixtureName("IndependentOverloadsDsl.waitForJobs()") + ", " +
+                            fixtureName("IndependentOverloadsDsl.waitForJobs(Duration)"));
+        }
+
+        @Test
+        void shouldAllowOverloadsWithDifferentStepNames() {
+            assertThat(analyse(DistinctOverloadsDsl.class).findDuplicateStepNames()).isEmpty();
         }
     }
 
@@ -320,6 +328,16 @@ public class DslStepConventionTest {
         }
 
         private void waitForJobsWithTimeout(java.time.Duration timeout) {
+        }
+    }
+
+    static class DistinctOverloadsDsl {
+        @Step("Wait for jobs")
+        public void waitForJobs() {
+        }
+
+        @Step("Wait for jobs with timeout {timeout}")
+        public void waitForJobs(java.time.Duration timeout) {
         }
     }
 

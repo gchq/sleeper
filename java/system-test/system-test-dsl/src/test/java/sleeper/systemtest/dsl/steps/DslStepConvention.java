@@ -111,7 +111,7 @@ public class DslStepConvention {
     }
 
     /**
-     * Finds step names shared by different methods. Overloads of the same method may share a step name.
+     * Finds step names shared by different methods, including overloads of the same method.
      *
      * @return the shared step names and the methods that use them, described for a reader
      */
@@ -122,7 +122,7 @@ public class DslStepConvention {
                 .filter(method -> method.stepName != null)
                 .forEach(method -> methodsByStepName
                         .computeIfAbsent(method.stepName, name -> new TreeSet<>())
-                        .add(method.describeIgnoringParameters()));
+                        .add(method.describe()));
         return methodsByStepName.entrySet().stream()
                 .filter(entry -> entry.getValue().size() > 1)
                 .map(entry -> "\"" + entry.getKey() + "\" is used by " + String.join(", ", entry.getValue()))
@@ -158,7 +158,8 @@ public class DslStepConvention {
                 @CompositeStep (sleeper.systemtest.dsl.CompositeStep). Otherwise remove @Step from the method that \
                 only delegates, or move the shared code into a method without @Step.
                 - Each step name says what the step does without the context of the test around it, so different \
-                methods can't share a step name. Overloads of the same method may share one.
+                methods can't share a step name. This includes overloads of the same method, so a step name \
+                should distinguish between them.
                 """);
         if (!missingSteps.isEmpty()) {
             message.append("\nPublic DSL methods missing @Step:\n");
@@ -332,12 +333,8 @@ public class DslStepConvention {
                     && !"<init>".equals(name);
         }
 
-        String describeIgnoringParameters() {
-            return owner.replace('/', '.').replace('$', '.') + "." + name;
-        }
-
         String describe() {
-            return describeIgnoringParameters()
+            return owner.replace('/', '.').replace('$', '.') + "." + name
                     + Stream.of(Type.getArgumentTypes(descriptor))
                             .map(DslStepConvention::simpleTypeName)
                             .collect(Collectors.joining(", ", "(", ")"));

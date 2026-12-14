@@ -191,7 +191,7 @@ public class SleeperDsl {
         context.instance().setGeneratorOverrides(overrides);
     }
 
-    @Step("Generate numbered rows")
+    @Step("Generate numbered rows for the current table")
     public GenerateNumberedRows generateNumberedRows() {
         return context.instance().numberedRows();
     }

@@ -54,7 +54,7 @@ public class SourceFilesDsl {
         return this;
     }
 
-    @Step("Create source file with numbered rows: {filename}")
+    @Step("Create source file for the current table with numbered rows: {filename}")
     public SourceFilesDsl createWithNumberedRows(String filename, LongStream numbers) {
         return create(filename, instance.numberedRows().iteratorFrom(numbers));
     }
