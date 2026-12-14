@@ -48,7 +48,7 @@ public class QueryAllCompactionJobsIT extends DynamoDBCompactionJobTrackerTestBa
         storeJobsCreated(job3, job1, job2);
 
         // Then
-        assertThat(tracker.getAllJobs(tableId))
+        assertThat(tracker.streamAllJobs(tableId))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(
                         compactionJobCreated(job1, ignoredUpdateTime()),
@@ -78,7 +78,7 @@ public class QueryAllCompactionJobsIT extends DynamoDBCompactionJobTrackerTestBa
         tracker.jobCommitted(job2.committedEventBuilder(defaultCommitTime()).taskId(DEFAULT_TASK_ID).jobRunId("run-2").build());
 
         // Then
-        assertThat(tracker.getAllJobs(tableId))
+        assertThat(tracker.streamAllJobs(tableId))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(
                         finishedThenCommittedStatusWithDefaults(job1),
@@ -101,7 +101,7 @@ public class QueryAllCompactionJobsIT extends DynamoDBCompactionJobTrackerTestBa
         storeJobsCreated(job1, job2);
 
         // Then
-        assertThat(tracker.getAllJobs(tableId))
+        assertThat(tracker.streamAllJobs(tableId))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(compactionJobCreated(job1, ignoredUpdateTime()));
     }
@@ -109,6 +109,6 @@ public class QueryAllCompactionJobsIT extends DynamoDBCompactionJobTrackerTestBa
     @Test
     public void shouldReturnNoCompactionJobs() {
         // When / Then
-        assertThat(tracker.getAllJobs(tableId)).isEmpty();
+        assertThat(tracker.streamAllJobs(tableId)).isEmpty();
     }
 }
