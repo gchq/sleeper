@@ -57,13 +57,6 @@ public class JsonCompactionJobStatusReporter implements CompactionJobStatusRepor
         this.out = out;
     }
 
-    /**
-     * Writes a JSON array of the jobs. Each job is written to the output as it is read from the stream, so that all
-     * jobs are not held in memory at once.
-     *
-     * @param jobStatuses the status of each job retrieved from the job tracker
-     * @param queryType   the type of query made for the report
-     */
     @Override
     public void report(Stream<CompactionJobStatus> jobStatuses, JobQueryType queryType) {
         PrintWriter writer = new PrintWriter(out, false, StandardCharsets.UTF_8);
