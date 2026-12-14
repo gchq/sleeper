@@ -1,13 +1,6 @@
 
 Compaction Job Status Report
 ----------------------------
-Total unfinished jobs: 4
-Jobs not yet started: 1
-Jobs in an unfinished run: 2
-Jobs in an unfinished run after a failed run: 0
-Failed jobs (may be retried): 1
-Runs in progress: 1
-Runs awaiting commit: 1
 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 | STATE       | CREATE_TIME              | JOB_ID                               | INPUT_FILES | PARTITION_ID                         | TASK_ID                              | START_TIME               | FINISH_TIME              | FAILURE_REASONS                |
 | CREATED     | 2022-09-17T13:33:12.001Z | job11111-1111-1111-1111-111111111111 |           1 | partnAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA |                                      |                          |                          |                                |
@@ -15,6 +8,14 @@ Runs awaiting commit: 1
 | FAILED      | 2022-09-19T13:33:12.001Z | job33333-3333-3333-3333-333333333333 |           1 | partnCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC | task1111-1111-1111-1111-111111111111 | 2022-09-19T13:34:12.001Z | 2022-09-19T13:35:12.001Z | Something went wrong. More ... |
 | UNCOMMITTED | 2022-09-20T13:33:12.001Z | job44444-4444-4444-4444-444444444444 |           1 | partnDDD-DDDD-DDDD-DDDD-DDDDDDDDDDDD | task1111-1111-1111-1111-111111111111 | 2022-09-20T13:34:12.001Z | 2022-09-20T13:35:12.001Z |                                |
 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Total unfinished jobs: 4
+Jobs not yet started: 1
+Jobs in an unfinished run: 2
+Jobs in an unfinished run after a failed run: 0
+Failed jobs (may be retried): 1
+Runs in progress: 1
+Runs awaiting commit: 1
 
 For more information concerning any failure reasons, please use the detailed query type.
 To see compaction jobs assigned to files in the state store, please use the file status report.

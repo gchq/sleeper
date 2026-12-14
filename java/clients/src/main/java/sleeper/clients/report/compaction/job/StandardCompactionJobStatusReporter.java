@@ -85,26 +85,26 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
         out.println();
         out.println("Compaction Job Status Report");
         out.println("----------------------------");
-        printSummary(jobStatusList, queryType);
-        if (!queryType.equals(JobQueryType.DETAILED)) {
-            tableFactory.autoSizeTableBuilder()
-                    .showFields(queryType != JobQueryType.UNFINISHED, finishedFields)
-                    .itemsAndSplittingWriter(jobStatusList, this::writeJob)
-                    .build().write(out);
-
-            if (!jobStatusList.isEmpty()) {
-                out.println();
-                out.println("For more information concerning any failure reasons, please use the detailed query type.");
-                out.println("To see compaction jobs assigned to files in the state store, please use the file status report.");
-            }
-        }
-    }
-
-    private void printSummary(List<CompactionJobStatus> jobStatusList, JobQueryType queryType) {
         if (queryType == JobQueryType.DETAILED) {
             printDetailedSummary(jobStatusList);
-        } else {
-            printSummary(CompactionJobStatusReportSummary.from(jobStatusList), queryType);
+            return;
+        }
+        CompactionJobStatusReportSummary.Builder summaryBuilder = CompactionJobStatusReportSummary.builder();
+        tableFactory.autoSizeTableBuilder()
+                .showFields(queryType != JobQueryType.UNFINISHED, finishedFields)
+                .itemsAndSplittingWriter(jobStatusList, (job, table) -> {
+                    summaryBuilder.addJob(job);
+                    writeJob(job, table);
+                })
+                .build().write(out);
+        CompactionJobStatusReportSummary summary = summaryBuilder.build();
+        out.println();
+        printSummary(summary, queryType);
+
+        if (summary.getTotalJobs() > 0) {
+            out.println();
+            out.println("For more information concerning any failure reasons, please use the detailed query type.");
+            out.println("To see compaction jobs assigned to files in the state store, please use the file status report.");
         }
     }
 
