@@ -65,7 +65,8 @@ public class AwsCompactionReportsDriver implements CompactionReportsDriver {
 
     public List<CompactionJobStatus> jobs(ReportingContext reportingContext) {
         return new RangeJobsQuery(reportingContext.getRecordingStartTime(), Instant.MAX)
-                .run(jobTracker(), instance.getTableProperties().get(TABLE_ID));
+                .run(jobTracker(), instance.getTableProperties().get(TABLE_ID))
+                .toList();
     }
 
     @Override

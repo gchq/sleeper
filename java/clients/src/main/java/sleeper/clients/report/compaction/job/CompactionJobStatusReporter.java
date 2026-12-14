@@ -19,7 +19,7 @@ package sleeper.clients.report.compaction.job;
 import sleeper.clients.report.job.query.JobQueryType;
 import sleeper.core.tracker.compaction.job.query.CompactionJobStatus;
 
-import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Creates reports on the status of compaction jobs. The format and output destination can vary based on the
@@ -30,9 +30,9 @@ public interface CompactionJobStatusReporter {
     /**
      * Writes a report on the status of compaction jobs.
      *
-     * @param jobStatusList the status updates retrieved from the job tracker
-     * @param queryType     the type of query made for the report
+     * @param jobStatuses the status of each job retrieved from the job tracker
+     * @param queryType   the type of query made for the report
      */
-    void report(List<CompactionJobStatus> jobStatusList, JobQueryType queryType);
+    void report(Stream<CompactionJobStatus> jobStatuses, JobQueryType queryType);
 
 }

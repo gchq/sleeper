@@ -99,7 +99,7 @@ public class CompactionTaskAssignFilesTest extends CompactionTaskTestBase {
                 processNoJobs());
 
         // Then
-        assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+        assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                 compactionJobCreated(job, DEFAULT_CREATED_TIME,
                         failedCompactionRun(DEFAULT_TASK_ID, new JobRunTime(waitForFilesTime, failTime), List.of(
                                 "Too many retries waiting for input files to be assigned to job in state store"))));
@@ -124,7 +124,7 @@ public class CompactionTaskAssignFilesTest extends CompactionTaskTestBase {
         assertThat(stateStore.getFileReferences()).isEmpty();
         assertThat(consumedJobs).containsExactly(job);
         assertThat(jobsReturnedToQueue).isEmpty();
-        assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+        assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                 compactionJobCreated(job, DEFAULT_CREATED_TIME,
                         failedCompactionRun(DEFAULT_TASK_ID, new JobRunTime(waitForFilesTime, failTime), List.of(
                                 "File reference not found in partition root, filename " + job.getInputFiles().get(0)))));
@@ -148,7 +148,7 @@ public class CompactionTaskAssignFilesTest extends CompactionTaskTestBase {
         // Then
         assertThat(consumedJobs).containsExactly(job);
         assertThat(jobsReturnedToQueue).isEmpty();
-        assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+        assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                 compactionJobCreated(job, DEFAULT_CREATED_TIME,
                         failedCompactionRun(DEFAULT_TASK_ID, new JobRunTime(waitForFilesTime, failTime), List.of(
                                 "Reference to file is already assigned to job job2, in partition root, filename " + job.getInputFiles().get(0)))));
@@ -174,7 +174,7 @@ public class CompactionTaskAssignFilesTest extends CompactionTaskTestBase {
         assertThat(consumedJobs).containsExactly(job);
         assertThat(jobsOnQueue).isEmpty();
         assertThat(foundWaitsForFileAssignment).isEmpty();
-        assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+        assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                 compactionJobCreated(job, DEFAULT_CREATED_TIME,
                         failedCompactionRun(DEFAULT_TASK_ID,
                                 Instant.parse("2024-10-28T11:52:00Z"),
@@ -206,7 +206,7 @@ public class CompactionTaskAssignFilesTest extends CompactionTaskTestBase {
         assertThat(jobsReturnedToQueue).isEmpty();
         assertThat(jobsOnQueue).isEmpty();
         assertThat(foundWaitsForFileAssignment).isEmpty();
-        assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+        assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                 compactionJobCreated(job, DEFAULT_CREATED_TIME,
                         uncommittedCompactionRun(DEFAULT_TASK_ID, expectedSummary)));
         assertThat(batcherCommitQueue).containsExactly(batcherCommitRequestFor(job, expectedSummary));

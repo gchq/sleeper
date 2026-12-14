@@ -117,9 +117,10 @@ public class InMemoryReports {
 
         @Override
         public List<CompactionJobStatus> jobs(ReportingContext reportingContext) {
-            return compaction.jobTracker().getJobsInTimePeriod(
+            return compaction.jobTracker().streamJobsInTimePeriod(
                     instance.getTableStatus().getTableUniqueId(),
-                    reportingContext.getRecordingStartTime(), Instant.MAX);
+                    reportingContext.getRecordingStartTime(), Instant.MAX)
+                    .toList();
         }
 
         @Override

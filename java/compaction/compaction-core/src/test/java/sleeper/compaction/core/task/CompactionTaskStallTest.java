@@ -81,7 +81,7 @@ public class CompactionTaskStallTest extends CompactionTaskTestBase {
         assertThat(jobsReturnedToQueue).containsExactly(job);
         assertThat(consumedJobs).isEmpty();
         assertThat(stateStoreCommitQueue).isEmpty();
-        assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+        assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                 compactionJobCreated(job, DEFAULT_CREATED_TIME,
                         failedCompactionRun(DEFAULT_TASK_ID, new JobRunTime(JOB_START, stallTime),
                                 List.of("Compaction stalled: " + reason))));
@@ -110,7 +110,7 @@ public class CompactionTaskStallTest extends CompactionTaskTestBase {
         assertThat(terminations).containsExactly("Compaction job job1 stalled: " + reason);
         assertThat(jobsReturnedToQueue).containsExactly(job);
         assertThat(consumedJobs).isEmpty();
-        assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+        assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                 compactionJobCreated(job, DEFAULT_CREATED_TIME,
                         failedCompactionRun(DEFAULT_TASK_ID, new JobRunTime(JOB_START, stallTime),
                                 List.of("Compaction stalled: " + reason))));
