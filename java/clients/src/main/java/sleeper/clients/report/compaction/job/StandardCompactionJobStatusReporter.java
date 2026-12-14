@@ -103,6 +103,7 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
             printDetailedSummary(jobStatuses);
             return;
         }
+        out.println();
         CompactionJobStatusReportSummary.Builder summaryBuilder = CompactionJobStatusReportSummary.builder();
         boolean showFinishedFields = queryType != JobQueryType.UNFINISHED;
         if (tableWidthMode == TableWidthMode.FIXED) {
