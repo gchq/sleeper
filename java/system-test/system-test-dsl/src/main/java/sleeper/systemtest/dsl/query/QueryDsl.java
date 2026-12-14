@@ -72,8 +72,8 @@ public class QueryDsl {
     }
 
     @Step("Start running queries continuously in the background")
-    public BackgroundQueries startContinuousQueries() {
-        BackgroundQueries queries = new BackgroundQueries(this);
+    public BackgroundQueriesDsl startContinuousQueries() {
+        BackgroundQueriesDsl queries = new BackgroundQueriesDsl(this);
         queries.start();
         return queries;
     }
@@ -108,9 +108,9 @@ public class QueryDsl {
         adminDrivers.clearQueryResults(context).deleteAllQueryResults();
     }
 
-    public static class BackgroundQueries {
+    public static class BackgroundQueriesDsl {
 
-        private static final Logger LOGGER = LoggerFactory.getLogger(BackgroundQueries.class);
+        private static final Logger LOGGER = LoggerFactory.getLogger(BackgroundQueriesDsl.class);
 
         private final AtomicBoolean stopQueries = new AtomicBoolean(false);
         private final AtomicInteger queriesCompleted = new AtomicInteger();
@@ -118,7 +118,7 @@ public class QueryDsl {
 
         private final Thread queryThread;
 
-        private BackgroundQueries(QueryDsl queryDsl) {
+        private BackgroundQueriesDsl(QueryDsl queryDsl) {
 
             queryThread = new Thread(() -> {
                 try {
@@ -140,29 +140,25 @@ public class QueryDsl {
             queryThread.start();
         }
 
+        @Step("Stop background queries")
         public void stop() {
             stopQueries.set(true);
         }
 
+        @Step("Stop background queries and wait for them to finish")
         public void stopAndWait() throws InterruptedException {
             stopQueries.set(true);
             queryThread.join();
         }
 
+        @Step("Check how many queries were run in the background")
         public int getQueriesCompleted() {
             return queriesCompleted.get();
         }
 
+        @Step("Check for any failures during background queries")
         public List<Throwable> getFailures() {
             return queryFailures;
-        }
-
-        public void assertNoFailures() {
-            if (!queryFailures.isEmpty()) {
-                throw new RuntimeException(
-                        "Background query thread failed",
-                        queryFailures.get(0));
-            }
         }
     }
 
