@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import sleeper.clients.report.CompactionJobStatusReport.Arguments;
 import sleeper.clients.report.compaction.job.JsonCompactionJobStatusReporter;
 import sleeper.clients.report.compaction.job.StandardCompactionJobStatusReporter;
+import sleeper.clients.report.compaction.job.TableWidthMode;
 import sleeper.clients.report.job.query.AllJobsQuery;
 import sleeper.clients.report.job.query.DetailedJobsQuery;
 import sleeper.clients.report.job.query.JobQuery;
@@ -58,13 +59,43 @@ public class CompactionJobStatusReportTest {
             // Then
             assertThat(args.instanceId()).isEqualTo("my-instance");
             assertThat(args.tableName()).isEqualTo("my-table");
-            assertThat(args.reporter()).isInstanceOf(StandardCompactionJobStatusReporter.class);
+            assertThat(args.reporter()).isInstanceOf(StandardCompactionJobStatusReporter.class)
+                    .extracting("tableWidthMode").isEqualTo(TableWidthMode.AUTO);
         }
 
         @Test
         void shouldReadReportTypeJson() {
             // When
             Arguments args = readArguments("json-instance", "json-table", "--format", "json", "--all");
+
+            // Then
+            assertThat(args.reporter()).isInstanceOf(JsonCompactionJobStatusReporter.class);
+        }
+
+        @Test
+        void shouldReadFixedTableWidths() {
+            // When
+            Arguments args = readArguments("my-instance", "my-table", "--table-widths", "fixed", "--all");
+
+            // Then
+            assertThat(args.reporter()).isInstanceOf(StandardCompactionJobStatusReporter.class)
+                    .extracting("tableWidthMode").isEqualTo(TableWidthMode.FIXED);
+        }
+
+        @Test
+        void shouldReadAutoTableWidths() {
+            // When
+            Arguments args = readArguments("my-instance", "my-table", "--table-widths", "AUTO", "--all");
+
+            // Then
+            assertThat(args.reporter()).isInstanceOf(StandardCompactionJobStatusReporter.class)
+                    .extracting("tableWidthMode").isEqualTo(TableWidthMode.AUTO);
+        }
+
+        @Test
+        void shouldIgnoreTableWidthsForJsonFormat() {
+            // When
+            Arguments args = readArguments("my-instance", "my-table", "--format", "json", "--table-widths", "fixed", "--all");
 
             // Then
             assertThat(args.reporter()).isInstanceOf(JsonCompactionJobStatusReporter.class);
@@ -385,6 +416,15 @@ public class CompactionJobStatusReportTest {
                     .isInstanceOf(CommandArgumentsException.class)
                     .hasNoCause()
                     .hasMessage("Output format not supported: BAD-REPORT. Valid formats: JSON, STANDARD");
+        }
+
+        @Test
+        void shouldRejectUnknownTableWidthsMode() {
+            // When / Then
+            assertThatThrownBy(() -> readArguments("my-instance", "my-table", "--table-widths", "wide", "--all"))
+                    .isInstanceOf(CommandArgumentsException.class)
+                    .hasNoCause()
+                    .hasMessage("Table widths mode not supported: wide. Valid modes: AUTO, FIXED");
         }
 
         @Test
