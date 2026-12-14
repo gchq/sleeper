@@ -89,6 +89,7 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
             printDetailedSummary(jobStatusList);
             return;
         }
+        out.println();
         CompactionJobStatusReportSummary.Builder summaryBuilder = CompactionJobStatusReportSummary.builder();
         tableFactory.autoSizeTableBuilder()
                 .showFields(queryType != JobQueryType.UNFINISHED, finishedFields)
