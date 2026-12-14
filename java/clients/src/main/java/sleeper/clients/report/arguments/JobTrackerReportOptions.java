@@ -18,6 +18,7 @@ package sleeper.clients.report.arguments;
 import sleeper.clients.report.compaction.job.CompactionJobStatusReporter;
 import sleeper.clients.report.compaction.job.JsonCompactionJobStatusReporter;
 import sleeper.clients.report.compaction.job.StandardCompactionJobStatusReporter;
+import sleeper.clients.report.compaction.job.TableWidthMode;
 import sleeper.clients.report.ingest.job.IngestJobStatusReporter;
 import sleeper.clients.report.ingest.job.JsonIngestJobStatusReporter;
 import sleeper.clients.report.ingest.job.StandardIngestJobStatusReporter;
@@ -28,12 +29,16 @@ import sleeper.clients.report.job.query.JobQueryTypeParser;
 import sleeper.clients.report.job.query.RejectedJobsQuery;
 import sleeper.clients.util.console.ConsoleInput;
 import sleeper.core.util.cli.CommandArguments;
+import sleeper.core.util.cli.CommandArgumentsException;
 import sleeper.core.util.cli.CommandOption;
+import sleeper.core.util.cli.CommandOption.NumArgs;
 
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -56,14 +61,26 @@ public class JobTrackerReportOptions {
 
     private static final Map<String, JobQuery> INGEST_PROMPT_EXTRA_QUERIES = Map.of("n", new RejectedJobsQuery());
 
-    public static final OutputFormatArgument<CompactionJobStatusReporter> COMPACTION_OUTPUT_FORMAT = OutputFormatArgument
-            .<CompactionJobStatusReporter>withDefault("STANDARD", new StandardCompactionJobStatusReporter())
-            .addReporter("JSON", new JsonCompactionJobStatusReporter())
+    public static final OutputFormatArgument<Function<TableWidthMode, CompactionJobStatusReporter>> COMPACTION_OUTPUT_FORMAT = OutputFormatArgument
+            .<Function<TableWidthMode, CompactionJobStatusReporter>>withDefault("STANDARD",
+                    tableWidthMode -> new StandardCompactionJobStatusReporter(System.out, tableWidthMode))
+            .addReporter("JSON", tableWidthMode -> new JsonCompactionJobStatusReporter())
+            .build();
+
+    public static final CommandOption COMPACTION_TABLE_WIDTHS = CommandOption
+            .withLongName("table-widths").numArgs(NumArgs.ONE)
+            .helpText("How to set the width of each field in the table, for the STANDARD format. " +
+                    "One of AUTO, FIXED. Defaults to AUTO.\n" +
+                    "AUTO reads all jobs into memory before writing the table, so that each field fits its longest value.\n" +
+                    "FIXED writes each job as soon as it is read, with a preset width for each field. This uses much " +
+                    "less memory for a large number of jobs, but a value that is longer than its field will put the " +
+                    "rest of its row out of line.")
+            .argsHelpText("<mode>")
             .build();
 
     public static final List<CommandOption> COMPACTION_OPTIONS = Stream.concat(
             JobQueryType.COMPACTION_OPTIONS.stream().flatMap(type -> type.options().stream()),
-            Stream.of(COMPACTION_OUTPUT_FORMAT.option()))
+            Stream.of(COMPACTION_OUTPUT_FORMAT.option(), COMPACTION_TABLE_WIDTHS))
             .sorted(Comparator.comparing(CommandOption::longName))
             .toList();
 
@@ -81,6 +98,25 @@ public class JobTrackerReportOptions {
     public static JobQuery readIngestJobQuery(CommandArguments arguments, Supplier<Instant> timeSupplier, ConsoleInput input) {
         return JobQueryTypeParser.readOneOfTypes(JobQueryType.INGEST_OPTIONS, arguments, timeSupplier)
                 .orElseGet(() -> JobQueryPrompt.from(timeSupplier, input, INGEST_PROMPT_EXTRA_QUERIES));
+    }
+
+    /**
+     * Creates the compaction job reporter requested from the command line.
+     *
+     * @param  arguments the command line arguments
+     * @return           the reporter
+     */
+    public static CompactionJobStatusReporter readCompactionJobReporter(CommandArguments arguments) {
+        return COMPACTION_OUTPUT_FORMAT.read(arguments).apply(readTableWidthMode(arguments));
+    }
+
+    private static TableWidthMode readTableWidthMode(CommandArguments arguments) {
+        String mode = arguments.getOptionalString(COMPACTION_TABLE_WIDTHS.longName()).orElse(TableWidthMode.AUTO.name());
+        try {
+            return TableWidthMode.valueOf(mode.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new CommandArgumentsException("Table widths mode not supported: " + mode + ". Valid modes: AUTO, FIXED");
+        }
     }
 
     /**

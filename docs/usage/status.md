@@ -54,7 +54,7 @@ with `./scripts/utility/adminClient.sh ${INSTANCE_ID}`, or with the commands bel
 | Ingest Job Status Report      | Lists the ingest and bulk import jobs and the number of messages on the queues | ```./scripts/report/ingestJobStatusReport.sh ${INSTANCE_ID} ${TABLE_NAME} [--format ${FORMAT}] [<query-type-option>]``` | FORMAT = standard, QUERY_TYPE = prompt |
 | Ingest Batcher Status Report  | Lists the files held by the ingest batcher and jobs created from those files | ```./scripts/report/ingestBatcherReport.sh ${INSTANCE_ID} [--format ${FORMAT}] [<query-type-option>]``` | FORMAT = standard, QUERY_TYPE = prompt |
 | Compaction Task Status Report | Lists the compaction tasks                        | ```./scripts/report/compactionTaskStatusReport.sh ${INSTANCE_ID} ${OPTIONAL_FORMAT} ${OPTIONAL_QUERY_TYPE} ${OPTIONAL_QUERY_PARAMETERS}``` | FORMAT = standard, QUERY_TYPE = prompt |
-| Compaction Job Status Report  | Lists the compaction jobs and the number of messages on the queue | ```./scripts/report/compactionJobStatusReport.sh ${INSTANCE_ID} ${TABLE_NAME}[ --format ${FORMAT}$][ <query-type-option>][ --jvm-memory ${JVM_MEMORY}][ --force-memory]``` | FORMAT = standard, QUERY_TYPE = prompt, JVM_MEMORY = JVM default |
+| Compaction Job Status Report  | Lists the compaction jobs and the number of messages on the queue | ```./scripts/report/compactionJobStatusReport.sh ${INSTANCE_ID} ${TABLE_NAME}[ --format ${FORMAT}$][ <query-type-option>][ --table-widths ${TABLE_WIDTHS}][ --jvm-memory ${JVM_MEMORY}][ --force-memory]``` | FORMAT = standard, QUERY_TYPE = prompt, TABLE_WIDTHS = auto, JVM_MEMORY = JVM default |
 | Files Status Report           | Lists all the files managed by the state store    | ```./scripts/report/filesStatusReport.sh ${INSTANCE_ID} ${TABLE_NAME}[ --max-no-ref-files ${MAXREADY_GC_FILES}][ --detail ${DETAIL_LEVEL}][ --format ${FORMAT}$][ --job-tracker=false]``` | MAXREADY_GC_FILES = 1000, DETAIL_LEVEL = stats_only, FORMAT = standard, job tracker queried when showing compaction jobs |
 | Partitions Status Report      | Summarises the partitions within the system       | ```./scripts/report/partitionsStatusReport.sh ${INSTANCE_ID} ${TABLE_NAME}```                                                                             |                                                                    |
 | Query Tracker Report          | Lists the queries held in the query tracker       | ```./scripts/report/queryTrackerReport.sh ${INSTANCE_ID} [--format <format>] [<query-type-option>]``` | FORMAT = standard, QUERY_TYPE = prompt |
@@ -64,7 +64,7 @@ available query types and other options.
 
 The compaction job status report can run out of memory for tables with a large number of compaction jobs. See
 [common problems and their solutions](../common-problems-and-their-solutions.md#out-of-memory-error-from-the-compaction-job-status-report)
-for how to give it more memory.
+for how to avoid this.
 
 ## Retrying messages on DLQs
 
