@@ -49,7 +49,7 @@ public class QueryCompactionJobStatusByTaskIdIT extends DynamoDBCompactionJobTra
         tracker.jobStarted(job2.startedEventBuilder(defaultStartTime()).taskId("another-task").jobRunId("run2").build());
 
         // Then
-        assertThat(tracker.getJobsByTaskId(tableId, searchingTaskId))
+        assertThat(tracker.streamJobsByTaskId(tableId, searchingTaskId))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(compactionJobCreated(job1, ignoredUpdateTime(),
                         startedCompactionRun(searchingTaskId, defaultStartTime())));
@@ -74,7 +74,7 @@ public class QueryCompactionJobStatusByTaskIdIT extends DynamoDBCompactionJobTra
         tracker.jobStarted(job.startedEventBuilder(defaultStartTime()).taskId(taskId3).jobRunId("run3").build());
 
         // Then
-        assertThat(tracker.getJobsByTaskId(tableId, searchingTaskId))
+        assertThat(tracker.streamJobsByTaskId(tableId, searchingTaskId))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(compactionJobCreated(job, ignoredUpdateTime(),
                         startedCompactionRun(taskId3, defaultStartTime()),
@@ -85,6 +85,6 @@ public class QueryCompactionJobStatusByTaskIdIT extends DynamoDBCompactionJobTra
     @Test
     public void shouldReturnNoCompactionJobsByTaskId() {
         // When / Then
-        assertThat(tracker.getJobsByTaskId(tableId, "not-present")).isNullOrEmpty();
+        assertThat(tracker.streamJobsByTaskId(tableId, "not-present")).isNullOrEmpty();
     }
 }
