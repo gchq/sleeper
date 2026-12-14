@@ -286,6 +286,11 @@ example, to send the results to the S3 bucket myBucket, use the following:
 }
 ```
 
+If the query has SQL (see [SQL Query Filtering](#sql-query-filtering-experimental)), the results file is written
+with the Parquet settings of the Sleeper table, and the `compressionCodec`, `rowGroupSize` and `pageSize` settings
+here are ignored. This will be improved in a future issue. This does not apply if the table or the query has a Java
+iterator.
+
 To send the results to a particular SQS queue use:
 
 ```JSON

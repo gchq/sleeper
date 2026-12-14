@@ -42,6 +42,7 @@ import sleeper.query.core.model.QueryOrLeafPartitionQuery;
 import sleeper.query.core.model.QueryProcessingConfig;
 import sleeper.query.core.output.ResultsOutput;
 import sleeper.query.core.output.ResultsOutputInfo;
+import sleeper.query.core.output.ResultsOutputLocation;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -135,6 +136,31 @@ class S3ResultsOutputIT {
         assertThat(outputInfo.getRowCount()).isEqualTo(rowList.size());
         String pathToResultsFile = getParquetFilesWithinDirPath(outputDir);
         assertThat(getRowsFromOutput(pathToResultsFile)).as("Results list matches rows").isEqualTo(narrowedRows);
+    }
+
+    @Test
+    void shouldChooseFileToBeWrittenDirectlyInSamePlaceAsPublishedResults() throws Exception {
+        // Given
+        S3ResultsOutput resultsOutput = new S3ResultsOutput(instanceProperties, tableProperties, new Configuration(), new HashMap<>());
+        ResultsOutputInfo published = resultsOutput.publish(new QueryOrLeafPartitionQuery(query), new WrappedIterator<>(rowList.iterator()));
+
+        // When
+        ResultsOutputLocation location1 = resultsOutput.newResultsFile(new QueryOrLeafPartitionQuery(query));
+        ResultsOutputLocation location2 = resultsOutput.newResultsFile(new QueryOrLeafPartitionQuery(query));
+
+        // Then
+        String resultsPrefix = outputDir + "/" + instanceProperties.get(QUERY_RESULTS_BUCKET) + "/query-query-id/";
+        assertThat(published.getLocations()).singleElement()
+                .extracting(ResultsOutputLocation::getLocation).asString().startsWith(resultsPrefix);
+        // - The locations chosen by newResultsFile all have the correct prefix
+        assertThat(List.of(location1, location2)).allSatisfy(location -> {
+            assertThat(location.getType()).isEqualTo("s3");
+            assertThat(location.getLocation()).startsWith(resultsPrefix).endsWith(".parquet");
+        });
+        // - The second location is different to the first
+        assertThat(location1).isNotEqualTo(location2);
+        // - No file created until the results are written
+        assertThat(Paths.get(location1.getLocation())).doesNotExist();
     }
 
     @Test

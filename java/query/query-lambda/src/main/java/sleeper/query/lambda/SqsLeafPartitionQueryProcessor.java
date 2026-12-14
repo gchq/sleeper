@@ -22,11 +22,15 @@ import sleeper.core.iterator.closeable.CloseableIterator;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TablePropertiesProvider;
 import sleeper.core.row.Row;
+import sleeper.core.tracker.job.run.RowsProcessed;
 import sleeper.core.util.ObjectFactory;
 import sleeper.query.core.model.LeafPartitionQuery;
 import sleeper.query.core.model.QueryException;
 import sleeper.query.core.model.QueryOrLeafPartitionQuery;
+import sleeper.query.core.output.ResultsFileOutput;
+import sleeper.query.core.output.ResultsOutput;
 import sleeper.query.core.output.ResultsOutputInfo;
+import sleeper.query.core.output.ResultsOutputLocation;
 import sleeper.query.core.output.ResultsOutputProvider;
 import sleeper.query.core.rowretrieval.LeafPartitionQueryExecutor;
 import sleeper.query.core.rowretrieval.LeafPartitionRowRetrieverProvider;
@@ -34,6 +38,7 @@ import sleeper.query.core.tracker.QueryStatusReportListener;
 import sleeper.query.runner.tracker.QueryStatusReportListeners;
 
 import java.io.IOException;
+import java.util.List;
 
 public class SqsLeafPartitionQueryProcessor {
     private static final Logger LOGGER = LoggerFactory.getLogger(SqsLeafPartitionQueryProcessor.class);
@@ -68,8 +73,18 @@ public class SqsLeafPartitionQueryProcessor {
             queryTrackers.queryInProgress(leafPartitionQuery);
             LOGGER.info("Finished updating query tracker; beginning query execution (query id {}, subquery id {})",
                     leafPartitionQuery.getQueryId(), leafPartitionQuery.getSubQueryId());
-            try (CloseableIterator<Row> results = getLeafPartitionQueryExecutor(tableProperties).getRows(leafPartitionQuery)) {
-                outputInfo = resultsOutputProvider.getResultsOutput(tableProperties, leafPartitionQuery).publish(query, results);
+            LeafPartitionQueryExecutor executor = getLeafPartitionQueryExecutor(tableProperties);
+            ResultsOutput resultsOutput = resultsOutputProvider.getResultsOutput(tableProperties, leafPartitionQuery);
+            if (resultsOutput instanceof ResultsFileOutput fileOutput && executor.canWriteDirectToFile(leafPartitionQuery)) {
+                // The row retriever writes the results file itself, so the results keep the fields and types the
+                // query produced, which may not be those of the Sleeper table
+                ResultsOutputLocation location = fileOutput.newResultsFile(query);
+                RowsProcessed rowsProcessed = executor.writeRowsToFile(leafPartitionQuery, location.getLocation());
+                outputInfo = new ResultsOutputInfo(rowsProcessed.getRowsWritten(), List.of(location));
+            } else {
+                try (CloseableIterator<Row> results = executor.getRows(leafPartitionQuery)) {
+                    outputInfo = resultsOutput.publish(query, results);
+                }
             }
             LOGGER.info("Query completed; about to report it as completed (query id {}, subquery id {})",
                     leafPartitionQuery.getQueryId(), leafPartitionQuery.getSubQueryId());

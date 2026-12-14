@@ -160,6 +160,17 @@ public class DataFusionLeafPartitionRowRetrieverIT {
         assertThat(supportsFiltersAndAggregations).isTrue();
     }
 
+    @Test
+    void shouldSupportWritingResultsDirectlyToAFile() {
+        // Given
+        LeafPartitionRowRetriever rowRetriever = new DataFusionLeafPartitionRowRetriever.Provider(
+                // DataFusion spends time trying to auth with AWS unless you override it
+                DataFusionAwsConfig.overrideEndpoint("dummy"), ALLOCATOR, CONTEXT).getRowRetriever(tableProperties);
+
+        // When / Then
+        assertThat(rowRetriever.supportsDirectFileOutput()).isTrue();
+    }
+
     @Nested
     @DisplayName("Multi-threading")
     class MultiThreadStressTest {
@@ -1279,6 +1290,31 @@ public class DataFusionLeafPartitionRowRetrieverIT {
         }
 
         @Test
+        void shouldWriteResultsOfSqlDirectlyToFileWhenNothingIsAppliedInJava() throws Exception {
+            // Given
+            LeafPartitionQuery query = leafQueryWithSql("SELECT key, value1 * 2 AS doubled FROM query_results WHERE key > 8;");
+            String outputFile = TableFilePaths.buildDataFilePathPrefix(instanceProperties, tableProperties)
+                    .constructPartitionParquetFilePath("output", "direct.parquet");
+            LeafPartitionQueryExecutor executor = leafQueryExecutor();
+
+            // When
+            boolean canWriteDirectToFile = executor.canWriteDirectToFile(query);
+            RowsProcessed rowsProcessed = executor.writeRowsToFile(query, outputFile);
+
+            // Then
+            assertThat(canWriteDirectToFile).isTrue();
+            assertThat(rowsProcessed.getRowsWritten()).isEqualTo(2);
+            List<Row> rowsInFile = new ArrayList<>();
+            try (CloseableIterator<Row> iterator = ParquetRowReaderFactory.parquetGenericRowIterator(
+                    new org.apache.hadoop.fs.Path(outputFile), new Configuration())) {
+                iterator.forEachRemaining(rowsInFile::add);
+            }
+            assertThat(rowsInFile).containsExactly(
+                    new Row(Map.of("key", 9L, "doubled", 180L)),
+                    new Row(Map.of("key", 10L, "doubled", 200L)));
+        }
+
+        @Test
         void shouldApplySqlLimitClause() throws Exception {
             // Given
             Query query = Query.builder()
@@ -2050,8 +2086,22 @@ public class DataFusionLeafPartitionRowRetrieverIT {
                 .build());
     }
 
+    // Uses DataFusion to write the results of the SQL directly to a file (as the query lambda would) then reads the
+    // file without knowing its schema.
     private List<Row> executeSqlToFile(String sql) throws Exception {
-        LeafPartitionQuery query = LeafPartitionQuery.builder()
+        String outputFile = TableFilePaths.buildDataFilePathPrefix(instanceProperties, tableProperties)
+                .constructPartitionParquetFilePath("output", "result.parquet");
+        leafQueryExecutor().writeRowsToFile(leafQueryWithSql(sql), outputFile);
+        List<Row> rows = new ArrayList<>();
+        try (CloseableIterator<Row> iterator = ParquetRowReaderFactory.parquetGenericRowIterator(
+                new org.apache.hadoop.fs.Path(outputFile), new Configuration())) {
+            iterator.forEachRemaining(rows::add);
+        }
+        return rows;
+    }
+
+    private LeafPartitionQuery leafQueryWithSql(String sql) throws Exception {
+        return LeafPartitionQuery.builder()
                 .tableId(tableProperties.get(TABLE_ID))
                 .queryId("id")
                 .subQueryId("sub-id")
@@ -2061,17 +2111,13 @@ public class DataFusionLeafPartitionRowRetrieverIT {
                 .files(stateStore.getFileReferences().stream().map(FileReference::getFilename).toList())
                 .processingConfig(QueryProcessingConfig.builder().sqlQuery(sql).build())
                 .build();
-        String outputFile = TableFilePaths.buildDataFilePathPrefix(instanceProperties, tableProperties)
-                .constructPartitionParquetFilePath("output", "result.parquet");
-        DataFusionLeafPartitionRowRetriever dataFusion = (DataFusionLeafPartitionRowRetriever) new DataFusionLeafPartitionRowRetriever.Provider(
+    }
+
+    private LeafPartitionQueryExecutor leafQueryExecutor() {
+        LeafPartitionRowRetriever rowRetriever = new DataFusionLeafPartitionRowRetriever.Provider(
+                // DataFusion spends time trying to auth with AWS unless you override it
                 DataFusionAwsConfig.overrideEndpoint("dummy"), ALLOCATOR, CONTEXT).getRowRetriever(tableProperties);
-        dataFusion.queryToFile(query, outputFile, tableProperties.getSchema(), tableProperties);
-        List<Row> rows = new ArrayList<>();
-        try (CloseableIterator<Row> iterator = ParquetRowReaderFactory.parquetGenericRowIterator(
-                new org.apache.hadoop.fs.Path(outputFile), new Configuration())) {
-            iterator.forEachRemaining(rows::add);
-        }
-        return rows;
+        return new LeafPartitionQueryExecutor(ObjectFactory.noUserJars(), tableProperties, rowRetriever);
     }
 
     private Region sqlQueryRegion() {

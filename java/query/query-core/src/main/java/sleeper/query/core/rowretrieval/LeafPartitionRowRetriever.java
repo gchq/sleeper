@@ -19,6 +19,7 @@ import sleeper.core.iterator.closeable.CloseableIterator;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.row.Row;
 import sleeper.core.schema.Schema;
+import sleeper.core.tracker.job.run.RowsProcessed;
 import sleeper.query.core.model.LeafPartitionQuery;
 
 /**
@@ -66,5 +67,32 @@ public interface LeafPartitionRowRetriever {
      */
     default boolean supportsSqlFiltering() {
         return false;
+    }
+
+    /**
+     * Indicates if this implementation can write the results of a subquery directly to a file, without returning
+     * the rows to the caller.
+     *
+     * @return true if {@link #writeRowsToFile(LeafPartitionQuery, String, Schema, TableProperties)} is supported
+     */
+    default boolean supportsDirectFileOutput() {
+        return false;
+    }
+
+    /**
+     * Retrieves all rows for the subquery and writes them to a Parquet file.
+     *
+     * @param  leafPartitionQuery            the subquery
+     * @param  outputFile                    the path of the file to write the results to
+     * @param  dataReadSchema                a schema containing all key fields for the table, and all value fields
+     *                                       required for the query
+     * @param  tableProperties               the properties for the table being queried
+     * @return                               the number of rows read and written
+     * @throws RowRetrievalException         if the rows could not be read or the file could not be written
+     * @throws UnsupportedOperationException if this implementation does not support writing directly to a file
+     */
+    default RowsProcessed writeRowsToFile(
+            LeafPartitionQuery leafPartitionQuery, String outputFile, Schema dataReadSchema, TableProperties tableProperties) throws RowRetrievalException {
+        throw new UnsupportedOperationException("Writing query results directly to a file is not supported by " + getClass().getName());
     }
 }

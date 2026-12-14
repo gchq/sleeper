@@ -29,16 +29,18 @@ import sleeper.core.schema.Schema;
 import sleeper.core.util.LoggedDuration;
 import sleeper.parquet.row.ParquetRowWriterFactory;
 import sleeper.query.core.model.QueryOrLeafPartitionQuery;
-import sleeper.query.core.output.ResultsOutput;
+import sleeper.query.core.output.ResultsFileOutput;
 import sleeper.query.core.output.ResultsOutputInfo;
 import sleeper.query.core.output.ResultsOutputLocation;
 
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.QUERY_RESULTS_BUCKET;
 import static sleeper.core.properties.instance.CommonProperty.FILE_SYSTEM;
@@ -49,7 +51,7 @@ import static sleeper.parquet.row.ParquetRowWriterFactory.parquetRowWriterBuilde
 /**
  * A query results output that writes results to Parquet files in an S3 bucket.
  */
-public class S3ResultsOutput implements ResultsOutput {
+public class S3ResultsOutput implements ResultsFileOutput {
     private static final Logger LOGGER = LoggerFactory.getLogger(S3ResultsOutput.class);
 
     public static final String S3 = "S3";
@@ -81,8 +83,8 @@ public class S3ResultsOutput implements ResultsOutput {
 
     @Override
     public ResultsOutputInfo publish(QueryOrLeafPartitionQuery query, CloseableIterator<Row> results) {
-        String outputFile = fileSystem + s3Bucket + "/query-" + query.getQueryId() + "/" + UUID.randomUUID() + ".parquet";
-        ResultsOutputLocation outputLocation = new ResultsOutputLocation("s3", outputFile);
+        ResultsOutputLocation outputLocation = newOutputLocation(query);
+        String outputFile = outputLocation.getLocation();
 
         LOGGER.info("Opening writer for results of query {} to {}", query.getQueryId(), outputFile);
         long count = 0L;
@@ -104,6 +106,21 @@ public class S3ResultsOutput implements ResultsOutput {
             LOGGER.error("Exception writing results to S3", e);
             return new ResultsOutputInfo(count, Collections.singletonList(outputLocation), e);
         }
+    }
+
+    @Override
+    public ResultsOutputLocation newResultsFile(QueryOrLeafPartitionQuery query) {
+        // See item 3 of https://github.com/gchq/sleeper/issues/1392
+        List<String> writerSettings = Stream.of(ROW_GROUP_SIZE, PAGE_SIZE, COMPRESSION_CODEC).filter(config::containsKey).toList();
+        if (!writerSettings.isEmpty()) {
+            LOGGER.warn("Results of query {} are written directly to a file, with the Parquet settings of the Sleeper table. " +
+                    "Ignoring settings in the results publisher config: {}", query.getQueryId(), writerSettings);
+        }
+        return newOutputLocation(query);
+    }
+
+    private ResultsOutputLocation newOutputLocation(QueryOrLeafPartitionQuery query) {
+        return new ResultsOutputLocation("s3", fileSystem + s3Bucket + "/query-" + query.getQueryId() + "/" + UUID.randomUUID() + ".parquet");
     }
 
     private ParquetWriter<Row> buildParquetWriter(Path path, QueryOrLeafPartitionQuery query) throws IOException {
