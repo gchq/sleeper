@@ -100,6 +100,8 @@ public class CompactionJobStatusReport {
                     "Note that further information on compaction jobs is available in the file status report, which " +
                     "can show the current file assignments for compactions in the state store.\n" +
                     "\n" +
+                    "For a large number of jobs, use --table-widths FIXED to avoid holding all jobs in memory.\n" +
+                    "\n" +
                     "When run with compactionJobStatusReport.sh, the following options are passed to the JVM " +
                     "rather than the report:\n" +
                     "\n" +
@@ -124,7 +126,7 @@ public class CompactionJobStatusReport {
     public static Arguments readArguments(CommandArguments arguments, Supplier<Instant> timeSupplier, ConsoleInput input) {
         return new Arguments(arguments.getString("instance-id"),
                 arguments.getString("table-name"),
-                JobTrackerReportOptions.COMPACTION_OUTPUT_FORMAT.read(arguments),
+                JobTrackerReportOptions.readCompactionJobReporter(arguments),
                 JobTrackerReportOptions.readCompactionJobQuery(arguments, timeSupplier, input));
     }
 
