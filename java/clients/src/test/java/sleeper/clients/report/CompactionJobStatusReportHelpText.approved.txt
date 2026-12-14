@@ -1,5 +1,5 @@
 Usage: <instance-id> <table-name>
-Available options: --help, --all, --detailed, --end-time, --format, --recent, --start-time, --table-widths, --unfinished
+Available options: --help, --all, --detailed, --end-time, --format, --recent, --start-time, --stream, --unfinished
 
 A report on compaction jobs within a Sleeper instance.
 
@@ -7,7 +7,7 @@ The jobs to report on are chosen with one of the query type options. Only one ma
 
 Note that further information on compaction jobs is available in the file status report, which can show the current file assignments for compactions in the state store.
 
-For a large number of jobs, use --table-widths FIXED to avoid holding all jobs in memory.
+For a large number of jobs, use --stream to avoid holding all jobs in memory.
 
 When run with compactionJobStatusReport.sh, the following options are passed to the JVM rather than the report:
 
@@ -37,10 +37,8 @@ Reports on all jobs in the last 4 hours.
 Start of the period to report on, in the format yyyyMMddHHmmss.
 Can be combined with --end-time. Defaults to 4 hours before --end-time, or 4 hours before the current time if --end-time is not set.
 
---table-widths <mode>
-How to set the width of each field in the table, for the STANDARD format. One of AUTO, FIXED. Defaults to AUTO.
-AUTO reads all jobs into memory before writing the table, so that each field fits its longest value.
-FIXED writes each job as soon as it is read, with a preset width for each field. This uses much less memory for a large number of jobs, but a value that is longer than its field will put the rest of its row out of line.
+--stream
+Writes each job as soon as it is read, instead of reading all jobs into memory first. This uses much less memory for a large number of jobs. For the STANDARD format, this uses a preset width for each field in the table, so a value that is longer than its field will put the rest of its row out of line.
 
 --unfinished, -u
 Reports on all unfinished jobs.

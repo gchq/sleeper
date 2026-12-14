@@ -29,14 +29,11 @@ import sleeper.clients.report.job.query.JobQueryTypeParser;
 import sleeper.clients.report.job.query.RejectedJobsQuery;
 import sleeper.clients.util.console.ConsoleInput;
 import sleeper.core.util.cli.CommandArguments;
-import sleeper.core.util.cli.CommandArgumentsException;
 import sleeper.core.util.cli.CommandOption;
-import sleeper.core.util.cli.CommandOption.NumArgs;
 
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -67,20 +64,17 @@ public class JobTrackerReportOptions {
             .addReporter("JSON", tableWidthMode -> new JsonCompactionJobStatusReporter())
             .build();
 
-    public static final CommandOption COMPACTION_TABLE_WIDTHS = CommandOption
-            .withLongName("table-widths").numArgs(NumArgs.ONE)
-            .helpText("How to set the width of each field in the table, for the STANDARD format. " +
-                    "One of AUTO, FIXED. Defaults to AUTO.\n" +
-                    "AUTO reads all jobs into memory before writing the table, so that each field fits its longest value.\n" +
-                    "FIXED writes each job as soon as it is read, with a preset width for each field. This uses much " +
-                    "less memory for a large number of jobs, but a value that is longer than its field will put the " +
-                    "rest of its row out of line.")
-            .argsHelpText("<mode>")
+    public static final CommandOption COMPACTION_STREAM = CommandOption
+            .withLongName("stream")
+            .helpText("Writes each job as soon as it is read, instead of reading all jobs into memory first. This " +
+                    "uses much less memory for a large number of jobs. For the STANDARD format, this uses a preset " +
+                    "width for each field in the table, so a value that is longer than its field will put the rest " +
+                    "of its row out of line.")
             .build();
 
     public static final List<CommandOption> COMPACTION_OPTIONS = Stream.concat(
             JobQueryType.COMPACTION_OPTIONS.stream().flatMap(type -> type.options().stream()),
-            Stream.of(COMPACTION_OUTPUT_FORMAT.option(), COMPACTION_TABLE_WIDTHS))
+            Stream.of(COMPACTION_OUTPUT_FORMAT.option(), COMPACTION_STREAM))
             .sorted(Comparator.comparing(CommandOption::longName))
             .toList();
 
@@ -107,16 +101,8 @@ public class JobTrackerReportOptions {
      * @return           the reporter
      */
     public static CompactionJobStatusReporter readCompactionJobReporter(CommandArguments arguments) {
-        return COMPACTION_OUTPUT_FORMAT.read(arguments).apply(readTableWidthMode(arguments));
-    }
-
-    private static TableWidthMode readTableWidthMode(CommandArguments arguments) {
-        String mode = arguments.getOptionalString(COMPACTION_TABLE_WIDTHS.longName()).orElse(TableWidthMode.AUTO.name());
-        try {
-            return TableWidthMode.valueOf(mode.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new CommandArgumentsException("Table widths mode not supported: " + mode + ". Valid modes: AUTO, FIXED");
-        }
+        TableWidthMode tableWidthMode = arguments.isSet(COMPACTION_STREAM) ? TableWidthMode.FIXED : TableWidthMode.AUTO;
+        return COMPACTION_OUTPUT_FORMAT.read(arguments).apply(tableWidthMode);
     }
 
     /**

@@ -73,9 +73,9 @@ public class CompactionJobStatusReportTest {
         }
 
         @Test
-        void shouldReadFixedTableWidths() {
+        void shouldReadStreamFlag() {
             // When
-            Arguments args = readArguments("my-instance", "my-table", "--table-widths", "fixed", "--all");
+            Arguments args = readArguments("my-instance", "my-table", "--stream", "--all");
 
             // Then
             assertThat(args.reporter()).isInstanceOf(StandardCompactionJobStatusReporter.class)
@@ -83,19 +83,9 @@ public class CompactionJobStatusReportTest {
         }
 
         @Test
-        void shouldReadAutoTableWidths() {
+        void shouldAcceptStreamFlagForJsonFormat() {
             // When
-            Arguments args = readArguments("my-instance", "my-table", "--table-widths", "AUTO", "--all");
-
-            // Then
-            assertThat(args.reporter()).isInstanceOf(StandardCompactionJobStatusReporter.class)
-                    .extracting("tableWidthMode").isEqualTo(TableWidthMode.AUTO);
-        }
-
-        @Test
-        void shouldIgnoreTableWidthsForJsonFormat() {
-            // When
-            Arguments args = readArguments("my-instance", "my-table", "--format", "json", "--table-widths", "fixed", "--all");
+            Arguments args = readArguments("my-instance", "my-table", "--format", "json", "--stream", "--all");
 
             // Then
             assertThat(args.reporter()).isInstanceOf(JsonCompactionJobStatusReporter.class);
@@ -416,15 +406,6 @@ public class CompactionJobStatusReportTest {
                     .isInstanceOf(CommandArgumentsException.class)
                     .hasNoCause()
                     .hasMessage("Output format not supported: BAD-REPORT. Valid formats: JSON, STANDARD");
-        }
-
-        @Test
-        void shouldRejectUnknownTableWidthsMode() {
-            // When / Then
-            assertThatThrownBy(() -> readArguments("my-instance", "my-table", "--table-widths", "wide", "--all"))
-                    .isInstanceOf(CommandArgumentsException.class)
-                    .hasNoCause()
-                    .hasMessage("Table widths mode not supported: wide. Valid modes: AUTO, FIXED");
         }
 
         @Test

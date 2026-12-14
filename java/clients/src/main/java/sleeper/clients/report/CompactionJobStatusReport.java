@@ -100,7 +100,7 @@ public class CompactionJobStatusReport {
                     "Note that further information on compaction jobs is available in the file status report, which " +
                     "can show the current file assignments for compactions in the state store.\n" +
                     "\n" +
-                    "For a large number of jobs, use --table-widths FIXED to avoid holding all jobs in memory.\n" +
+                    "For a large number of jobs, use --stream to avoid holding all jobs in memory.\n" +
                     "\n" +
                     "When run with compactionJobStatusReport.sh, the following options are passed to the JVM " +
                     "rather than the report:\n" +

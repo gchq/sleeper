@@ -65,15 +65,15 @@ The compaction job status report can run out of memory for tables with a large n
 with "Terminating due to java.lang.OutOfMemoryError: Java heap space".
 
 By default the report reads all the jobs into memory, so that it can set the width of each field in the table to fit
-the data. You can avoid this with `--table-widths FIXED`, for example:
+the data. You can avoid this with `--stream`, for example:
 
 ```bash
-./scripts/report/compactionJobStatusReport.sh ${INSTANCE_ID} ${TABLE_NAME} --all --table-widths FIXED
+./scripts/report/compactionJobStatusReport.sh ${INSTANCE_ID} ${TABLE_NAME} --all --stream
 ```
 
 This writes each job as soon as it is read, with a preset width for each field. If a value is longer than its field,
-it is written in full, and the rest of that row will be out of line with the table. This only applies to the standard
-output format. The JSON format does not hold all the jobs in memory.
+it is written in full, and the rest of that row will be out of line with the table. The JSON format always writes each
+job as soon as it is read, so this flag makes no difference to it.
 
 Alternatively, you can give the report more memory with the `--jvm-memory` option of the report script, for example:
 
