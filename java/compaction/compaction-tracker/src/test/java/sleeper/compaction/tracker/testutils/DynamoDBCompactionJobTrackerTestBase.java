@@ -212,6 +212,6 @@ public class DynamoDBCompactionJobTrackerTestBase extends LocalAwsTestBase {
     }
 
     protected List<CompactionJobStatus> getAllJobStatuses() {
-        return tracker.getAllJobs(tableId);
+        return tracker.streamAllJobs(tableId).toList();
     }
 }
