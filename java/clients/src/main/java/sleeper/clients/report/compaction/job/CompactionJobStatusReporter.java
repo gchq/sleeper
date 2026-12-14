@@ -28,7 +28,7 @@ import java.util.stream.Stream;
 public interface CompactionJobStatusReporter {
 
     /**
-     * Writes a report on the status of compaction jobs. The stream will be consumed once.
+     * Writes a report on the status of compaction jobs.
      *
      * @param jobStatuses the status of each job retrieved from the job tracker
      * @param queryType   the type of query made for the report

@@ -30,8 +30,7 @@ import java.util.stream.Stream;
 public interface JobQuery {
 
     /**
-     * Retrieves compaction jobs matching this query. The jobs are read from the tracker as the stream is consumed, so
-     * the stream must be consumed while the tracker is still usable.
+     * Retrieves compaction jobs matching this query.
      *
      * @param  tracker the job tracker
      * @param  tableId the Sleeper table ID to report on

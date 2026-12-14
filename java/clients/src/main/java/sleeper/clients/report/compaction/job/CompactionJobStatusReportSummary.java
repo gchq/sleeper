@@ -66,18 +66,6 @@ public class CompactionJobStatusReportSummary {
         return new Builder();
     }
 
-    /**
-     * Creates a summary of the given compaction jobs.
-     *
-     * @param  jobs the compaction jobs
-     * @return      the summary
-     */
-    public static CompactionJobStatusReportSummary from(List<CompactionJobStatus> jobs) {
-        Builder builder = builder();
-        jobs.forEach(builder::addJob);
-        return builder.build();
-    }
-
     public int getTotalJobs() {
         return totalJobs;
     }
