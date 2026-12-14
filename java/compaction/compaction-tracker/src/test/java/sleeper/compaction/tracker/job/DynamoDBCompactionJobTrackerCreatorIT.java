@@ -74,9 +74,9 @@ public class DynamoDBCompactionJobTrackerCreatorIT extends LocalAwsTestBase {
                 .build()))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(store).isSameAs(CompactionJobTracker.NONE);
-        assertThatThrownBy(() -> store.getAllJobs("some-table"))
+        assertThatThrownBy(() -> store.streamAllJobs("some-table"))
                 .isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> store.getUnfinishedJobs("some-table"))
+        assertThatThrownBy(() -> store.streamUnfinishedJobs("some-table"))
                 .isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> store.getJob("some-job"))
                 .isInstanceOf(UnsupportedOperationException.class);

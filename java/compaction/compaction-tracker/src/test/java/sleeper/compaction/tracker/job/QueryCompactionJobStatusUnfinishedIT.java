@@ -48,7 +48,7 @@ public class QueryCompactionJobStatusUnfinishedIT extends DynamoDBCompactionJobT
         storeJobsCreated(job1, job2);
 
         // Then
-        assertThat(tracker.getUnfinishedJobs(tableId))
+        assertThat(tracker.streamUnfinishedJobs(tableId))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(
                         compactionJobCreated(job1, ignoredUpdateTime()),
@@ -70,7 +70,7 @@ public class QueryCompactionJobStatusUnfinishedIT extends DynamoDBCompactionJobT
         tracker.jobFinished(job.finishedEventBuilder(defaultSummary()).taskId(DEFAULT_TASK_ID).jobRunId("test-run").build());
 
         // Then
-        assertThat(tracker.getUnfinishedJobs(tableId))
+        assertThat(tracker.streamUnfinishedJobs(tableId))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(
                         compactionJobCreated(job, ignoredUpdateTime(),
@@ -96,7 +96,7 @@ public class QueryCompactionJobStatusUnfinishedIT extends DynamoDBCompactionJobT
         tracker.jobCommitted(job2.committedEventBuilder(defaultCommitTime()).taskId(DEFAULT_TASK_ID).jobRunId("test-run").build());
 
         // Then
-        assertThat(tracker.getUnfinishedJobs(tableId))
+        assertThat(tracker.streamUnfinishedJobs(tableId))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(compactionJobCreated(job1, ignoredUpdateTime()));
     }
@@ -117,7 +117,7 @@ public class QueryCompactionJobStatusUnfinishedIT extends DynamoDBCompactionJobT
         storeJobsCreated(job1, job2);
 
         // Then
-        assertThat(tracker.getUnfinishedJobs(tableId))
+        assertThat(tracker.streamUnfinishedJobs(tableId))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(compactionJobCreated(job1, ignoredUpdateTime()));
     }
@@ -139,7 +139,7 @@ public class QueryCompactionJobStatusUnfinishedIT extends DynamoDBCompactionJobT
         tracker.jobStarted(job.startedEventBuilder(defaultStartTime()).taskId(DEFAULT_TASK_ID).jobRunId("run-2").build());
 
         // Then
-        assertThat(tracker.getUnfinishedJobs(tableId))
+        assertThat(tracker.streamUnfinishedJobs(tableId))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(compactionJobCreated(job, ignoredUpdateTime(),
                         startedCompactionRun(DEFAULT_TASK_ID, defaultStartTime()),
