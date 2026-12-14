@@ -31,8 +31,9 @@ import sleeper.core.tracker.job.run.JobRuns;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.PrintWriter;
 import java.io.UncheckedIOException;
-import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.util.stream.Stream;
 
 import static sleeper.clients.report.job.JsonJobRunReporter.jobRunsJsonSerializer;
@@ -65,47 +66,19 @@ public class JsonCompactionJobStatusReporter implements CompactionJobStatusRepor
      */
     @Override
     public void report(Stream<CompactionJobStatus> jobStatuses, JobQueryType queryType) {
+        PrintWriter writer = new PrintWriter(out, false, StandardCharsets.UTF_8);
         try {
-            JsonWriter jsonWriter = gson.newJsonWriter(new PrintStreamWriter(out));
+            JsonWriter jsonWriter = gson.newJsonWriter(writer);
             jsonWriter.beginArray();
-            jobStatuses.forEach(job -> gson.toJson(job, CompactionJobStatus.class, jsonWriter));
+            jobStatuses.forEach(job -> {
+                gson.toJson(job, CompactionJobStatus.class, jsonWriter);
+                writer.flush();
+            });
             jsonWriter.endArray();
             jsonWriter.flush();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
         out.println();
-    }
-
-    /**
-     * Writes characters directly to a print stream without buffering. The print stream is not closed when this writer
-     * is closed.
-     */
-    private static class PrintStreamWriter extends Writer {
-        private final PrintStream out;
-
-        PrintStreamWriter(PrintStream out) {
-            this.out = out;
-        }
-
-        @Override
-        public void write(char[] buffer, int offset, int length) {
-            out.print(new String(buffer, offset, length));
-        }
-
-        @Override
-        public void write(String string) {
-            out.print(string);
-        }
-
-        @Override
-        public void flush() {
-            out.flush();
-        }
-
-        @Override
-        public void close() {
-            out.flush();
-        }
     }
 }
