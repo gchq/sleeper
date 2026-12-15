@@ -63,6 +63,7 @@ public class NightlyTestUptimeSchedules {
                 .ruleName("sleeper-" + context.get(INSTANCE_ID) + "-start-for-nightly-tests")
                 .description("Nightly invocation to start the build EC2 for nightly tests")
                 .schedule(Schedule.cron(CronOptions.builder()
+                        .weekDay(NightlyTestDays.anyTestCron())
                         .hour("" + (context.get(NIGHTLY_TEST_RUN_HOUR_UTC) - 1))
                         .minute("50")
                         .build()))

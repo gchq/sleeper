@@ -89,16 +89,22 @@ class LoadUserDataUtilTest {
 
     @Test
     void shouldLoadCrontab() {
-        assertThat(LoadUserDataUtil.crontab(BuildEC2Parameters.from(AppContext.of(
+        String crontab = LoadUserDataUtil.crontab(BuildEC2Parameters.from(AppContext.of(
                 NIGHTLY_TEST_RUN_ENABLED.value(true),
                 NIGHTLY_TEST_DEPLOY_ID.value("mt"),
                 NIGHTLY_TEST_RUN_HOUR_UTC.value(20),
                 LOGIN_USER.value("my-user"),
                 VPC_ID.value("my-vpc"),
                 NIGHTLY_TEST_SUBNETS.value("subnet-1", "subnet-2"),
-                NIGHTLY_TEST_BUCKET.value("my-bucket")))))
-                .contains("PATH=$PATH:/usr/bin:/home/my-user/.local/bin")
-                .contains("0 20 * * SUN,TUE,THU");
+                NIGHTLY_TEST_BUCKET.value("my-bucket"))));
+
+        assertThat(crontab.lines().filter(line -> !line.isBlank() && !line.startsWith("#")))
+                .containsExactly(
+                        "MAILTO=\"\"",
+                        "SHELL=/usr/bin/bash",
+                        "PATH=$PATH:/usr/bin:/home/my-user/.local/bin",
+                        "0 20 * * MON,WED /home/my-user/.sleeper/builder/sleeper/scripts/test/nightly/startNightlyTestsFromHost.sh my-user functional",
+                        "0 20 * * SUN,TUE,THU /home/my-user/.sleeper/builder/sleeper/scripts/test/nightly/startNightlyTestsFromHost.sh my-user performance");
     }
 
 }

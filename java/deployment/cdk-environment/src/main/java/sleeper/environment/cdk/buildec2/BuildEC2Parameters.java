@@ -21,6 +21,7 @@ import software.amazon.awscdk.services.ec2.IVpc;
 import sleeper.environment.cdk.config.AppContext;
 import sleeper.environment.cdk.config.AppParameters;
 import sleeper.environment.cdk.config.StringParameter;
+import sleeper.environment.cdk.nightlytests.NightlyTestDays;
 
 import java.util.List;
 import java.util.Objects;
@@ -108,6 +109,8 @@ public class BuildEC2Parameters {
         return noNightlyTests
                 .replace("${deployId}", nightlyTestDeployId)
                 .replace("${testHour}", testHour)
+                .replace("${functionalTestDays}", NightlyTestDays.functionalCron())
+                .replace("${performanceTestDays}", NightlyTestDays.performanceCron())
                 .replace("${testBucket}", testBucket)
                 .replace("${vpc}", vpc)
                 .replace("${subnets}", subnets);
