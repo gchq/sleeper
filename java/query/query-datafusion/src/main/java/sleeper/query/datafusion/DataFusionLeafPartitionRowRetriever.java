@@ -93,7 +93,14 @@ public class DataFusionLeafPartitionRowRetriever implements LeafPartitionRowRetr
     @Override
     public CloseableIterator<Row> getRows(LeafPartitionQuery leafPartitionQuery, Schema dataReadSchema, TableProperties tableProperties) throws RowRetrievalException {
         try {
-            return new RowIteratorFromArrowReader(getArrowReader(leafPartitionQuery, dataReadSchema, tableProperties));
+            ArrowReader arrowReader = getArrowReader(leafPartitionQuery, dataReadSchema, tableProperties);
+            if (leafPartitionQuery.getSqlQuery() != null) {
+                // The fields returned by SQL are not described by the table schema, so we use an ordered Row to keep
+                // the order they were returned in
+                return RowIteratorFromArrowReader.withOrderedRows(arrowReader);
+            } else {
+                return new RowIteratorFromArrowReader(arrowReader);
+            }
         } catch (IOException e) {
             throw new RowRetrievalException(e.getMessage(), e);
         }
