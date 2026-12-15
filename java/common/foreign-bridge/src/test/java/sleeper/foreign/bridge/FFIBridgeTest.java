@@ -15,31 +15,42 @@
  */
 package sleeper.foreign.bridge;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class FFIBridgeTest {
 
     @ParameterizedTest
-    @CsvSource({
-        "amd64, x86_64-unknown-linux-gnu",
-        "x86_64, x86_64-unknown-linux-gnu",
-        "aarch64, aarch64-unknown-linux-gnu",
-        "arm64, aarch64-unknown-linux-gnu"})
-    void shouldFindLibPathsForArchitecture(String osArch, String expectedTarget) {
+    @ValueSource(strings = {"amd64", "x86_64"})
+    void shouldTryX86PathsFirstOnX86(String osArch) {
         assertThat(FFIBridge.libPathsForArch(osArch)).containsExactly(
-                "natives/" + expectedTarget + "/release",
-                "natives/" + expectedTarget + "/debug");
+                "natives/x86_64-unknown-linux-gnu/release",
+                "natives/x86_64-unknown-linux-gnu/debug",
+                "natives/aarch64-unknown-linux-gnu/release",
+                "natives/aarch64-unknown-linux-gnu/debug");
     }
 
-    @Test
-    void shouldFailForUnsupportedArchitecture() {
-        assertThatThrownBy(() -> FFIBridge.libPathsForArch("ppc64le"))
-                .isInstanceOf(UnsatisfiedLinkError.class)
-                .hasMessage("Unsupported CPU architecture for native library: ppc64le");
+    @ParameterizedTest
+    @ValueSource(strings = {"aarch64", "arm64"})
+    void shouldTryArmPathsFirstOnArm(String osArch) {
+        assertThat(FFIBridge.libPathsForArch(osArch)).containsExactly(
+                "natives/aarch64-unknown-linux-gnu/release",
+                "natives/aarch64-unknown-linux-gnu/debug",
+                "natives/x86_64-unknown-linux-gnu/release",
+                "natives/x86_64-unknown-linux-gnu/debug");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"ppc64le"})
+    void shouldTryAllPathsInDefaultOrderForUnrecognisedArchitecture(String osArch) {
+        assertThat(FFIBridge.libPathsForArch(osArch)).containsExactly(
+                "natives/x86_64-unknown-linux-gnu/release",
+                "natives/aarch64-unknown-linux-gnu/release",
+                "natives/x86_64-unknown-linux-gnu/debug",
+                "natives/aarch64-unknown-linux-gnu/debug");
     }
 }
