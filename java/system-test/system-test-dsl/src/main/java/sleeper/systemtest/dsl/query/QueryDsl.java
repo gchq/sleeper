@@ -88,11 +88,12 @@ public class QueryDsl {
         return driver.run(queryCreator().byRowKey(key, List.of(ranges)));
     }
 
+    @Step("Query by row key {key}, timing the query")
     public TimedQueryResults timedByRowKey(String key, QueryRange... ranges) {
         Instant startTime = Instant.now();
-        List<Row> rows = byRowKey(key, ranges);
+        List<Row> rows = driver.run(queryCreator().byRowKey(key, List.of(ranges)));
         Instant endTime = Instant.now();
-        return returnTimedResults(startTime, endTime, rows);
+        return new TimedQueryResults(startTime, endTime, rows);
     }
 
     @Step("Query all rows with processing configuration")
@@ -168,10 +169,5 @@ public class QueryDsl {
 
     private QueryCreator queryCreator() {
         return new QueryCreator(context.instance());
-    }
-
-    @Step("Track how long the query took")
-    private TimedQueryResults returnTimedResults(Instant startTime, Instant endTime, List<Row> rows) {
-        return new TimedQueryResults(startTime, endTime, rows);
     }
 }

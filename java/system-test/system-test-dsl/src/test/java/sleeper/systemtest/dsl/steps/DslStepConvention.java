@@ -20,6 +20,7 @@ import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Handle;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -44,7 +45,8 @@ import java.util.stream.Stream;
 
 /**
  * Checks the bytecode of the system test DSL for how its methods are declared as Allure steps. Finds public DSL
- * methods that are not recorded as a step, and steps that call other steps without being marked as composite.
+ * methods that are not recorded as a step or may record more than one, and steps that call other steps without being
+ * marked as composite.
  */
 public class DslStepConvention {
 
@@ -96,6 +98,24 @@ public class DslStepConvention {
     }
 
     /**
+     * Finds public methods of DSL classes that are not themselves a step, and call a step without only delegating to
+     * it. These may record more than one step, e.g. by calling more than one step, calling a step in a loop, or calling
+     * it through a helper or lambda.
+     *
+     * @return the methods, described for a reader
+     */
+    public List<String> findMultipleSteps() {
+        return classByName.values().stream()
+                .filter(ClassInfo::isDslClass)
+                .flatMap(info -> info.methods.values().stream())
+                .filter(method -> method.isPublicInstanceMethod() && !method.step && !returnsOtherDsl(method))
+                .filter(method -> !findReachableSteps(method).isEmpty() && !onlyDelegatesToOneStep(method))
+                .map(MethodInfo::describe)
+                .sorted()
+                .toList();
+    }
+
+    /**
      * Finds steps that reach other steps through the call graph, and are not marked as a composite step.
      *
      * @return the nested steps, described for a reader
@@ -138,8 +158,9 @@ public class DslStepConvention {
     public String describeViolations() {
         List<String> missingSteps = findMissingSteps();
         List<String> nesting = findUnintendedNesting();
+        List<String> multipleSteps = findMultipleSteps();
         List<String> duplicateNames = findDuplicateStepNames();
-        if (missingSteps.isEmpty() && nesting.isEmpty() && duplicateNames.isEmpty()) {
+        if (missingSteps.isEmpty() && multipleSteps.isEmpty() && nesting.isEmpty() && duplicateNames.isEmpty()) {
             return "";
         }
         StringBuilder message = new StringBuilder();
@@ -160,11 +181,16 @@ public class DslStepConvention {
                 should say how its overload differs, e.g. @Step("Wait for compaction jobs to finish, with custom \
                 polling") on an overload that takes a PollWithRetries.
                 - An overload that only supplies defaults may instead leave @Step off, and delegate to another \
-                overload which has @Step. Each call then still records one step.
+                overload which has @Step. Each call then still records one step. It must call that step exactly once, \
+                directly, without branches or loops, and must not reach any other step.
                 """);
         if (!missingSteps.isEmpty()) {
             message.append("\nPublic DSL methods missing @Step:\n");
             missingSteps.forEach(method -> message.append("- ").append(method).append('\n'));
+        }
+        if (!multipleSteps.isEmpty()) {
+            message.append("\nPublic DSL methods without @Step that do more than delegate to one step:\n");
+            multipleSteps.forEach(method -> message.append("- ").append(method).append('\n'));
         }
         if (!nesting.isEmpty()) {
             message.append("\nSteps calling other steps, without @CompositeStep:\n");
@@ -183,6 +209,30 @@ public class DslStepConvention {
                 && !OBJECT_METHODS.contains(method.name)
                 && !returnsOtherDsl(method)
                 && findReachableSteps(method).isEmpty();
+    }
+
+    /**
+     * Checks whether a method only delegates to one step. It must have no branches or loops, call one step directly
+     * exactly once, and call nothing else that reaches a step.
+     *
+     * @param  method the method
+     * @return        true if the method only delegates to one step
+     */
+    private boolean onlyDelegatesToOneStep(MethodInfo method) {
+        if (method.jumps) {
+            return false;
+        }
+        int stepCalls = 0;
+        for (CallSite site : method.calls) {
+            for (MethodInfo callee : callees(site)) {
+                if (callee.step && !site.deferred()) {
+                    stepCalls++;
+                } else if (callee.step || !findReachableSteps(callee).isEmpty()) {
+                    return false;
+                }
+            }
+        }
+        return stepCalls == 1;
     }
 
     private boolean returnsOtherDsl(MethodInfo method) {
@@ -213,20 +263,29 @@ public class DslStepConvention {
     }
 
     private List<MethodInfo> callees(MethodInfo method) {
+        return method.calls.stream()
+                .flatMap(site -> callees(site).stream())
+                .toList();
+    }
+
+    private List<MethodInfo> callees(CallSite site) {
+        MethodRef call = site.method();
         List<MethodInfo> callees = new ArrayList<>();
-        for (MethodRef call : method.calls) {
-            MethodInfo callee = resolve(call);
-            if (callee != null) {
-                callees.add(callee);
-            }
-            if (call.name.equals("<init>") && ANONYMOUS_CLASS.matcher(call.owner).matches()) {
-                ClassInfo anonymous = classByName.get(call.owner);
-                if (anonymous != null) {
-                    callees.addAll(anonymous.methods.values());
-                }
+        MethodInfo callee = resolve(call);
+        if (callee != null) {
+            callees.add(callee);
+        }
+        if (isAnonymousClassConstructor(call)) {
+            ClassInfo anonymous = classByName.get(call.owner);
+            if (anonymous != null) {
+                callees.addAll(anonymous.methods.values());
             }
         }
         return callees;
+    }
+
+    private static boolean isAnonymousClassConstructor(MethodRef call) {
+        return call.name.equals("<init>") && ANONYMOUS_CLASS.matcher(call.owner).matches();
     }
 
     private MethodInfo resolve(MethodRef call) {
@@ -263,6 +322,26 @@ public class DslStepConvention {
      * @param descriptor the method descriptor
      */
     private record MethodRef(String owner, String name, String descriptor) {
+    }
+
+    /**
+     * A place in a method's code that calls another method, or creates a lambda, method reference or anonymous class
+     * that may call it.
+     *
+     * @param method the method called
+     * @param lambda true if the call is made through a lambda or method reference
+     */
+    private record CallSite(MethodRef method, boolean lambda) {
+
+        /**
+         * Checks whether the call is made later, any number of times, through a lambda, method reference or
+         * anonymous class.
+         *
+         * @return true if the call is deferred
+         */
+        boolean deferred() {
+            return lambda || isAnonymousClassConstructor(method);
+        }
     }
 
     /**
@@ -316,10 +395,11 @@ public class DslStepConvention {
         private final int access;
         private final String name;
         private final String descriptor;
-        private final Set<MethodRef> calls = new LinkedHashSet<>();
+        private final List<CallSite> calls = new ArrayList<>();
         private boolean step;
         private String stepName;
         private boolean compositeStep;
+        private boolean jumps;
 
         MethodInfo(String owner, int access, String name, String descriptor) {
             this.owner = owner;
@@ -343,7 +423,7 @@ public class DslStepConvention {
 
         /**
          * Reads the code and annotations of a method. A lambda or method reference counts as a call from the method
-         * that creates it.
+         * that creates it. Any jump instruction is noted, as the method may branch or loop.
          */
         private class Reader extends MethodVisitor {
             Reader() {
@@ -363,14 +443,19 @@ public class DslStepConvention {
 
             @Override
             public void visitMethodInsn(int opcode, String callOwner, String callName, String callDescriptor, boolean isInterface) {
-                calls.add(new MethodRef(callOwner, callName, callDescriptor));
+                calls.add(new CallSite(new MethodRef(callOwner, callName, callDescriptor), false));
+            }
+
+            @Override
+            public void visitJumpInsn(int opcode, Label label) {
+                jumps = true;
             }
 
             @Override
             public void visitInvokeDynamicInsn(String callName, String callDescriptor, Handle bootstrap, Object... bootstrapArguments) {
                 for (Object argument : bootstrapArguments) {
                     if (argument instanceof Handle handle) {
-                        calls.add(new MethodRef(handle.getOwner(), handle.getName(), handle.getDesc()));
+                        calls.add(new CallSite(new MethodRef(handle.getOwner(), handle.getName(), handle.getDesc()), true));
                     }
                 }
             }

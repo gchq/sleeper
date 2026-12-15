@@ -92,6 +92,8 @@ public class CompactionDsl {
         return this;
     }
 
+    @CompositeStep
+    @Step("Put tables online until {expectedJobs} compaction job(s) are created, then take them offline")
     public CompactionDsl putCurrentTablesOnlineUntilJobsAreCreated(int expectedJobs) {
         putCurrentTablesOnlineWaitForJobCreation(expectedJobs);
         takeTableOffline();

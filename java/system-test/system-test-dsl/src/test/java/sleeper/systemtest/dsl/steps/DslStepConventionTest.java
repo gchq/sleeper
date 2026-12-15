@@ -75,6 +75,56 @@ public class DslStepConventionTest {
     }
 
     @Nested
+    class DetectMultipleSteps {
+
+        @Test
+        void shouldFindMethodWithoutStepCallingTwoSteps() {
+            assertThat(analyse(CallsTwoStepsDsl.class).findMultipleSteps())
+                    .containsExactly(fixtureName("CallsTwoStepsDsl.doBoth()"));
+        }
+
+        @Test
+        void shouldFindMethodWithoutStepCallingSameStepTwice() {
+            assertThat(analyse(CallsStepTwiceDsl.class).findMultipleSteps())
+                    .containsExactly(fixtureName("CallsStepTwiceDsl.doTwice()"));
+        }
+
+        @Test
+        void shouldFindMethodWithoutStepCallingStepThroughHelper() {
+            assertThat(analyse(CallsHelperTwiceDsl.class).findMultipleSteps())
+                    .containsExactly(fixtureName("CallsHelperTwiceDsl.doTwice()"));
+        }
+
+        @Test
+        void shouldFindMethodWithoutStepCallingStepInLoop() {
+            assertThat(analyse(CallsStepInLoopDsl.class).findMultipleSteps())
+                    .containsExactly(fixtureName("CallsStepInLoopDsl.doMany(int)"));
+        }
+
+        @Test
+        void shouldFindMethodWithoutStepCallingStepInLambda() {
+            assertThat(analyse(CallsStepInLambdaDsl.class).findMultipleSteps())
+                    .containsExactly(fixtureName("CallsStepInLambdaDsl.waitForSomething()"));
+        }
+
+        @Test
+        void shouldFindMethodWithoutStepThatLoopsBeforeCallingStep() {
+            assertThat(analyse(LoopBeforeStepDsl.class).findMultipleSteps())
+                    .containsExactly(fixtureName("LoopBeforeStepDsl.doAfterCounting(List)"));
+        }
+
+        @Test
+        void shouldAllowOverloadThatDelegatesToStep() {
+            assertThat(analyse(DefaultsOverloadDsl.class).findMultipleSteps()).isEmpty();
+        }
+
+        @Test
+        void shouldAllowCompositeStep() {
+            assertThat(analyse(CompositeStepDsl.class).findMultipleSteps()).isEmpty();
+        }
+    }
+
+    @Nested
     class DetectUnintendedNesting {
 
         @Test
@@ -161,7 +211,7 @@ public class DslStepConventionTest {
 
     @Test
     void shouldExplainConventionInFailureMessage() {
-        Approvals.verify(analyse(UnannotatedMethodDsl.class, StepOnDelegatingOverloadDsl.class, SharedNameDsl.class)
+        Approvals.verify(analyse(UnannotatedMethodDsl.class, CallsTwoStepsDsl.class, StepOnDelegatingOverloadDsl.class, SharedNameDsl.class)
                 .describeViolations());
     }
 
@@ -219,6 +269,88 @@ public class DslStepConventionTest {
 
         @Step("Wait for {expectedTasks} tasks")
         public void waitForTasks(int expectedTasks, java.time.Duration timeout) {
+        }
+    }
+
+    static class CallsTwoStepsDsl {
+        public void doBoth() {
+            first();
+            second();
+        }
+
+        @Step("First of two")
+        public void first() {
+        }
+
+        @Step("Second of two")
+        public void second() {
+        }
+    }
+
+    static class CallsStepTwiceDsl {
+        public void doTwice() {
+            doOnce();
+            doOnce();
+        }
+
+        @Step("Do once")
+        public void doOnce() {
+        }
+    }
+
+    static class CallsHelperTwiceDsl {
+        public void doTwice() {
+            helper();
+            helper();
+        }
+
+        @Step("Do once")
+        public void doOnce() {
+        }
+
+        private void helper() {
+            doOnce();
+        }
+    }
+
+    static class CallsStepInLoopDsl {
+        public void doMany(int times) {
+            for (int i = 0; i < times; i++) {
+                doOnce();
+            }
+        }
+
+        @Step("Do once")
+        public void doOnce() {
+        }
+    }
+
+    static class CallsStepInLambdaDsl {
+        public void waitForSomething() {
+            pollUntil(this::check);
+        }
+
+        @Step("Check")
+        public boolean check() {
+            return true;
+        }
+
+        private void pollUntil(Supplier<Boolean> condition) {
+            condition.get();
+        }
+    }
+
+    static class LoopBeforeStepDsl {
+        public void doAfterCounting(List<String> items) {
+            int count = 0;
+            for (String item : items) {
+                count += item.length();
+            }
+            doWithCount(count);
+        }
+
+        @Step("Do with count {count}")
+        public void doWithCount(int count) {
         }
     }
 
