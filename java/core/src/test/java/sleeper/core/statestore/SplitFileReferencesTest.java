@@ -16,6 +16,7 @@
 
 package sleeper.core.statestore;
 
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -28,9 +29,11 @@ import sleeper.core.statestore.testutils.InMemoryTransactionLogStateStore;
 import sleeper.core.statestore.testutils.InMemoryTransactionLogs;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static sleeper.core.properties.testutils.InstancePropertiesTestHelper.createTestInstanceProperties;
 import static sleeper.core.properties.testutils.TablePropertiesTestHelper.createTestTableProperties;
 import static sleeper.core.schema.SchemaTestHelper.createSchemaWithKey;
@@ -163,6 +166,84 @@ public class SplitFileReferencesTest {
                 .extracting(FileReference::getNumberOfRows)
                 .containsExactly(rowsTwoLevelsDown, rowsTwoLevelsDown, rowsTwoLevelsDown, rowsTwoLevelsDown)
                 .containsOnly(25L);
+    }
+
+    @Test
+    void shouldSplitFilesOnPartitionAndItsDescendantToSameLeavesInOneRun() throws Exception {
+        // Given
+        PartitionsBuilder deeperPartitions = new PartitionsBuilder(schema).rootFirst("root")
+                .splitToNewChildren("root", "L", "R", 50L)
+                .splitToNewChildren("L", "LL", "LR", 25L);
+        StateStore deeperStore = storeWithPartitions(deeperPartitions);
+        FileReferenceFactory deeperFactory = FileReferenceFactory.fromUpdatedAt(deeperPartitions.buildTree(), DEFAULT_UPDATE_TIME);
+        FileReference rootFile = deeperFactory.rootFile("file1", 100L);
+        FileReference leftFile = deeperFactory.partitionFile("L", "file2", 100L);
+        update(deeperStore).addFiles(List.of(rootFile, leftFile));
+
+        // When
+        SplitFileReferences.from(deeperStore).split();
+
+        // Then
+        assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
+                splitFile(rootFile, "LL", 25L),
+                splitFile(rootFile, "LR", 25L),
+                splitFile(rootFile, "R", 50L),
+                splitFile(leftFile, "LL", 50L),
+                splitFile(leftFile, "LR", 50L));
+    }
+
+    @Test
+    void shouldEstimateZeroRowsForLeaf64OrMoreLevelsDown() throws Exception {
+        // Given a chain of 64 splits down the left side of the tree
+        PartitionsBuilder deepPartitions = new PartitionsBuilder(schema).rootFirst("P0");
+        for (int level = 0; level < 64; level++) {
+            deepPartitions.splitToNewChildren("P" + level, "P" + (level + 1), "R" + (level + 1), 64L - level);
+        }
+        StateStore deepStore = storeWithPartitions(deepPartitions);
+        FileReference file = FileReferenceFactory.fromUpdatedAt(deepPartitions.buildTree(), DEFAULT_UPDATE_TIME)
+                .rootFile("file1", Long.MAX_VALUE);
+        update(deepStore).addFile(file);
+
+        // When
+        SplitFileReferences.from(deepStore).split();
+
+        // Then each leaf Rk is k levels down and gets Long.MAX_VALUE >> k rows, down to 63 levels.
+        // The two leaves 64 levels down, R64 and P64, get 0 rows. Java would treat a shift of 64 on a long as a shift
+        // of 0, so they would get all the rows if this was not handled.
+        List<Tuple> expected = new ArrayList<>();
+        for (int levelsDown = 1; levelsDown <= 63; levelsDown++) {
+            expected.add(tuple("R" + levelsDown, Long.MAX_VALUE >> levelsDown));
+        }
+        expected.add(tuple("R64", 0L));
+        expected.add(tuple("P64", 0L));
+        assertThat(deepStore.getFileReferences())
+                .extracting(FileReference::getPartitionId, FileReference::getNumberOfRows)
+                .containsExactlyInAnyOrderElementsOf(expected);
+    }
+
+    @Test
+    void shouldEstimateZeroRowsWhenFileHasFewerRowsThanLeaves() throws Exception {
+        // Given
+        PartitionsBuilder deeperPartitions = new PartitionsBuilder(schema).rootFirst("root")
+                .splitToNewChildren("root", "L", "R", 50L)
+                .splitToNewChildren("L", "LL", "LR", 25L)
+                .splitToNewChildren("R", "RL", "RR", 75L);
+        StateStore deeperStore = storeWithPartitions(deeperPartitions);
+        FileReference file = FileReferenceFactory.fromUpdatedAt(deeperPartitions.buildTree(), DEFAULT_UPDATE_TIME)
+                .rootFile("file1", 3L);
+        update(deeperStore).addFile(file);
+
+        // When
+        SplitFileReferences.from(deeperStore).split();
+
+        // Then
+        long rowsTwoLevelsDown = referenceForChildPartition(
+                referenceForChildPartition(file, "L"), "LL").getNumberOfRows();
+        assertThat(rowsTwoLevelsDown).isZero();
+        assertThat(deeperStore.getFileReferences())
+                .extracting(FileReference::getPartitionId, FileReference::getNumberOfRows)
+                .containsExactlyInAnyOrder(
+                        tuple("LL", 0L), tuple("LR", 0L), tuple("RL", 0L), tuple("RR", 0L));
     }
 
     private StateStore storeWithPartitions(PartitionsBuilder partitionsBuilder) {

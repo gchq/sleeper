@@ -338,6 +338,32 @@ public class CreateCompactionJobsTest {
             assertThat(jobs).containsExactly(
                     compactionFactory().createCompactionJob("test-job", List.of(fileReference1), "L"));
         }
+
+        @Test
+        void shouldSplitFileSeveralLevelsDownAndCreateJobOnEachLeafWhenCompactingAllFiles() throws Exception {
+            // Given we use the BasicCompactionStrategy with a batch size of 3
+            tableProperties.set(COMPACTION_STRATEGY_CLASS, BasicCompactionStrategy.class.getName());
+            tableProperties.set(COMPACTION_FILES_BATCH_SIZE, "3");
+            update(stateStore).initialise(new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", "ddd")
+                    .splitToNewChildren("L", "LL", "LR", "aaa")
+                    .splitToNewChildren("R", "RL", "RR", "fff")
+                    .buildList());
+            // And we have 1 file on the root partition, two levels above the leaves
+            update(stateStore).addFile(fileFactory().rootFile("file1", 200L));
+
+            // When we force create jobs
+            createJobWithForceAllFiles(fixJobIds("job-1", "job-2", "job-3", "job-4"));
+
+            // Then the file is split straight to the leaves, and a job is created on each leaf in the same run
+            assertThat(jobs).extracting(CompactionJob::getPartitionId, CompactionJob::getInputFiles)
+                    .containsExactlyInAnyOrder(
+                            tuple("LL", List.of("file1")),
+                            tuple("LR", List.of("file1")),
+                            tuple("RL", List.of("file1")),
+                            tuple("RR", List.of("file1")));
+        }
     }
 
     @Nested
