@@ -13,7 +13,7 @@ a VPC and build EC2 with a cron job enabled to run the nightly test suite:
 
 ```bash
 # Set nightlyTestDeployId to your own 2-character value
-sleeper environment deploy <environment-id> -c nightlyTestsEnabled=true -c nightlyTestDeployId=my
+sleeper environment deploy <environment-id> -c nightlyTestsEnabled=true -c nightlyTestDeployId=my -c buildInstanceType=r6i.2xlarge
 ```
 
 You can also run the test suite from a `sleeper builder` container, preferably from inside AWS. You can bring the CLI up
@@ -27,7 +27,8 @@ cd sleeper
 ```
 
 When running the performance build, which runs every test suite in parallel, it is recommended to have at least 350GiB
-volume size on the running EC2 with an instance type that has at least 4vCPU's and 32GiB Memory.
+volume size on the running EC2 with an instance type that has at least 4vCPU's and 64GiB Memory, e.g. `r6i.2xlarge`.
+With 32GiB we have seen test suites killed due to running out of memory.
 
 ### Configuration
 

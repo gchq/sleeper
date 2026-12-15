@@ -38,10 +38,12 @@ public class BuildEC2Parameters {
     public static final StringParameter REPOSITORY = AppParameters.BUILD_REPOSITORY;
     public static final StringParameter FORK = AppParameters.BUILD_FORK;
     public static final StringParameter BRANCH = AppParameters.BUILD_BRANCH;
+    public static final StringParameter INSTANCE_TYPE = AppParameters.BUILD_INSTANCE_TYPE;
 
     private final String repository;
     private final String fork;
     private final String branch;
+    private final String instanceType;
     private final BuildEC2Image image;
     private final boolean nightlyTestEnabled;
     private final String nightlyTestDeployId;
@@ -55,6 +57,7 @@ public class BuildEC2Parameters {
         repository = context.get(REPOSITORY);
         fork = context.get(FORK);
         branch = context.get(BRANCH);
+        instanceType = context.get(INSTANCE_TYPE);
         image = BuildEC2Image.from(context);
         nightlyTestEnabled = context.get(NIGHTLY_TEST_RUN_ENABLED);
         if (nightlyTestEnabled) {
@@ -112,6 +115,10 @@ public class BuildEC2Parameters {
 
     BuildEC2Image image() {
         return image;
+    }
+
+    String instanceType() {
+        return instanceType;
     }
 
     public static class Builder {

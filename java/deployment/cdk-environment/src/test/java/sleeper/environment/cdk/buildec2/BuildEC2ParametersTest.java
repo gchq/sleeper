@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static sleeper.environment.cdk.buildec2.BuildEC2Image.LOGIN_USER;
 import static sleeper.environment.cdk.buildec2.BuildEC2Parameters.BRANCH;
 import static sleeper.environment.cdk.buildec2.BuildEC2Parameters.FORK;
+import static sleeper.environment.cdk.buildec2.BuildEC2Parameters.INSTANCE_TYPE;
 import static sleeper.environment.cdk.buildec2.BuildEC2Parameters.REPOSITORY;
 import static sleeper.environment.cdk.config.AppParameters.NIGHTLY_TEST_DEPLOY_ID;
 import static sleeper.environment.cdk.config.AppParameters.NIGHTLY_TEST_RUN_ENABLED;
@@ -67,7 +68,16 @@ public class BuildEC2ParametersTest {
                 .isEqualTo(BuildEC2Parameters.from(AppContext.of(
                         REPOSITORY.value("sleeper"),
                         FORK.value("gchq"),
-                        BRANCH.value("develop"))));
+                        BRANCH.value("develop"),
+                        INSTANCE_TYPE.value("t3.2xlarge"))));
+    }
+
+    @Test
+    void shouldSetInstanceType() {
+        assertThat(BuildEC2Parameters.from(AppContext.of(
+                INSTANCE_TYPE.value("r6i.2xlarge")))
+                .instanceType())
+                .isEqualTo("r6i.2xlarge");
     }
 
     @Test
