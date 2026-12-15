@@ -77,6 +77,59 @@ Aggregate data:
 SELECT id, COUNT(*) as count FROM query_results GROUP BY id
 ```
 
+#### Types returned by SQL queries
+
+The results of an SQL query may contain fields that are not present in the table schema or types that Sleeper does not
+natively support, e.g. a decimal computed as an average of two long fields in the table, or a date. When the results
+are returned to Java, each value is converted to a Java type as follows:
+
+| Type in the SQL results                        | Java type                                    |
+|------------------------------------------------|----------------------------------------------|
+| Signed integer of 8, 16 or 32 bits             | `Integer`                                    |
+| Signed integer of 64 bits                      | `Long`                                       |
+| Unsigned integer of 8 or 16 bits               | `Integer`                                    |
+| Unsigned integer of 32 bits                    | `Long`                                       |
+| Unsigned integer of 64 bits                    | `BigInteger`                                 |
+| Floating point number of 32 bits               | `Float`                                      |
+| Floating point number of 64 bits               | `Double`                                     |
+| Boolean                                        | `Boolean`                                    |
+| Decimal                                        | `BigDecimal`                                 |
+| String                                         | `String`                                     |
+| Binary, including fixed size binary            | `byte[]`                                     |
+| Date                                           | `LocalDate`                                  |
+| Time of day                                    | `LocalTime`                                  |
+| Timestamp without a time zone                  | `LocalDateTime`                              |
+| Timestamp with a time zone                     | `Instant`                                    |
+| Duration, e.g. one timestamp minus another     | `Duration`                                   |
+| List                                           | `List` of converted elements                 |
+| Map                                            | `Map` of converted keys and values           |
+| Struct                                         | `Map` from field name to converted value     |
+
+A column that is dictionary encoded is read as the type of the values in its dictionary. Subtracting one date from
+another gives a number of days as a 64 bit integer, not an interval or a duration.
+
+The following do not work:
+
+| SQL                                      | What happens                                                                    |
+|------------------------------------------|---------------------------------------------------------------------------------|
+| `INTERVAL '1' DAY`                       | The query fails, as intervals cannot be read by the version of Arrow in Java that Sleeper currently uses. They also cannot be written to a Parquet file. Cast an interval to another type before returning it. |
+| `arrow_cast(key, 'Float16')`             | The query fails if the results are returned directly, as 16 bit floating point numbers cannot be read by the version of Arrow used in Java. Cast to `REAL` or `DOUBLE` instead. |
+| `arrow_cast('ab', 'FixedSizeBinary(2)')` | The query fails, as DataFusion cannot cast a string to fixed size binary. Cast to binary first, e.g. `arrow_cast(arrow_cast('ab', 'Binary'), 'FixedSizeBinary(2)')`. |
+
+If the results of the SQL are written to a Parquet file by DataFusion and read from there, some types are read
+differently to the table above:
+
+| Type in the SQL results                              | Java type when read from a file                |
+|------------------------------------------------------|------------------------------------------------|
+| Duration                                             | `Long`, in the unit of the duration            |
+| Date held in milliseconds (`Date64` in Arrow)        | `Long`, the milliseconds since the epoch       |
+| Floating point number of 16 bits (`Float16` in Arrow)| `byte[]` of 2 bytes                            |
+
+Cast these in the SQL to get the same result either way, e.g. cast a date to `DATE`, which is held in days, or a 16 bit
+floating point number to `REAL`.
+
+Future work will attempt to deal with these issues.
+
 ## Submitting queries to be executed via lambda
 
 This is similar to the `QueryClient` class except that the query is sent to an SQS queue and then executed using AWS
