@@ -161,7 +161,7 @@ public class CompactionDsl {
         return this;
     }
 
-    @Step("Wait for compaction jobs to finish")
+    @Step("Wait for compaction jobs to finish, with custom polling")
     public CompactionDsl waitForJobs(PollWithRetries poll) {
         waitForJobs.waitForJobs(lastJobIds, poll);
         return this;
@@ -180,7 +180,7 @@ public class CompactionDsl {
         return this;
     }
 
-    @Step("Wait for compaction jobs to commit")
+    @Step("Wait for compaction jobs to commit, with custom polling")
     public CompactionDsl waitForJobsToCommit(PollWithRetries poll) {
         waitForJobs.waitForJobsToCommit(lastJobIds, poll);
         return this;

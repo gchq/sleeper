@@ -113,7 +113,7 @@ public class DataGenerationClusterDsl {
         waitForIngestJobs.waitForJobs(jobIds());
     }
 
-    @Step("Wait for generated ingest jobs to finish")
+    @Step("Wait for generated ingest jobs to finish, with custom polling")
     public void waitForIngestJobs(PollWithRetries poll) {
         waitForIngestJobs.waitForJobs(jobIds(), poll);
     }

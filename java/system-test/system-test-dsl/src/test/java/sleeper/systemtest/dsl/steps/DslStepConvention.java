@@ -151,15 +151,16 @@ public class DslStepConvention {
                 - Every public DSL method needs Allure's @Step annotation, with a readable name template that fills \
                 in its arguments, e.g. @Step("Wait for {expectedTasks} compaction task(s) to start"). \
                 The exception is a method that only returns another sub-DSL, such as compaction() on SleeperDsl.
-                - An overload that only supplies defaults leaves @Step off, and delegates to the full overload with \
-                the same name, which has @Step. Each call then records one step, whichever overload it goes through.
                 - A step that calls another step shows it as a nested step. This is followed through private \
                 helpers and lambdas. If that's intended because the parts are worth seeing, mark the caller \
                 @CompositeStep (sleeper.systemtest.dsl.CompositeStep). Otherwise remove @Step from the method that \
                 only delegates, or move the shared code into a method without @Step.
                 - Each step name says what the step does without the context of the test around it, so different \
                 methods can't share a step name. This includes overloads of the same method, so a step name \
-                should distinguish between them.
+                should say how its overload differs, e.g. @Step("Wait for compaction jobs to finish, with custom \
+                polling") on an overload that takes a PollWithRetries.
+                - An overload that only supplies defaults may instead leave @Step off, and delegate to another \
+                overload which has @Step. Each call then still records one step.
                 """);
         if (!missingSteps.isEmpty()) {
             message.append("\nPublic DSL methods missing @Step:\n");

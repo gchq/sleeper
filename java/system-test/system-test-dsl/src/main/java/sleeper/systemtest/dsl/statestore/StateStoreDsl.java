@@ -130,12 +130,12 @@ public class StateStoreDsl {
         return this;
     }
 
-    @Step("Wait for a files snapshot")
+    @Step("Wait for a files snapshot, with custom polling")
     public AllReferencesToAllFiles waitForFilesSnapshot(PollWithRetries intervalAndPollingTimeout, Predicate<AllReferencesToAllFiles> condition) {
         return snapshotWaits().waitForFilesSnapshot(intervalAndPollingTimeout, condition);
     }
 
-    @Step("Wait for a partitions snapshot")
+    @Step("Wait for a partitions snapshot, with custom polling")
     public PartitionTree waitForPartitionsSnapshot(PollWithRetries intervalAndPollingTimeout, Predicate<PartitionTree> condition) {
         return snapshotWaits().waitForPartitionsSnapshot(intervalAndPollingTimeout, condition);
     }

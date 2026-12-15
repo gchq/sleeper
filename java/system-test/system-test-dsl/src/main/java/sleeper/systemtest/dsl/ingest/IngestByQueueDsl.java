@@ -77,7 +77,7 @@ public class IngestByQueueDsl {
         waitForJobs.waitForJobs(sentJobs.getJobIds());
     }
 
-    @Step("Wait for ingest jobs to finish")
+    @Step("Wait for ingest jobs to finish, with custom polling")
     public void waitForJobs(PollWithRetries pollWithRetries) {
         waitForJobs.waitForJobs(sentJobs.getJobIds(), pollWithRetries);
     }
