@@ -1,7 +1,12 @@
 Steps:
+  Connect to instance main with an online table: passed
+  Update table properties: passed
+  Ingest numbered rows directly: passed
+  Ingest numbered rows directly: passed
   Create 1 compaction job(s): passed
   Wait for 1 compaction task(s) to start: passed
   Wait for compaction jobs to finish: passed
+  Get file references in the state store: passed
 Test failed
   | [number of file references]
   | expected: 2
