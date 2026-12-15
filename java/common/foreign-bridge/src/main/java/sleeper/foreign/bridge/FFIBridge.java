@@ -24,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -42,22 +43,16 @@ class FFIBridge {
      */
     private static final Map<String, File> EXTRACTED_NATIVE_LIBS = new HashMap<>();
 
-    /** Paths in the JAR file where a native library may have been placed. */
-    private static final String[] LIB_PATHS = {
-        "natives/x86_64-unknown-linux-gnu/release", "natives/aarch64-unknown-linux-gnu/release",
-        // Rust debug builds will place libraries in different locations
-        "natives/x86_64-unknown-linux-gnu/debug", "natives/aarch64-unknown-linux-gnu/debug"};
-
     private static final Logger LOGGER = LoggerFactory.getLogger(FFIBridge.class);
 
     /**
      * Attempt to load the native foreign function library.
      *
      * The native library will be extracted from the classpath and unpacked to a temporary
-     * directory. The library is then loaded and linked. Multiple locations are checked in the
-     * classpath, representing different architectures. Thus, if we attempt to load a library for
-     * the wrong CPU architecture, loading will fail and the next path will be tried. This way, we
-     * maintain a single JAR file that can work across multiple CPU architectures.
+     * directory. The library is then loaded and linked. The JAR file may contain libraries for
+     * multiple CPU architectures, and only the locations for the architecture of the current JVM
+     * are checked. This way, we maintain a single JAR file that can work across multiple CPU
+     * architectures.
      *
      * Upon successful loading and linking, the path to the extracted library will be cached, therefore
      * subsequent calls to this function for the same library will avoid extracting a fresh copy
@@ -83,10 +78,11 @@ class FFIBridge {
      * Loads the named library after extracting it from the classpath.
      *
      * This function extracts the named library from a JAR on the classpath and attempts to load it
-     * and bind it to the given interface class. The paths in the array {@link LIB_PATHS} are tried
-     * in order. If a library is found at a path, this method will attempt to load it. If no library
-     * is found on the classpath or it can't be loaded (e.g. wrong binary format), the next path
-     * will be tried.
+     * and bind it to the given interface class. The paths returned by {@link #libPathsForArch(String)}
+     * for the current CPU architecture are tried in order. If a library is found at a path, this
+     * method will attempt to load it. If no library is found on the classpath or it can't be loaded,
+     * the next path will be tried. If no path succeeds, any load failures are attached to the thrown
+     * error as suppressed exceptions.
      *
      * The library named should be given without platform prefixes, e.g. "foo" will be expanded into
      * "libfoo.so" or "foo.dll" as appropriate for this platform.
@@ -103,9 +99,10 @@ class FFIBridge {
      * @throws UnsatisfiedLinkError if the library could not be found or loaded
      */
     private static <T> T extractAndLink(Class<T> clazz, String libName) throws IOException {
+        UnsatisfiedLinkError failure = new UnsatisfiedLinkError("Couldn't locate or load " + libName);
         // Work through each potential path to see if we can load the library
         // successfully
-        for (String path : LIB_PATHS) {
+        for (String path : libPathsForArch(System.getProperty("os.arch"))) {
             LOGGER.debug("Attempting to load native library from JAR path {}", path);
             // Attempt extraction
             File extractedLib = EXTRACTOR.extractJni(path, libName);
@@ -120,14 +117,32 @@ class FFIBridge {
                     EXTRACTED_NATIVE_LIBS.put(libName, extractedLib);
                     return instance;
                 } catch (UnsatisfiedLinkError e) {
-                    // wrong library, try the next path
-                    LOGGER.warn("Unable to load native library from {}", path, e);
+                    // Try the next path. The stack trace is only reported if all paths fail.
+                    LOGGER.info("Unable to load native library from {}: {}", path, e.getMessage());
+                    failure.addSuppressed(e);
                 }
             }
         }
 
         // No matches
-        throw new UnsatisfiedLinkError("Couldn't locate or load " + libName);
+        throw failure;
+    }
+
+    /**
+     * Gets the paths in the JAR file where a native library may have been placed for a CPU architecture.
+     * The release build is tried first, then the debug build.
+     *
+     * @param  osArch               the CPU architecture, as given by the system property "os.arch"
+     * @return                      the paths to check in order
+     * @throws UnsatisfiedLinkError if the CPU architecture is not supported
+     */
+    static List<String> libPathsForArch(String osArch) {
+        String target = switch (osArch) {
+            case "amd64", "x86_64" -> "x86_64-unknown-linux-gnu";
+            case "aarch64", "arm64" -> "aarch64-unknown-linux-gnu";
+            default -> throw new UnsatisfiedLinkError("Unsupported CPU architecture for native library: " + osArch);
+        };
+        return List.of("natives/" + target + "/release", "natives/" + target + "/debug");
     }
 
     /**
