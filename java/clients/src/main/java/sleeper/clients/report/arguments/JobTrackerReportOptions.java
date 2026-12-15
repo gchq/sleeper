@@ -66,10 +66,11 @@ public class JobTrackerReportOptions {
 
     public static final CommandOption COMPACTION_STREAM = CommandOption
             .withLongName("stream")
-            .helpText("Writes each job as soon as it is read, instead of reading all jobs into memory first. This " +
-                    "uses much less memory for a large number of jobs. This only affects the STANDARD format not the " +
-                    "JSON format. This uses a preset width for each field in the table, so a value that is longer " +
-                    "than its field will put the rest of its row out of line.")
+            .helpText("For the STANDARD format, writes each job as soon as it is read, instead of reading all jobs " +
+                    "into memory first to size the table. This uses much less memory for a large number of jobs, but " +
+                    "each field in the table has a preset width, so a value that is longer than its field will put " +
+                    "the rest of its row out of line. The JSON format always writes each job as soon as it is read, " +
+                    "so this has no effect on it.")
             .build();
 
     public static final List<CommandOption> COMPACTION_OPTIONS = Stream.concat(
