@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import sleeper.core.partition.Partition;
+import sleeper.core.partition.PartitionTree;
 import sleeper.core.statestore.transactionlog.transaction.impl.SplitFileReferencesTransaction;
 
 import java.util.ArrayList;
@@ -28,10 +29,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static java.util.function.Predicate.not;
-import static sleeper.core.statestore.SplitFileReferenceRequest.splitFileToChildPartitions;
 
 /**
- * Updates the state store to push references to all files down the partition tree towards the leaf partitions.
+ * Updates the state store to push references to all files down the partition tree to the leaf partitions.
  */
 public class SplitFileReferences {
     private static final Logger LOGGER = LoggerFactory.getLogger(SplitFileReferences.class);
@@ -52,26 +52,64 @@ public class SplitFileReferences {
     }
 
     /**
-     * Performs splits on any file references that need splitting. Updates the state store, and pushes each file one
-     * level down the partition tree.
+     * Performs splits on any file references that need splitting. Updates the state store, and replaces each file
+     * reference on a partition that is not a leaf with references on all the leaf partitions below it.
+     * <p>
+     * The number of rows in each new reference is estimated by assuming the data is split evenly at each level of the
+     * partition tree. A leaf partition that is k levels below the original partition gets 1/2^k of the rows.
      *
      * @throws StateStoreException thrown if the state store fails to update
      */
     public void split() throws StateStoreException {
         Map<String, List<FileReference>> fileReferencesByPartitionId = stateStore.getFileReferencesWithNoJobId().stream()
                 .collect(Collectors.groupingBy(FileReference::getPartitionId));
-        List<Partition> nonLeafPartitions = stateStore.getAllPartitions().stream()
-                .filter(not(Partition::isLeafPartition)).collect(Collectors.toList());
+        PartitionTree tree = new PartitionTree(stateStore.getAllPartitions());
         List<SplitFileReferenceRequest> splitRequests = new ArrayList<>();
-        nonLeafPartitions.stream()
-                .flatMap(partition -> fileReferencesByPartitionId.getOrDefault(partition.getId(), List.of()).stream()
-                        .map(fileReference -> splitFileInPartition(fileReference, partition)))
-                .forEach(splitRequests::add);
+        tree.streamPartitions()
+                .filter(not(Partition::isLeafPartition))
+                .forEach(partition -> {
+                    List<FileReference> fileReferences = fileReferencesByPartitionId.getOrDefault(partition.getId(), List.of());
+                    if (fileReferences.isEmpty()) {
+                        return;
+                    }
+                    List<LeafBelow> leaves = leavesBelow(tree, partition, 0, new ArrayList<>());
+                    fileReferences.forEach(fileReference -> splitRequests.add(splitFileToLeaves(fileReference, leaves)));
+                });
         LOGGER.info("Found {} files in non-leaf partitions that need splitting", splitRequests.size());
         new SplitFileReferencesTransaction(splitRequests).synchronousCommit(stateStore);
     }
 
-    private static SplitFileReferenceRequest splitFileInPartition(FileReference file, Partition partition) {
-        return splitFileToChildPartitions(file, partition.getChildPartitionIds().get(0), partition.getChildPartitionIds().get(1));
+    private static List<LeafBelow> leavesBelow(PartitionTree tree, Partition partition, int levelsDown, List<LeafBelow> leaves) {
+        if (partition.isLeafPartition()) {
+            leaves.add(new LeafBelow(partition.getId(), levelsDown));
+        } else {
+            for (String childId : partition.getChildPartitionIds()) {
+                leavesBelow(tree, tree.getPartition(childId), levelsDown + 1, leaves);
+            }
+        }
+        return leaves;
+    }
+
+    private static SplitFileReferenceRequest splitFileToLeaves(FileReference file, List<LeafBelow> leaves) {
+        return new SplitFileReferenceRequest(file, leaves.stream()
+                .map(leaf -> SplitFileReference.referenceForChildPartition(file, leaf.partitionId(),
+                        estimateRows(file.getNumberOfRows(), leaf.levelsDown())))
+                .toList());
+    }
+
+    private static long estimateRows(long rows, int levelsDown) {
+        if (levelsDown >= Long.SIZE - 1) {
+            return 0;
+        }
+        return rows >> levelsDown;
+    }
+
+    /**
+     * A leaf partition below a partition whose file references are being split.
+     *
+     * @param partitionId the ID of the leaf partition
+     * @param levelsDown  the number of levels the leaf partition is below the partition being split
+     */
+    private record LeafBelow(String partitionId, int levelsDown) {
     }
 }

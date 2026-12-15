@@ -97,6 +97,86 @@ public class SplitFileReferencesTest {
         assertThat(store.getFileReferences()).containsExactly(withJobId("job1", file));
     }
 
+    @Test
+    void shouldSplitFileStraightToLeavesSeveralLevelsDown() throws Exception {
+        // Given
+        PartitionsBuilder deeperPartitions = new PartitionsBuilder(schema).rootFirst("root")
+                .splitToNewChildren("root", "L", "R", 50L)
+                .splitToNewChildren("L", "LL", "LR", 25L)
+                .splitToNewChildren("LL", "LLL", "LLR", 10L);
+        StateStore deeperStore = storeWithPartitions(deeperPartitions);
+        FileReference file = FileReferenceFactory.fromUpdatedAt(deeperPartitions.buildTree(), DEFAULT_UPDATE_TIME)
+                .rootFile("file1", 100L);
+        update(deeperStore).addFile(file);
+
+        // When
+        SplitFileReferences.from(deeperStore).split();
+
+        // Then
+        assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
+                splitFile(file, "LLL", 12L),
+                splitFile(file, "LLR", 12L),
+                splitFile(file, "LR", 25L),
+                splitFile(file, "R", 50L));
+    }
+
+    @Test
+    void shouldSplitFileFromPartitionPartWayDownTreeToLeavesBelowIt() throws Exception {
+        // Given
+        PartitionsBuilder deeperPartitions = new PartitionsBuilder(schema).rootFirst("root")
+                .splitToNewChildren("root", "L", "R", 50L)
+                .splitToNewChildren("L", "LL", "LR", 25L)
+                .splitToNewChildren("R", "RL", "RR", 75L);
+        StateStore deeperStore = storeWithPartitions(deeperPartitions);
+        FileReference file = FileReferenceFactory.fromUpdatedAt(deeperPartitions.buildTree(), DEFAULT_UPDATE_TIME)
+                .partitionFile("L", "file1", 100L);
+        update(deeperStore).addFile(file);
+
+        // When
+        SplitFileReferences.from(deeperStore).split();
+
+        // Then
+        assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
+                splitFile(file, "LL", 50L),
+                splitFile(file, "LR", 50L));
+    }
+
+    @Test
+    void shouldEstimateSameRowsAsSplittingOneLevelAtATime() throws Exception {
+        // Given
+        PartitionsBuilder deeperPartitions = new PartitionsBuilder(schema).rootFirst("root")
+                .splitToNewChildren("root", "L", "R", 50L)
+                .splitToNewChildren("L", "LL", "LR", 25L)
+                .splitToNewChildren("R", "RL", "RR", 75L);
+        StateStore deeperStore = storeWithPartitions(deeperPartitions);
+        FileReference file = FileReferenceFactory.fromUpdatedAt(deeperPartitions.buildTree(), DEFAULT_UPDATE_TIME)
+                .rootFile("file1", 103L);
+        update(deeperStore).addFile(file);
+
+        // When
+        SplitFileReferences.from(deeperStore).split();
+
+        // Then
+        FileReference oneLevelDown = referenceForChildPartition(file, "L");
+        long rowsTwoLevelsDown = referenceForChildPartition(oneLevelDown, "LL").getNumberOfRows();
+        assertThat(deeperStore.getFileReferences())
+                .extracting(FileReference::getNumberOfRows)
+                .containsExactly(rowsTwoLevelsDown, rowsTwoLevelsDown, rowsTwoLevelsDown, rowsTwoLevelsDown)
+                .containsOnly(25L);
+    }
+
+    private StateStore storeWithPartitions(PartitionsBuilder partitionsBuilder) {
+        StateStore stateStore = InMemoryTransactionLogStateStore
+                .createAndInitialiseWithPartitions(partitionsBuilder.buildList(), tableProperties, new InMemoryTransactionLogs());
+        stateStore.fixFileUpdateTime(DEFAULT_UPDATE_TIME);
+        return stateStore;
+    }
+
+    private FileReference splitFile(FileReference file, String partitionId, long rows) {
+        return referenceForChildPartition(file, partitionId, rows).toBuilder()
+                .lastStateStoreUpdateTime(DEFAULT_UPDATE_TIME).build();
+    }
+
     private FileReference splitFile(FileReference file, String partitionId) {
         return referenceForChildPartition(file, partitionId).toBuilder()
                 .lastStateStoreUpdateTime(DEFAULT_UPDATE_TIME).build();

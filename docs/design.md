@@ -294,9 +294,9 @@ There are two separate stages: the creation of compaction jobs, and the executio
 are created by a lambda that runs the class `sleeper.compaction.job.creation.lambda.CreateCompactionJobsLambda`. This
 lambda is triggered periodically by a Cloudwatch rule. For each online table, it performs a pre-splitting operation
 on file references in the state store. This involves looking for file references that exist within non-leaf partitions,
-and atomically removing the original reference and creating 2 new references in the child partitions. This only moves
-file references down one "level" on each execution of the lambda, so the lambda would need to be invoked multiple times
-for the file references in the root partition to be moved down to the bottom of the tree.
+and atomically removing the original reference and creating new references in all the leaf partitions below it. This
+moves file references to the bottom of the tree in a single execution of the lambda. The number of rows in each new
+reference is estimated by assuming the data is split evenly at each level of the tree.
 
 ![Compaction job creation design diagram](design/compaction-job-creation.png)
 

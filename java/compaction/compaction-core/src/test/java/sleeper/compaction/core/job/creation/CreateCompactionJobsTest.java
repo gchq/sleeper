@@ -54,6 +54,7 @@ import java.util.Random;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.DATA_BUCKET;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_FILES_BATCH_SIZE;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_JOB_CREATION_LIMIT;
@@ -135,7 +136,7 @@ public class CreateCompactionJobsTest {
     class HandleSplitFileReferences {
 
         @Test
-        public void shouldPreSplitFilesOneLevelDownPartitionTreeBeforeCreatingNoCompactionJobs() throws Exception {
+        public void shouldPreSplitFilesSeveralLevelsDownToLeafPartitionsBeforeCreatingCompactionJobs() throws Exception {
             // Given
             tableProperties.set(COMPACTION_STRATEGY_CLASS, SizeRatioCompactionStrategy.class.getName());
             update(stateStore).initialise(new PartitionsBuilder(schema)
@@ -149,19 +150,26 @@ public class CreateCompactionJobsTest {
             update(stateStore).addFiles(List.of(fileReference1, fileReference2));
 
             // When
-            createJobsWithStrategy(fixJobIds("partition-b-job", "partition-c-job"));
+            createJobsWithStrategy(fixJobIds("job-1", "job-2", "job-3", "job-4"));
 
             // Then
-            assertThat(jobs).isEmpty();
-            assertThat(stateStore.getFileReferences()).containsExactlyInAnyOrder(
-                    splitFile(fileReference1, "B"),
-                    splitFile(fileReference2, "B"),
-                    splitFile(fileReference1, "C"),
-                    splitFile(fileReference2, "C"));
+            assertThat(jobs).extracting(CompactionJob::getPartitionId, CompactionJob::getInputFiles)
+                    .containsExactlyInAnyOrder(
+                            tuple("B1", List.of("file1", "file2")),
+                            tuple("B2", List.of("file1", "file2")),
+                            tuple("C1", List.of("file1", "file2")),
+                            tuple("C2", List.of("file1", "file2")));
+            assertThat(stateStore.getFileReferences())
+                    .extracting(FileReference::getPartitionId, FileReference::getNumberOfRows)
+                    .containsExactlyInAnyOrder(
+                            tuple("B1", 50L), tuple("B1", 50L),
+                            tuple("B2", 50L), tuple("B2", 50L),
+                            tuple("C1", 50L), tuple("C1", 50L),
+                            tuple("C2", 50L), tuple("C2", 50L));
         }
 
         @Test
-        public void shouldPreSplitFilesOneLevelDownPartitionTreeBeforeCreatingCompactionJobsOnLeafPartitions() throws Exception {
+        public void shouldPreSplitFilesToLeafPartitionsBeforeCreatingCompactionJobsOnLeafPartitions() throws Exception {
             // Given
             tableProperties.set(COMPACTION_STRATEGY_CLASS, SizeRatioCompactionStrategy.class.getName());
             update(stateStore).initialise(new PartitionsBuilder(schema)
