@@ -23,6 +23,7 @@ import sleeper.core.schema.type.ByteArrayType;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -31,12 +32,16 @@ import java.util.Objects;
  * The fundamental data item. A {@link Row} consists of a {@link Map} from
  * {@link String} to {@link Object} where the object will be one of the supported
  * types.
+ * <p>
+ * By default the fields of a row are not held in any order. A row created with {@link #ordered()} stores its fields
+ * in the order they were first set. That order is used when the row is printed without a schema, and has no effect on
+ * whether two rows are equal. There is a small cost in CPU an memory when the ordered form is used.
  */
 public class Row {
     private final Map<String, Object> values;
 
     public Row() {
-        values = new HashMap<>();
+        this(false);
     }
 
     public Row(Map<String, Object> map) {
@@ -45,8 +50,25 @@ public class Row {
     }
 
     public Row(Row row) {
-        this();
+        this(row.isOrdered());
         this.values.putAll(row.values);
+    }
+
+    private Row(boolean ordered) {
+        values = ordered ? new LinkedHashMap<>() : new HashMap<>();
+    }
+
+    /**
+     * Creates an empty row that holds its fields in the order they are first set.
+     *
+     * @return the row
+     */
+    public static Row ordered() {
+        return new Row(true);
+    }
+
+    private boolean isOrdered() {
+        return values instanceof LinkedHashMap;
     }
 
     /**
@@ -149,9 +171,15 @@ public class Row {
         return Objects.equals(cloneWithWrappedByteArray, otherClonedWithWrappedByteArray);
     }
 
+    /**
+     * Returns a string representation of this row. This shows all the fields. If the row was created with
+     * {@link #ordered()} they are shown in the order they were first set, otherwise in no particular order.
+     *
+     * @return a string representation of this row
+     */
     @Override
     public String toString() {
-        Map<String, Object> cloneWithWrappedByteArray = new HashMap<>();
+        Map<String, Object> cloneWithWrappedByteArray = isOrdered() ? new LinkedHashMap<>() : new HashMap<>();
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             if (entry.getValue() instanceof byte[]) {
                 cloneWithWrappedByteArray.put(entry.getKey(), ByteArray.wrap((byte[]) entry.getValue()));
