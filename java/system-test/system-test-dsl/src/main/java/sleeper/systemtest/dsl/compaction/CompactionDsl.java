@@ -34,6 +34,7 @@ import sleeper.systemtest.dsl.util.DataFileDuplications;
 import sleeper.systemtest.dsl.util.PollWithRetriesDriver;
 import sleeper.systemtest.dsl.util.StreamUtils;
 import sleeper.systemtest.dsl.util.WaitForJobs;
+import sleeper.systemtest.dsl.util.WaitForJobsStatus;
 import sleeper.systemtest.dsl.util.WaitForTasks;
 
 import java.time.Duration;
@@ -158,6 +159,11 @@ public class CompactionDsl {
     public CompactionDsl waitForJobs() {
         waitForJobs.waitForJobs(lastJobIds);
         return this;
+    }
+
+    @Step("Get status of all compaction jobs")
+    public WaitForJobsStatus getAllJobsStatus() {
+        return waitForJobs.getAllJobsStatus();
     }
 
     @Step("Wait for compaction jobs to finish")

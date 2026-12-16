@@ -21,12 +21,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import sleeper.core.partition.PartitionTree;
-import sleeper.core.properties.model.OptionalStack;
 import sleeper.core.statestore.FileReference;
 import sleeper.systemtest.dsl.SleeperDsl;
 import sleeper.systemtest.suite.testutil.SystemTest;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -40,19 +38,16 @@ import static sleeper.core.properties.model.IngestFileWritingStrategy.ONE_REFERE
 import static sleeper.core.properties.table.TableProperty.INGEST_FILE_WRITING_STRATEGY;
 import static sleeper.core.properties.table.TableProperty.TABLE_ONLINE;
 import static sleeper.systemtest.dsl.util.SystemTestSchema.DEFAULT_SCHEMA;
-import static sleeper.systemtest.suite.fixtures.SystemTestInstance.ECS_STATESTORE;
+import static sleeper.systemtest.suite.fixtures.SystemTestInstance.SYSTEM_SCALE;
 
 @SystemTest
-public class ECSStateStoreScaleST {
+public class SystemScaleST {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ECSStateStoreScaleST.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(SystemScaleST.class);
 
     @BeforeEach
     void setUp(SleeperDsl sleeper) {
-        sleeper.connectToInstanceAddOfflineTable(ECS_STATESTORE);
-        sleeper.enableOptionalStacks(List.of(
-                OptionalStack.IngestStack,
-                OptionalStack.CompactionStack));
+        sleeper.connectToInstanceAddOfflineTable(SYSTEM_SCALE);
     }
 
     @Test
@@ -61,7 +56,7 @@ public class ECSStateStoreScaleST {
         // USER CONFIGURATION
 
         int tableCount = 10;
-        int fileReferencesPerPartition = 10;
+        int initialRowsPerLeaf = 0;
         int leafPartitionsPerTable = 128;
         double durationHours = 0.25;
 
@@ -80,7 +75,7 @@ public class ECSStateStoreScaleST {
                 sleeper,
                 tableCount,
                 leafPartitionsPerTable,
-                fileReferencesPerPartition);
+                initialRowsPerLeaf);
 
         runIngestWorkload(
                 sleeper,
@@ -165,25 +160,24 @@ public class ECSStateStoreScaleST {
             SleeperDsl sleeper,
             int tableCount,
             int leafPartitionsPerTable,
-            int fileReferencesPerPartition) {
+            int initialRowsPerLeaf) {
 
-        long totalRows = (long) leafPartitionsPerTable * 100;
+        long totalRows = (long) leafPartitionsPerTable * initialRowsPerLeaf;
 
         for (int tableNumber = 1; tableNumber <= tableCount; tableNumber++) {
 
             String tableName = "table-" + tableNumber;
             sleeper.table(tableName);
 
-            for (int fileNumber = 1; fileNumber <= fileReferencesPerPartition; fileNumber++) {
+            String filename = tableName + "-initial.parquet";
 
-                String filename = tableName + "-file" + fileNumber + ".parquet";
+            sleeper.sourceFiles().inDataBucket().writeSketches()
+                    .createWithNumberedRows(
+                            filename,
+                            LongStream.range(0, totalRows));
 
-                sleeper.sourceFiles().inDataBucket().writeSketches()
-                        .createWithNumberedRows(filename, LongStream.range(0, totalRows));
-
-                sleeper.ingest().toStateStore()
-                        .addFileOnEveryPartition(filename, totalRows);
-            }
+            sleeper.ingest().toStateStore()
+                    .addFileOnEveryPartition(filename, totalRows);
         }
     }
 
@@ -289,10 +283,19 @@ public class ECSStateStoreScaleST {
 
         LOGGER.info("Starting 30-minute settling period");
 
+        Map<String, Integer> queueCounts = sleeper.stateStore()
+                .committerQueueMessageCount();
+
+        LOGGER.info("State Store Committer queue at start of settling: visible={}, inFlight={}",
+                queueCounts.get("visible"),
+                queueCounts.get("inFlight"));
+
         long settlingStart = System.nanoTime();
 
         int settlingMinutes = 30;
-        int reportingIntervalMinutes = 5;
+        int reportingIntervalMinutes = 1;
+        int consecutiveEmptyChecks = 0;
+        int requiredEmptyChecks = 3;
 
         for (int minute = reportingIntervalMinutes;
              minute <= settlingMinutes;
@@ -303,12 +306,76 @@ public class ECSStateStoreScaleST {
             Map<String, Double> commitsPerSecond = sleeper.stateStore()
                     .commitsPerSecondByTable();
 
+            Map<String, Integer> currentQueueCounts = sleeper.stateStore()
+                    .committerQueueMessageCount();
+
+            LOGGER.info(
+                    "Settling period: {} minutes | Queue visible={}, inFlight={}",
+                    minute,
+                    currentQueueCounts.get("visible"),
+                    currentQueueCounts.get("inFlight"));
+
+            boolean ingestionFinished = sleeper.ingest().byQueue()
+                    .getAllJobsStatus().areAllJobsFinished();
+
+            boolean compactionFinished = sleeper.compaction()
+                    .getAllJobsStatus().areAllJobsFinished();
+
+            boolean ingestionFailed = sleeper.ingest().byQueue()
+                    .getAllJobsStatus().areAnyInFailedStatus();
+
+            boolean compactionFailed = sleeper.compaction()
+                    .getAllJobsStatus().areAnyInFailedStatus();
+
+            assertThat(ingestionFailed)
+                    .as("Ingestion jobs failed during settling period")
+                    .isFalse();
+
+            assertThat(compactionFailed)
+                    .as("Compaction jobs failed during settling period")
+                    .isFalse();
+
+            if (currentQueueCounts.get("visible") == 0
+                    && currentQueueCounts.get("inFlight") == 0
+                    && ingestionFinished
+                    && compactionFinished
+                    && !ingestionFailed
+                    && !compactionFailed) {
+
+                consecutiveEmptyChecks++;
+
+            } else {
+                consecutiveEmptyChecks = 0;
+            }
+
+            LOGGER.info(
+                    "Consecutive empty queue checks: {} of {}",
+                    consecutiveEmptyChecks,
+                    requiredEmptyChecks);
+
+            LOGGER.info(
+                    "Settling period: {} minutes | Ingestion finished={}, Compaction finished={}",
+                    minute,
+                    ingestionFinished,
+                    compactionFinished);
+
             LOGGER.info(
                     "Settling period: {} of {} minutes | Commits per second by table: {}",
                     minute,
                     settlingMinutes,
                     commitsPerSecond);
+
+            if (consecutiveEmptyChecks >= requiredEmptyChecks) {
+                LOGGER.info(
+                        "State Store Committer queue appears drained after {} minutes",
+                        minute);
+                break;
+            }
         }
+
+        assertThat(consecutiveEmptyChecks)
+                .as("State Store Committer did not recover within 30 minutes")
+                .isGreaterThanOrEqualTo(requiredEmptyChecks);
 
         long settlingSeconds = (System.nanoTime() - settlingStart) / 1_000_000_000;
 

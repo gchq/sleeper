@@ -21,6 +21,7 @@ import sleeper.core.util.PollWithRetries;
 import sleeper.systemtest.dsl.sourcedata.IngestSourceFilesContext;
 import sleeper.systemtest.dsl.util.PollWithRetriesDriver;
 import sleeper.systemtest.dsl.util.WaitForJobs;
+import sleeper.systemtest.dsl.util.WaitForJobsStatus;
 
 import java.util.List;
 import java.util.stream.Stream;
@@ -73,6 +74,10 @@ public class IngestByQueueDsl {
 
     public void waitForJobs(PollWithRetries pollWithRetries) {
         waitForJobs.waitForJobs(sentJobs.getJobIds(), pollWithRetries);
+    }
+
+    public WaitForJobsStatus getAllJobsStatus() {
+        return waitForJobs.getAllJobsStatus();
     }
 
     private List<String> sourceFiles(String... files) {

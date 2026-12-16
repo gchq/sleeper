@@ -129,6 +129,7 @@ public class SystemTestInstance {
     public static final SystemTestInstanceConfiguration COMPACTION_ON_EC2 = usingSystemTestDefaults("cptec2", SystemTestInstance::createCompactionOnEC2Configuration);
     public static final SystemTestInstanceConfiguration COMMITTER_THROUGHPUT = usingSystemTestDefaults("cmmitr", SystemTestInstance::createStateStoreCommitterThroughputConfiguration);
     public static final SystemTestInstanceConfiguration ECS_STATESTORE = usingSystemTestDefaults("ecsss", SystemTestInstance::createEcsStatestoreConfiguration);
+    public static final SystemTestInstanceConfiguration SYSTEM_SCALE = usingSystemTestDefaults("sysscl", SystemTestInstance::createSystemScaleConfiguration);
     public static final SystemTestInstanceConfiguration REENABLE_OPTIONAL_STACKS = usingSystemTestDefaults("opstck", SystemTestInstance::createReenableOptionalStacksConfiguration);
     public static final SystemTestInstanceConfiguration OPTIONAL_FEATURES_DISABLED = SystemTestInstanceConfiguration.builder()
             .shortName("xf-off")
@@ -319,6 +320,26 @@ public class SystemTestInstance {
         properties.setList(OPTIONAL_STACKS, List.of());
         properties.set(STATESTORE_COMMITTER_PLATFORM, StateStoreCommitterPlatform.EC2.toString());
         setSystemTestTags(properties, "ecsStatestore", "Sleeper Maven system test instance with ECS state store");
+        return createInstanceConfiguration(properties);
+    }
+
+    private static SleeperInstanceConfiguration createSystemScaleConfiguration() {
+
+        InstanceProperties properties = createInstanceProperties();
+
+        properties.setEnumList(OPTIONAL_STACKS, List.of(
+                IngestStack,
+                CompactionStack,
+                GarbageCollectorStack,
+                TableMetricsStack,
+                PartitionSplittingStack));
+
+        properties.set(STATESTORE_COMMITTER_PLATFORM,
+                StateStoreCommitterPlatform.EC2.toString());
+
+        setSystemTestTags(properties, "ecsStatestoreScale",
+                "Sleeper Maven system test ECS state store scale instance");
+
         return createInstanceConfiguration(properties);
     }
 
