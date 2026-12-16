@@ -97,10 +97,23 @@ public class SplitFileReferences {
                 .toList());
     }
 
+    /**
+     * Estimates the number of rows of a file in a leaf partition below the partition the file is referenced on. This
+     * assumes each split results in half the rows going to each side. This gives the same result as splitting one level
+     * at a time, rounding down each time.
+     *
+     * @param  rows       the number of rows in the file reference being split
+     * @param  levelsDown the number of levels the leaf partition is below the partition being split
+     * @return            the estimated number of rows in the leaf partition
+     */
     private static long estimateRows(long rows, int levelsDown) {
+        // Java only uses the lowest 6 bits of the shift distance for a long, so a shift of 64 would be a shift of 0.
+        // The row count is never negative, so any shift of 63 or more gives 0.
         if (levelsDown >= Long.SIZE - 1) {
             return 0;
         }
+        // Shifting right by n divides by 2^n, rounding down. Dividing by 2 n times, rounding down each time, gives
+        // the same result.
         return rows >> levelsDown;
     }
 

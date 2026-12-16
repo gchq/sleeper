@@ -16,7 +16,6 @@
 
 package sleeper.core.statestore;
 
-import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +32,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 import static sleeper.core.properties.testutils.InstancePropertiesTestHelper.createTestInstanceProperties;
 import static sleeper.core.properties.testutils.TablePropertiesTestHelper.createTestTableProperties;
 import static sleeper.core.schema.SchemaTestHelper.createSchemaWithKey;
@@ -159,12 +157,13 @@ public class SplitFileReferencesTest {
         // When
         SplitFileReferences.from(deeperStore).split();
 
-        // Then
-        FileReference oneLevelDown = referenceForChildPartition(file, "L");
-        long rowsTwoLevelsDown = referenceForChildPartition(oneLevelDown, "LL").getNumberOfRows();
-        assertThat(deeperStore.getFileReferences())
+        // Then the references are the same as splitting one level at a time, with 103 / 2 = 51, then 51 / 2 = 25
+        assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
+                splitFile(splitFile(file, "L"), "LL"),
+                splitFile(splitFile(file, "L"), "LR"),
+                splitFile(splitFile(file, "R"), "RL"),
+                splitFile(splitFile(file, "R"), "RR"))
                 .extracting(FileReference::getNumberOfRows)
-                .containsExactly(rowsTwoLevelsDown, rowsTwoLevelsDown, rowsTwoLevelsDown, rowsTwoLevelsDown)
                 .containsOnly(25L);
     }
 
@@ -200,6 +199,9 @@ public class SplitFileReferencesTest {
             deepPartitions.splitToNewChildren("P" + level, "P" + (level + 1), "R" + (level + 1), 64L - level);
         }
         StateStore deepStore = storeWithPartitions(deepPartitions);
+        // Having a file in the root partition with the largest possible number of rows means that the estimate is
+        // different and non-zero for every leaf down to 62 levels. This checks the number of levels is counted
+        // correctly for every leaf.
         FileReference file = FileReferenceFactory.fromUpdatedAt(deepPartitions.buildTree(), DEFAULT_UPDATE_TIME)
                 .rootFile("file1", Long.MAX_VALUE);
         update(deepStore).addFile(file);
@@ -207,18 +209,21 @@ public class SplitFileReferencesTest {
         // When
         SplitFileReferences.from(deepStore).split();
 
-        // Then each leaf Rk is k levels down and gets Long.MAX_VALUE >> k rows, down to 63 levels.
+        // Then the references are the same as splitting one level at a time down the left side.
         // The two leaves 64 levels down, R64 and P64, get 0 rows. Java would treat a shift of 64 on a long as a shift
         // of 0, so they would get all the rows if this was not handled.
-        List<Tuple> expected = new ArrayList<>();
-        for (int levelsDown = 1; levelsDown <= 63; levelsDown++) {
-            expected.add(tuple("R" + levelsDown, Long.MAX_VALUE >> levelsDown));
+        List<FileReference> expected = new ArrayList<>();
+        FileReference onLeftSide = file;
+        for (int level = 1; level <= 64; level++) {
+            expected.add(splitFile(onLeftSide, "R" + level));
+            onLeftSide = splitFile(onLeftSide, "P" + level);
         }
-        expected.add(tuple("R64", 0L));
-        expected.add(tuple("P64", 0L));
-        assertThat(deepStore.getFileReferences())
-                .extracting(FileReference::getPartitionId, FileReference::getNumberOfRows)
-                .containsExactlyInAnyOrderElementsOf(expected);
+        expected.add(onLeftSide);
+        assertThat(deepStore.getFileReferences()).containsExactlyInAnyOrderElementsOf(expected);
+        assertThat(expected)
+                .filteredOn(reference -> List.of("R64", "P64").contains(reference.getPartitionId()))
+                .extracting(FileReference::getNumberOfRows)
+                .containsExactly(0L, 0L);
     }
 
     @Test
@@ -236,14 +241,12 @@ public class SplitFileReferencesTest {
         // When
         SplitFileReferences.from(deeperStore).split();
 
-        // Then
-        long rowsTwoLevelsDown = referenceForChildPartition(
-                referenceForChildPartition(file, "L"), "LL").getNumberOfRows();
-        assertThat(rowsTwoLevelsDown).isZero();
-        assertThat(deeperStore.getFileReferences())
-                .extracting(FileReference::getPartitionId, FileReference::getNumberOfRows)
-                .containsExactlyInAnyOrder(
-                        tuple("LL", 0L), tuple("LR", 0L), tuple("RL", 0L), tuple("RR", 0L));
+        // Then each leaf gets 0 rows, the same as splitting one level at a time, with 3 / 2 = 1, then 1 / 2 = 0
+        assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
+                splitFile(file, "LL", 0L),
+                splitFile(file, "LR", 0L),
+                splitFile(file, "RL", 0L),
+                splitFile(file, "RR", 0L));
     }
 
     private StateStore storeWithPartitions(PartitionsBuilder partitionsBuilder) {
