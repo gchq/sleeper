@@ -18,6 +18,7 @@ package sleeper.clients.report.arguments;
 import sleeper.clients.report.compaction.job.CompactionJobStatusReporter;
 import sleeper.clients.report.compaction.job.JsonCompactionJobStatusReporter;
 import sleeper.clients.report.compaction.job.StandardCompactionJobStatusReporter;
+import sleeper.clients.report.compaction.job.TableWidthMode;
 import sleeper.clients.report.ingest.job.IngestJobStatusReporter;
 import sleeper.clients.report.ingest.job.JsonIngestJobStatusReporter;
 import sleeper.clients.report.ingest.job.StandardIngestJobStatusReporter;
@@ -34,6 +35,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -56,14 +58,24 @@ public class JobTrackerReportOptions {
 
     private static final Map<String, JobQuery> INGEST_PROMPT_EXTRA_QUERIES = Map.of("n", new RejectedJobsQuery());
 
-    public static final OutputFormatArgument<CompactionJobStatusReporter> COMPACTION_OUTPUT_FORMAT = OutputFormatArgument
-            .<CompactionJobStatusReporter>withDefault("STANDARD", new StandardCompactionJobStatusReporter())
-            .addReporter("JSON", new JsonCompactionJobStatusReporter())
+    public static final OutputFormatArgument<Function<TableWidthMode, CompactionJobStatusReporter>> COMPACTION_OUTPUT_FORMAT = OutputFormatArgument
+            .<Function<TableWidthMode, CompactionJobStatusReporter>>withDefault("STANDARD",
+                    tableWidthMode -> new StandardCompactionJobStatusReporter(System.out, tableWidthMode))
+            .addReporter("JSON", tableWidthMode -> new JsonCompactionJobStatusReporter())
+            .build();
+
+    public static final CommandOption COMPACTION_STREAM = CommandOption
+            .withLongName("stream")
+            .helpText("For the STANDARD format, writes each job as soon as it is read, instead of reading all jobs " +
+                    "into memory first to size the table. This uses much less memory for a large number of jobs, but " +
+                    "each field in the table has a preset width, so a value that is longer than its field will put " +
+                    "the rest of its row out of line. The JSON format always writes each job as soon as it is read, " +
+                    "so this has no effect on it.")
             .build();
 
     public static final List<CommandOption> COMPACTION_OPTIONS = Stream.concat(
             JobQueryType.COMPACTION_OPTIONS.stream().flatMap(type -> type.options().stream()),
-            Stream.of(COMPACTION_OUTPUT_FORMAT.option()))
+            Stream.of(COMPACTION_OUTPUT_FORMAT.option(), COMPACTION_STREAM))
             .sorted(Comparator.comparing(CommandOption::longName))
             .toList();
 
@@ -81,6 +93,17 @@ public class JobTrackerReportOptions {
     public static JobQuery readIngestJobQuery(CommandArguments arguments, Supplier<Instant> timeSupplier, ConsoleInput input) {
         return JobQueryTypeParser.readOneOfTypes(JobQueryType.INGEST_OPTIONS, arguments, timeSupplier)
                 .orElseGet(() -> JobQueryPrompt.from(timeSupplier, input, INGEST_PROMPT_EXTRA_QUERIES));
+    }
+
+    /**
+     * Creates the compaction job reporter requested from the command line.
+     *
+     * @param  arguments the command line arguments
+     * @return           the reporter
+     */
+    public static CompactionJobStatusReporter readCompactionJobReporter(CommandArguments arguments) {
+        TableWidthMode tableWidthMode = arguments.isSet(COMPACTION_STREAM) ? TableWidthMode.FIXED : TableWidthMode.AUTO;
+        return COMPACTION_OUTPUT_FORMAT.read(arguments).apply(tableWidthMode);
     }
 
     /**

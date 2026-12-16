@@ -16,12 +16,10 @@
 
 package sleeper.core.statestore.exception;
 
-import sleeper.core.statestore.StateStoreException;
-
 /**
  * An exception for when a file could not be deleted because it could not be found.
  */
-public class FileNotFoundException extends StateStoreException {
+public class FileNotFoundException extends StateStoreValidationException {
     public FileNotFoundException(String filename) {
         this(filename, null);
     }
