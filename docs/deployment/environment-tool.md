@@ -64,7 +64,8 @@ sleeper environment deploy <environment-id> -c deployEc2=false
 sleeper environment deploy <environment-id> -c vpcId=[vpc-id]
 ```
 
-The EC2 is a `t3.2xlarge` by default. You can choose a different instance type like this:
+The EC2 is a `t3.2xlarge` by default, or an `r6i.2xlarge` if nightly system tests are enabled, as these need more
+memory. You can choose a different instance type like this:
 
 ```bash
 sleeper environment deploy <environment-id> -c buildInstanceType=r6i.2xlarge

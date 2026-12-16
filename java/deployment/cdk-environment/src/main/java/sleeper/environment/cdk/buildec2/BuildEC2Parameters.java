@@ -20,6 +20,7 @@ import software.amazon.awscdk.services.ec2.IVpc;
 
 import sleeper.environment.cdk.config.AppContext;
 import sleeper.environment.cdk.config.AppParameters;
+import sleeper.environment.cdk.config.OptionalStringParameter;
 import sleeper.environment.cdk.config.StringParameter;
 import sleeper.environment.cdk.nightlytests.NightlyTestDays;
 
@@ -39,7 +40,10 @@ public class BuildEC2Parameters {
     public static final StringParameter REPOSITORY = AppParameters.BUILD_REPOSITORY;
     public static final StringParameter FORK = AppParameters.BUILD_FORK;
     public static final StringParameter BRANCH = AppParameters.BUILD_BRANCH;
-    public static final StringParameter INSTANCE_TYPE = AppParameters.BUILD_INSTANCE_TYPE;
+    public static final OptionalStringParameter INSTANCE_TYPE = AppParameters.BUILD_INSTANCE_TYPE;
+    public static final String DEFAULT_INSTANCE_TYPE = "t3.2xlarge";
+    // Running all the nightly test suites in parallel can run out of memory with less than 64GiB
+    public static final String DEFAULT_NIGHTLY_TEST_INSTANCE_TYPE = "r6i.2xlarge";
 
     private final String repository;
     private final String fork;
@@ -58,9 +62,10 @@ public class BuildEC2Parameters {
         repository = context.get(REPOSITORY);
         fork = context.get(FORK);
         branch = context.get(BRANCH);
-        instanceType = context.get(INSTANCE_TYPE);
         image = BuildEC2Image.from(context);
         nightlyTestEnabled = context.get(NIGHTLY_TEST_RUN_ENABLED);
+        instanceType = context.get(INSTANCE_TYPE)
+                .orElse(nightlyTestEnabled ? DEFAULT_NIGHTLY_TEST_INSTANCE_TYPE : DEFAULT_INSTANCE_TYPE);
         if (nightlyTestEnabled) {
             nightlyTestDeployId = context.get(NIGHTLY_TEST_DEPLOY_ID)
                     .orElseThrow(() -> new IllegalArgumentException("nightlyTestDeployId must be set (up to 2 characters)"));

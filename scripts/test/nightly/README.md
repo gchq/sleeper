@@ -13,8 +13,10 @@ a VPC and build EC2 with a cron job enabled to run the nightly test suite:
 
 ```bash
 # Set nightlyTestDeployId to your own 2-character value
-sleeper environment deploy <environment-id> -c nightlyTestsEnabled=true -c nightlyTestDeployId=my -c buildInstanceType=r6i.2xlarge
+sleeper environment deploy <environment-id> -c nightlyTestsEnabled=true -c nightlyTestDeployId=my
 ```
+
+This will deploy an `r6i.2xlarge` EC2 by default, which has enough memory to run all the test suites in parallel.
 
 You can also run the test suite from a `sleeper builder` container, preferably from inside AWS. You can bring the CLI up
 to date and check out the Git repository like this:

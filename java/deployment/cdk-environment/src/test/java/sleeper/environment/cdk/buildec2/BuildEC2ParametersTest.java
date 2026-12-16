@@ -26,6 +26,7 @@ import static sleeper.environment.cdk.buildec2.BuildEC2Parameters.BRANCH;
 import static sleeper.environment.cdk.buildec2.BuildEC2Parameters.FORK;
 import static sleeper.environment.cdk.buildec2.BuildEC2Parameters.INSTANCE_TYPE;
 import static sleeper.environment.cdk.buildec2.BuildEC2Parameters.REPOSITORY;
+import static sleeper.environment.cdk.config.AppParameters.NIGHTLY_TEST_BUCKET;
 import static sleeper.environment.cdk.config.AppParameters.NIGHTLY_TEST_DEPLOY_ID;
 import static sleeper.environment.cdk.config.AppParameters.NIGHTLY_TEST_RUN_ENABLED;
 import static sleeper.environment.cdk.config.AppParameters.NIGHTLY_TEST_SUBNETS;
@@ -78,6 +79,31 @@ public class BuildEC2ParametersTest {
                 INSTANCE_TYPE.value("r6i.2xlarge")))
                 .instanceType())
                 .isEqualTo("r6i.2xlarge");
+    }
+
+    @Test
+    void shouldSetLargerDefaultInstanceTypeWhenNightlyTestsEnabled() {
+        assertThat(BuildEC2Parameters.from(AppContext.of(
+                NIGHTLY_TEST_RUN_ENABLED.value(true),
+                NIGHTLY_TEST_DEPLOY_ID.value("mt"),
+                VPC_ID.value("my-vpc"),
+                NIGHTLY_TEST_SUBNETS.value("subnet-1,subnet-2"),
+                NIGHTLY_TEST_BUCKET.value("my-bucket")))
+                .instanceType())
+                .isEqualTo("r6i.2xlarge");
+    }
+
+    @Test
+    void shouldSetInstanceTypeWhenNightlyTestsEnabled() {
+        assertThat(BuildEC2Parameters.from(AppContext.of(
+                INSTANCE_TYPE.value("m6i.4xlarge"),
+                NIGHTLY_TEST_RUN_ENABLED.value(true),
+                NIGHTLY_TEST_DEPLOY_ID.value("mt"),
+                VPC_ID.value("my-vpc"),
+                NIGHTLY_TEST_SUBNETS.value("subnet-1,subnet-2"),
+                NIGHTLY_TEST_BUCKET.value("my-bucket")))
+                .instanceType())
+                .isEqualTo("m6i.4xlarge");
     }
 
     @Test

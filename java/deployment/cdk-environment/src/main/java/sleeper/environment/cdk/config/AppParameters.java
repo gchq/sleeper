@@ -34,7 +34,7 @@ public class AppParameters {
     public static final StringParameter BUILD_IMAGE_LOGIN_USER = StringParameter.keyAndDefault("buildImageLoginUser", "ubuntu");
     public static final StringParameter BUILD_IMAGE_ROOT_DEVICE_NAME = StringParameter.keyAndDefault("buildImageRootDeviceName", "/dev/sda1");
     public static final IntParameter BUILD_ROOT_VOLUME_SIZE_GIB = IntParameter.keyAndDefault("buildRootVolumeSizeGiB", 500);
-    public static final StringParameter BUILD_INSTANCE_TYPE = StringParameter.keyAndDefault("buildInstanceType", "t3.2xlarge");
+    public static final OptionalStringParameter BUILD_INSTANCE_TYPE = OptionalStringParameter.key("buildInstanceType");
 
     public static final OptionalStringParameter LOG_RETENTION_DAYS = OptionalStringParameter.key("logRetentionDays");
     public static final OptionalStringParameter BUILD_UPTIME_LAMBDA_JAR = OptionalStringParameter.key("buildUptimeLambdaJar");
