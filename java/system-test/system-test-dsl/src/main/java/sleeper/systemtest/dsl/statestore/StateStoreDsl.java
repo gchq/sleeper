@@ -62,6 +62,7 @@ public class StateStoreDsl {
         return new StateStoreFakeCommitsDsl(context, driver, logsDriver, pollDriver);
     }
 
+    @Step("Get state store committer queue message counts")
     public Map<String, Integer> committerQueueMessageCount() {
         return driver.getQueueMessageCount();
     }
