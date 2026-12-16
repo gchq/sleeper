@@ -23,9 +23,7 @@ import sleeper.core.tracker.compaction.job.update.CompactionJobFinishedEvent;
 import sleeper.core.tracker.compaction.job.update.CompactionJobStartedEvent;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -107,57 +105,51 @@ public interface CompactionJobTracker {
     }
 
     /**
-     * Retrieves the status of all currently tracked compaction jobs for a Sleeper table. This includes all jobs that
-     * have tracked events, unless those events have expired and are no longer held in the tracker.
-     *
-     * @param  tableId                       the internal Sleeper table ID
-     * @return                               the job statuses
-     * @throws UnsupportedOperationException if the compaction job tracker is disabled for this Sleeper instance
-     */
-    default List<CompactionJobStatus> getAllJobs(String tableId) {
-        return streamAllJobs(tableId).toList();
-    }
-
-    /**
      * Retrieves the status of compaction jobs that are tracked but not finished, for a Sleeper table.
+     * <p>
+     * The order of the jobs is not defined, and may differ between implementations. Implementations should avoid
+     * holding all jobs in memory at once.
      *
      * @param  tableId                       the internal Sleeper table ID
-     * @return                               the unfinished job statuses
+     * @return                               a stream of the unfinished job statuses
      * @throws UnsupportedOperationException if the compaction job tracker is disabled for this Sleeper instance
      */
-    default List<CompactionJobStatus> getUnfinishedJobs(String tableId) {
+    default Stream<CompactionJobStatus> streamUnfinishedJobs(String tableId) {
         return streamAllJobs(tableId)
-                .filter(CompactionJobStatus::isUnstartedOrInProgress)
-                .toList();
+                .filter(CompactionJobStatus::isUnstartedOrInProgress);
     }
 
     /**
      * Retrieves the status of compaction jobs that have been received by a given compaction task, for a Sleeper table.
+     * <p>
+     * The order of the jobs is not defined, and may differ between implementations. Implementations should avoid
+     * holding all jobs in memory at once.
      *
      * @param  tableId                       the internal Sleeper table ID
      * @param  taskId                        the compaction task ID
-     * @return                               the job statuses
+     * @return                               a stream of the job statuses
      * @throws UnsupportedOperationException if the compaction job tracker is disabled for this Sleeper instance
      */
-    default List<CompactionJobStatus> getJobsByTaskId(String tableId, String taskId) {
+    default Stream<CompactionJobStatus> streamJobsByTaskId(String tableId, String taskId) {
         return streamAllJobs(tableId)
-                .filter(job -> job.isTaskIdAssigned(taskId))
-                .collect(Collectors.toList());
+                .filter(job -> job.isTaskIdAssigned(taskId));
     }
 
     /**
      * Retrieves the status of compaction jobs that have events in or overlap with a given time period, for a Sleeper
      * table.
+     * <p>
+     * The order of the jobs is not defined, and may differ between implementations. Implementations should avoid
+     * holding all jobs in memory at once.
      *
      * @param  tableId                       the internal Sleeper table ID
      * @param  startTime                     the start of the period
      * @param  endTime                       the end of the period
-     * @return                               the job statuses
+     * @return                               a stream of the job statuses
      * @throws UnsupportedOperationException if the compaction job tracker is disabled for this Sleeper instance
      */
-    default List<CompactionJobStatus> getJobsInTimePeriod(String tableId, Instant startTime, Instant endTime) {
+    default Stream<CompactionJobStatus> streamJobsInTimePeriod(String tableId, Instant startTime, Instant endTime) {
         return streamAllJobs(tableId)
-                .filter(job -> job.isInPeriod(startTime, endTime))
-                .collect(Collectors.toList());
+                .filter(job -> job.isInPeriod(startTime, endTime));
     }
 }

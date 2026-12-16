@@ -33,7 +33,7 @@ public class JobQueryTest extends JobQueryTestBase {
     public void shouldCreateAllQueryWithNoParameters() {
         // Given
         JobQueryType queryType = JobQueryType.ALL;
-        when(tracker.getAllJobs(tableId)).thenReturn(exampleStatusList);
+        when(tracker.streamAllJobs(tableId)).thenReturn(exampleStatusList.stream());
 
         // When
         List<CompactionJobStatus> statuses = queryStatuses(queryType);
@@ -46,7 +46,7 @@ public class JobQueryTest extends JobQueryTestBase {
     public void shouldCreateUnfinishedQueryWithNoParameters() {
         // Given
         JobQueryType queryType = JobQueryType.UNFINISHED;
-        when(tracker.getUnfinishedJobs(tableId)).thenReturn(exampleStatusList);
+        when(tracker.streamUnfinishedJobs(tableId)).thenReturn(exampleStatusList.stream());
 
         // When
         List<CompactionJobStatus> statuses = queryStatuses(queryType);
@@ -86,7 +86,7 @@ public class JobQueryTest extends JobQueryTestBase {
         String queryParameters = "20221123115442,20221130115442";
         Instant start = Instant.parse("2022-11-23T11:54:42.000Z");
         Instant end = Instant.parse("2022-11-30T11:54:42.000Z");
-        when(tracker.getJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList);
+        when(tracker.streamJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList.stream());
 
         // When
         List<CompactionJobStatus> statuses = queryStatusesWithParams(queryType, queryParameters);
@@ -101,7 +101,7 @@ public class JobQueryTest extends JobQueryTestBase {
         JobQueryType queryType = JobQueryType.RANGE;
         Instant start = Instant.parse("2022-11-30T07:54:42.000Z");
         Instant end = Instant.parse("2022-11-30T11:54:42.000Z");
-        when(tracker.getJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList);
+        when(tracker.streamJobsInTimePeriod(tableId, start, end)).thenReturn(exampleStatusList.stream());
 
         // When
         List<CompactionJobStatus> statuses = queryStatusesAtTime(queryType, end);

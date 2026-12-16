@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.sourcedata;
 
+import io.qameta.allure.Step;
+
 import sleeper.systemtest.dsl.instance.SystemTestInstanceContext;
 
 import java.nio.file.Path;
@@ -32,6 +34,7 @@ public class LocalFilesDsl {
         this.tempDir = tempDir;
     }
 
+    @Step("Create local file with numbered rows: {file}")
     public void createWithNumberedRows(String file, LongStream numbers) {
         driver.writeFile(
                 instance.getTableProperties(),

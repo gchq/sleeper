@@ -37,6 +37,7 @@ import sleeper.statestore.transactionlog.snapshots.TransactionLogSnapshotDeleter
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.DATA_BUCKET;
@@ -54,6 +55,7 @@ public class TransactionLogSnapshotTestBase extends LocalAwsTestBase {
     protected final Schema schema = createSchemaWithKey("key", new LongType());
     private final InMemoryTransactionLogsPerTable transactionLogs = new InMemoryTransactionLogsPerTable();
     protected final InstanceProperties instanceProperties = createTestInstanceProperties();
+    protected Supplier<Instant> timeSupplier = Instant::now;
 
     @BeforeEach
     public void setup() throws IOException {
@@ -91,7 +93,7 @@ public class TransactionLogSnapshotTestBase extends LocalAwsTestBase {
                 transactionLogs.forTable(table).getPartitionsLogStore(),
                 transactionLogs.getTransactionBodyStore(),
                 s3Client, s3TransferManager,
-                latestSnapshotsLoader, snapshotSaver)
+                latestSnapshotsLoader, snapshotSaver, timeSupplier)
                 .createSnapshot();
     }
 

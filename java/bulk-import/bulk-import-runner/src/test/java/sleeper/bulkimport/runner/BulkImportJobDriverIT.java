@@ -32,12 +32,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 import sleeper.bulkimport.core.job.BulkImportJob;
 import sleeper.bulkimport.runner.dataframe.BulkImportJobDataframeDriver;
 import sleeper.bulkimport.runner.dataframelocalsort.BulkImportDataframeLocalSortDriver;
+import sleeper.bulkimport.runner.partitions.BulkImportPartitionsStrategies;
 import sleeper.bulkimport.runner.rdd.BulkImportJobRDDDriver;
 import sleeper.bulkimport.runner.sketches.GenerateSketchesDriver;
 import sleeper.core.partition.Partition;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.partition.PartitionsFromSplitPoints;
 import sleeper.core.properties.instance.InstanceProperties;
+import sleeper.core.properties.model.BulkImportPartitionsStrategyType;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TablePropertiesProvider;
 import sleeper.core.properties.table.TablePropertiesStore;
@@ -92,6 +94,8 @@ import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.BULK_I
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.DATA_BUCKET;
 import static sleeper.core.properties.instance.CommonProperty.FILE_SYSTEM;
 import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_MIN_LEAF_PARTITION_COUNT;
+import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET;
+import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_STRATEGY;
 import static sleeper.core.properties.table.TableProperty.PARTITION_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.table.TableProperty.TABLE_ID;
 import static sleeper.core.properties.table.TableProperty.TABLE_NAME;
@@ -442,6 +446,57 @@ class BulkImportJobDriverIT {
 
     @ParameterizedTest
     @MethodSource("getStreamOfBulkImportJobRunners")
+    void shouldImportToPartitionsHigherUpTheTree(BulkImportJobRunner runner) throws Exception {
+        // Given
+        tableProperties.setEnum(BULK_IMPORT_PARTITIONS_STRATEGY, BulkImportPartitionsStrategyType.LEVEL_BY_LEVEL);
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 2);
+        tablePropertiesStore.save(tableProperties);
+        List<Row> rows = getRows();
+        writeRowsToFile(rows, dataDir + "/import/a.parquet");
+        PartitionTree tree = partitionTreeFromSplitPoints(List.of(25, 50, 75));
+        update(stateStore()).initialise(tree);
+        List<String> rootChildIds = tree.getRootPartition().getChildPartitionIds();
+
+        // When
+        BulkImportJob job = jobForTable().id("my-job").files(List.of(dataDir + "/import/a.parquet")).build();
+        runJob(runner, job);
+
+        // Then
+        List<Row> leftPartition = sorted(rows.stream().filter(row -> ((int) row.get("key")) < 50).toList());
+        List<Row> rightPartition = sorted(rows.stream().filter(row -> ((int) row.get("key")) >= 50).toList());
+        assertThat(tree.getLeafPartitions()).hasSize(4);
+        assertThat(stateStore().getFileReferences())
+                .extracting(FileReference::getPartitionId, FileReference::getNumberOfRows, this::readRows)
+                .containsExactlyInAnyOrder(
+                        tuple(rootChildIds.get(0), 100L, leftPartition),
+                        tuple(rootChildIds.get(1), 100L, rightPartition));
+        assertThat(stateStore().getAllPartitions()).containsExactlyInAnyOrderElementsOf(tree.getAllPartitions());
+    }
+
+    @ParameterizedTest
+    @MethodSource("getStreamOfBulkImportJobRunners")
+    void shouldImportToRootPartitionWhenTargetIsOnePartition(BulkImportJobRunner runner) throws Exception {
+        // Given
+        tableProperties.setEnum(BULK_IMPORT_PARTITIONS_STRATEGY, BulkImportPartitionsStrategyType.LEVEL_BY_LEVEL);
+        tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 1);
+        tablePropertiesStore.save(tableProperties);
+        List<Row> rows = getRows();
+        writeRowsToFile(rows, dataDir + "/import/a.parquet");
+        PartitionTree tree = partitionTreeFromSplitPoints(List.of(25, 50, 75));
+        update(stateStore()).initialise(tree);
+
+        // When
+        BulkImportJob job = jobForTable().id("my-job").files(List.of(dataDir + "/import/a.parquet")).build();
+        runJob(runner, job);
+
+        // Then
+        assertThat(stateStore().getFileReferences())
+                .extracting(FileReference::getPartitionId, FileReference::getNumberOfRows, this::readRows)
+                .containsExactly(tuple(tree.getRootPartition().getId(), 200L, sorted(rows)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("getStreamOfBulkImportJobRunners")
     void shouldImportRowsWithByteOf128OrMoreInKeyToPartitionAboveSplitPoint(BulkImportJobRunner runner) throws Exception {
         // Given
         tableProperties.setSchema(getSchemaWithKeyType(new ByteArrayType()));
@@ -639,7 +694,8 @@ class BulkImportJobDriverIT {
         tracker.jobValidated(job.toIngestJob().acceptedEventBuilder(validationTime).jobRunId(jobRunId).build());
         TablePropertiesProvider tablePropertiesProvider = new TablePropertiesProvider(instanceProperties, tablePropertiesStore);
         BulkImportJobDriver<BulkImportSparkContext> driver = new BulkImportJobDriver<>(
-                BulkImportSparkContext.creator(instanceProperties), GenerateSketchesDriver::generatePartitionIdToSketches, runner.asImporter(),
+                BulkImportSparkContext.creator(instanceProperties), GenerateSketchesDriver::generatePartitionIdToSketches,
+                BulkImportPartitionsStrategies::forTable, runner.asImporter(),
                 tablePropertiesProvider, stateStoreProvider, tracker, sentCommits::add, startAndEndTime(), supplyNumberedIdsWithPrefix("P"));
         driver.run(job, jobRunId, taskId);
     }

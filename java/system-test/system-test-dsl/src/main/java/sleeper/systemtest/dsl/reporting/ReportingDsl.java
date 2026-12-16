@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.reporting;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.tracker.compaction.task.CompactionTaskStatus;
 import sleeper.systemtest.dsl.SystemTestContext;
 import sleeper.systemtest.dsl.SystemTestDrivers;
@@ -30,14 +32,17 @@ public class ReportingDsl {
         this.context = context;
     }
 
+    @Step("Load ingest job reports")
     public IngestJobsReportDsl ingestJobs() {
         return new IngestJobsReportDsl(ingestDriver().jobs(context.reporting()));
     }
 
+    @Step("Load compaction job reports")
     public CompactionJobsReportDsl compactionJobs() {
         return new CompactionJobsReportDsl(compactionDriver().jobs(context.reporting()));
     }
 
+    @Step("Load finished compaction tasks")
     public List<CompactionTaskStatus> finishedCompactionTasks() {
         return compactionDriver().tasks(context.reporting());
     }

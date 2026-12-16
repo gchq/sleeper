@@ -31,10 +31,7 @@ import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TablePropertiesProvider;
 import sleeper.core.statestore.StateStore;
 import sleeper.core.statestore.StateStoreProvider;
-import sleeper.core.statestore.exception.FileNotFoundException;
-import sleeper.core.statestore.exception.FileReferenceAssignedToJobException;
-import sleeper.core.statestore.exception.FileReferenceNotAssignedToJobException;
-import sleeper.core.statestore.exception.FileReferenceNotFoundException;
+import sleeper.core.statestore.exception.StateStoreValidationException;
 import sleeper.core.table.TableNotFoundException;
 import sleeper.core.tracker.compaction.job.CompactionJobTracker;
 import sleeper.core.tracker.compaction.task.CompactionTaskFinishedStatus;
@@ -176,7 +173,7 @@ public class CompactionTask {
                 waitForFiles.wait(message.getJob(), taskId, jobRunId);
             }
             return true;
-        } catch (FileReferenceNotFoundException | FileReferenceAssignedToJobException e) {
+        } catch (StateStoreValidationException e) {
             LOGGER.error("Found invalid job while waiting for input file assignment, deleting from queue", e);
             message.deleteFromQueue();
             return false;
@@ -233,7 +230,7 @@ public class CompactionTask {
             failureTracker.resetConsecutiveFailures();
             idleTimeTracker.setLastActiveTime(summary.getFinishTime());
         } catch (Exception e) {
-            if (e.getCause() instanceof FileNotFoundException || e.getCause() instanceof FileReferenceNotAssignedToJobException) {
+            if (e.getCause() instanceof StateStoreValidationException) {
                 LOGGER.error("Found invalid job while committing to state store, deleting from queue", e);
                 message.deleteFromQueue();
             } else {

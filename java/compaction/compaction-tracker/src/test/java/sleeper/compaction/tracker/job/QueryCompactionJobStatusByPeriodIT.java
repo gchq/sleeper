@@ -49,7 +49,7 @@ public class QueryCompactionJobStatusByPeriodIT extends DynamoDBCompactionJobTra
         // Then
         Instant epochStart = Instant.ofEpochMilli(0);
         Instant farFuture = epochStart.plus(Period.ofDays(999999999));
-        assertThat(tracker.getJobsInTimePeriod(tableId, epochStart, farFuture))
+        assertThat(tracker.streamJobsInTimePeriod(tableId, epochStart, farFuture))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(
                         compactionJobCreated(job1, ignoredUpdateTime()),
@@ -71,7 +71,7 @@ public class QueryCompactionJobStatusByPeriodIT extends DynamoDBCompactionJobTra
         // Then
         Instant periodStart = Instant.now().minus(Period.ofDays(2));
         Instant periodEnd = periodStart.plus(Period.ofDays(1));
-        assertThat(tracker.getJobsInTimePeriod(tableId, periodStart, periodEnd)).isEmpty();
+        assertThat(tracker.streamJobsInTimePeriod(tableId, periodStart, periodEnd)).isEmpty();
     }
 
     @Test
@@ -92,7 +92,7 @@ public class QueryCompactionJobStatusByPeriodIT extends DynamoDBCompactionJobTra
         // Then
         Instant epochStart = Instant.ofEpochMilli(0);
         Instant farFuture = epochStart.plus(Period.ofDays(999999999));
-        assertThat(tracker.getJobsInTimePeriod(tableId, epochStart, farFuture))
+        assertThat(tracker.streamJobsInTimePeriod(tableId, epochStart, farFuture))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(compactionJobCreated(job1, ignoredUpdateTime()));
     }
@@ -117,7 +117,7 @@ public class QueryCompactionJobStatusByPeriodIT extends DynamoDBCompactionJobTra
         tracker.jobCommitted(job.committedEventBuilder(defaultCommitTime()).taskId(DEFAULT_TASK_ID).jobRunId("test-run").build());
 
         // Then
-        assertThat(tracker.getJobsInTimePeriod(tableId, periodStart, periodEnd))
+        assertThat(tracker.streamJobsInTimePeriod(tableId, periodStart, periodEnd))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(finishedThenCommittedStatusWithDefaults(job));
     }
@@ -142,7 +142,7 @@ public class QueryCompactionJobStatusByPeriodIT extends DynamoDBCompactionJobTra
         Instant periodEnd = periodStart.plus(Period.ofDays(1));
 
         // Then
-        assertThat(tracker.getJobsInTimePeriod(tableId, periodStart, periodEnd))
+        assertThat(tracker.streamJobsInTimePeriod(tableId, periodStart, periodEnd))
                 .usingRecursiveFieldByFieldElementComparator(IGNORE_UPDATE_TIMES)
                 .containsExactly(finishedThenCommittedStatusWithDefaults(job));
     }
