@@ -26,6 +26,7 @@ import sleeper.compaction.core.job.dispatch.CompactionJobDispatchRequest;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.statestore.FileReference;
 import sleeper.core.util.PollWithRetries;
+import sleeper.systemtest.dsl.CompositeStep;
 import sleeper.systemtest.dsl.SystemTestContext;
 import sleeper.systemtest.dsl.SystemTestDrivers;
 import sleeper.systemtest.dsl.instance.SystemTestInstanceContext;
@@ -91,10 +92,11 @@ public class CompactionDsl {
         return this;
     }
 
-    @Step("Put tables online until {expectedJobs} compaction job(s) are created")
+    @CompositeStep
+    @Step("Put tables online until {expectedJobs} compaction job(s) are created, then take them offline")
     public CompactionDsl putCurrentTablesOnlineUntilJobsAreCreated(int expectedJobs) {
         putCurrentTablesOnlineWaitForJobCreation(expectedJobs);
-        instance.updateTableProperties(Map.of(TABLE_ONLINE, "false"));
+        takeTableOffline();
         return this;
     }
 
@@ -125,6 +127,7 @@ public class CompactionDsl {
         return this;
     }
 
+    @CompositeStep
     @Step("Split files into child partitions with {expectedJobs} compaction job(s)")
     public CompactionDsl splitFilesAndRunJobs(int expectedJobs) {
         forceCreateJobs(expectedJobs).waitForTasks(1).waitForJobsToFinishThenCommit(
@@ -160,7 +163,7 @@ public class CompactionDsl {
         return this;
     }
 
-    @Step("Wait for compaction jobs to finish")
+    @Step("Wait for compaction jobs to finish, with custom polling")
     public CompactionDsl waitForJobs(PollWithRetries poll) {
         waitForJobs.waitForJobs(lastJobIds, poll);
         return this;
@@ -179,7 +182,7 @@ public class CompactionDsl {
         return this;
     }
 
-    @Step("Wait for compaction jobs to commit")
+    @Step("Wait for compaction jobs to commit, with custom polling")
     public CompactionDsl waitForJobsToCommit(PollWithRetries poll) {
         waitForJobs.waitForJobsToCommit(lastJobIds, poll);
         return this;
@@ -261,5 +264,10 @@ public class CompactionDsl {
 
     private List<FileReference> loadFileReferences() {
         return instance.getStateStore().getFileReferences();
+    }
+
+    @Step("Take table offline")
+    private void takeTableOffline() {
+        instance.updateTableProperties(Map.of(TABLE_ONLINE, "false"));
     }
 }

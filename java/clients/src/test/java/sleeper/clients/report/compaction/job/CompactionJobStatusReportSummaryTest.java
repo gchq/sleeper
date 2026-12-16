@@ -32,7 +32,7 @@ public class CompactionJobStatusReportSummaryTest extends CompactionJobStatusRep
     @Test
     void shouldSummariseMixedJobs() {
         // When
-        CompactionJobStatusReportSummary summary = CompactionJobStatusReportSummary.from(mixedJobStatuses());
+        CompactionJobStatusReportSummary summary = summarise(mixedJobStatuses());
 
         // Then
         assertThat(summary.getTotalJobs()).isEqualTo(6);
@@ -52,7 +52,7 @@ public class CompactionJobStatusReportSummaryTest extends CompactionJobStatusRep
     @Test
     void shouldSumRunsRatherThanCountJobsWhenJobHasMultipleUnfinishedRuns() {
         // When
-        CompactionJobStatusReportSummary summary = CompactionJobStatusReportSummary.from(jobsWithMultipleUnfinishedRuns());
+        CompactionJobStatusReportSummary summary = summarise(jobsWithMultipleUnfinishedRuns());
 
         // Then
         assertThat(summary.getJobsInUnfinishedRun()).isEqualTo(3);
@@ -63,7 +63,7 @@ public class CompactionJobStatusReportSummaryTest extends CompactionJobStatusRep
     @Test
     void shouldSummariseJobsWithMultipleRuns() {
         // When
-        CompactionJobStatusReportSummary summary = CompactionJobStatusReportSummary.from(jobsWithMultipleRuns());
+        CompactionJobStatusReportSummary summary = summarise(jobsWithMultipleRuns());
 
         // Then
         assertThat(summary.getTotalJobs()).isEqualTo(3);
@@ -82,7 +82,7 @@ public class CompactionJobStatusReportSummaryTest extends CompactionJobStatusRep
     @Test
     void shouldSummariseNoJobs() {
         // When
-        CompactionJobStatusReportSummary summary = CompactionJobStatusReportSummary.from(Collections.emptyList());
+        CompactionJobStatusReportSummary summary = summarise(Collections.emptyList());
 
         // Then
         assertThat(summary.getTotalJobs()).isZero();
@@ -107,12 +107,18 @@ public class CompactionJobStatusReportSummaryTest extends CompactionJobStatusRep
         Collections.reverse(reversed);
 
         // When
-        CompactionJobStatusReportSummary inOrder = CompactionJobStatusReportSummary.from(jobs);
-        CompactionJobStatusReportSummary inReverse = CompactionJobStatusReportSummary.from(reversed);
+        CompactionJobStatusReportSummary inOrder = summarise(jobs);
+        CompactionJobStatusReportSummary inReverse = summarise(reversed);
 
         // Then floating point values are compared with a tolerance, as summing rates can differ slightly by order
         assertThat(inReverse).usingRecursiveComparison()
                 .withComparatorForType(new DoubleComparator(1e-9), Double.class)
                 .isEqualTo(inOrder);
+    }
+
+    private static CompactionJobStatusReportSummary summarise(List<CompactionJobStatus> jobs) {
+        CompactionJobStatusReportSummary.Builder builder = CompactionJobStatusReportSummary.builder();
+        jobs.forEach(builder::addJob);
+        return builder.build();
     }
 }

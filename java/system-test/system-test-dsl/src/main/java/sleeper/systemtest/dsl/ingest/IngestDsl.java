@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.ingest;
 
+import io.qameta.allure.Step;
+
 import sleeper.systemtest.dsl.SystemTestContext;
 import sleeper.systemtest.dsl.SystemTestDrivers;
 import sleeper.systemtest.dsl.instance.SystemTestInstanceContext;
@@ -39,6 +41,7 @@ public class IngestDsl {
         this.adminDrivers = context.instance().adminRoleDrivers();
     }
 
+    @Step("Set ingest type to {type.fileWriterType} writes backed by {type.rowBatchType}")
     public IngestDsl setType(IngestTypeDsl type) {
         type.applyTo(instance());
         return this;

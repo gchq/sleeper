@@ -22,6 +22,7 @@ import sleeper.core.tracker.ingest.job.query.IngestJobStatus;
 import sleeper.core.util.cli.CommandOption;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * A query to generate a report on all jobs held in a job tracker.
@@ -42,8 +43,8 @@ public class AllJobsQuery implements JobQuery {
     }
 
     @Override
-    public List<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId) {
-        return tracker.getAllJobs(tableId);
+    public Stream<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId) {
+        return tracker.streamAllJobs(tableId);
     }
 
     @Override

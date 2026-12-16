@@ -96,7 +96,7 @@ public class CompactionJobDispatcherTest {
 
         // Then
         assertThat(compactionQueue).containsExactly(job1, job2);
-        assertThat(tracker.getAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
+        assertThat(tracker.streamAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
                 compactionJobCreated(job1, Instant.parse("2024-11-15T10:30:10Z")),
                 compactionJobCreated(job2, Instant.parse("2024-11-15T10:30:11Z")));
         assertThatNoBatchesAreRequeued();
@@ -125,7 +125,7 @@ public class CompactionJobDispatcherTest {
 
         // Then
         assertThat(compactionQueue).isEmpty();
-        assertThat(tracker.getAllJobs(tableProperties.get(TABLE_ID))).isEmpty();
+        assertThat(tracker.streamAllJobs(tableProperties.get(TABLE_ID))).isEmpty();
         assertThatBatchIsPendingResendWithDelay(request, Duration.ofSeconds(12));
     }
 
@@ -152,7 +152,7 @@ public class CompactionJobDispatcherTest {
 
         // Then
         assertThat(compactionQueue).isEmpty();
-        assertThat(tracker.getAllJobs(tableProperties.get(TABLE_ID))).isEmpty();
+        assertThat(tracker.streamAllJobs(tableProperties.get(TABLE_ID))).isEmpty();
         assertThatBatchIsPendingResendWithDelay(request, Duration.ofSeconds(12));
     }
 
@@ -181,7 +181,7 @@ public class CompactionJobDispatcherTest {
 
         // Then
         assertThat(compactionQueue).isEmpty();
-        assertThat(tracker.getAllJobs(tableProperties.get(TABLE_ID))).isEmpty();
+        assertThat(tracker.streamAllJobs(tableProperties.get(TABLE_ID))).isEmpty();
         assertThatBatchIsSentToDeadLetterQueue(request);
     }
 
@@ -207,7 +207,7 @@ public class CompactionJobDispatcherTest {
 
         // Then
         assertThat(compactionQueue).isEmpty();
-        assertThat(tracker.getAllJobs(tableProperties.get(TABLE_ID))).isEmpty();
+        assertThat(tracker.streamAllJobs(tableProperties.get(TABLE_ID))).isEmpty();
         assertThatBatchIsSentToDeadLetterQueue(request);
     }
 
@@ -232,7 +232,7 @@ public class CompactionJobDispatcherTest {
 
         // Then
         assertThat(compactionQueue).isEmpty();
-        assertThat(tracker.getAllJobs(tableProperties.get(TABLE_ID))).isEmpty();
+        assertThat(tracker.streamAllJobs(tableProperties.get(TABLE_ID))).isEmpty();
         assertThatBatchIsSentToDeadLetterQueue(request);
     }
 
@@ -261,7 +261,7 @@ public class CompactionJobDispatcherTest {
         assertThatThrownBy(() -> dispatchWithNoRetry(request))
                 .isSameAs(sendFailure);
         assertThat(compactionQueue).containsExactly(job1);
-        assertThat(tracker.getAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
+        assertThat(tracker.streamAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
                 compactionJobCreated(job1, Instant.parse("2024-11-15T10:30:10Z")));
         assertThat(delayedPendingQueue).isEmpty();
         assertThat(pendingDeadLetterQueue).isEmpty();

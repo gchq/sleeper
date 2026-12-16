@@ -163,7 +163,7 @@ public class RequeueCompactionJobsFromStateStoreTest {
 
         // Then
         CompactionJob expectedJob = jobFactory.createCompactionJob("job-1", List.of(file), "L");
-        assertThat(tracker.getAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
+        assertThat(tracker.streamAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
                 compactionJobCreated(expectedJob, Instant.parse("2026-11-20T10:00:00Z")));
     }
 
