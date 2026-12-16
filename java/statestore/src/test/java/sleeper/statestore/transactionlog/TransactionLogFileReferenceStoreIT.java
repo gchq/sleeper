@@ -327,7 +327,7 @@ public class TransactionLogFileReferenceStoreIT extends TransactionLogStateStore
         }
 
         @Test
-        void shouldOnlyPerformOneLevelOfSplits() {
+        void shouldSplitStraightToLeafPartitions() {
             // Given
             splitPartition("root", "L", "R", 5L);
             splitPartition("L", "LL", "LR", 2L);
@@ -340,8 +340,10 @@ public class TransactionLogFileReferenceStoreIT extends TransactionLogStateStore
 
             // Then
             List<FileReference> expectedReferences = List.of(
-                    splitFile(file, "L"),
-                    splitFile(file, "R"));
+                    splitFile(splitFile(file, "L"), "LL"),
+                    splitFile(splitFile(file, "L"), "LR"),
+                    splitFile(splitFile(file, "R"), "RL"),
+                    splitFile(splitFile(file, "R"), "RR"));
             assertThat(store.getFileReferences())
                     .containsExactlyInAnyOrderElementsOf(expectedReferences);
             assertThat(store.getAllFilesWithMaxUnreferenced(100))
