@@ -79,6 +79,7 @@ import java.util.concurrent.Executors;
 import static java.nio.file.Files.createTempDirectory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assumptions.assumeThatCode;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.ACCOUNT;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.CONFIG_BUCKET;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.DATA_BUCKET;
@@ -216,6 +217,10 @@ public class SleeperClientIT extends LocalAwsTestBase {
 
         @BeforeEach
         void setUp() throws Exception {
+            // The native library is only built with the Rust code, so skip these tests in a build without it
+            assumeThatCode(() -> FFIContext.getFFIContext(DataFusionQueryFunctions.class).close())
+                    .as("DataFusion native library can be loaded")
+                    .doesNotThrowAnyException();
             createBucket(instanceProperties.get(DATA_BUCKET));
             createBucket(instanceProperties.get(QUERY_RESULTS_BUCKET));
             TableProperties tableProperties = createTestTableProperties(instanceProperties, tableSchema);

@@ -61,6 +61,7 @@ chunks:
     workflow: chunk-rust.yaml
     modules:
       - query/query-datafusion
+      - query/query-lambda
       - compaction/compaction-datafusion
       - analytics-integration/athena
       - analytics-integration/spark
@@ -86,5 +87,4 @@ chunks:
     modules:
       - query/query-core
       - query/query-runner
-      - query/query-lambda
       - analytics-integration/trino

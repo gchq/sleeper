@@ -15,6 +15,7 @@ on:
       - 'java/analytics-integration/pom.xml'
       - 'java/common/pom.xml'
       - 'java/query/query-datafusion/**'
+      - 'java/query/query-lambda/**'
       - 'java/compaction/compaction-datafusion/**'
       - 'java/analytics-integration/athena/**'
       - 'java/analytics-integration/spark/**'
