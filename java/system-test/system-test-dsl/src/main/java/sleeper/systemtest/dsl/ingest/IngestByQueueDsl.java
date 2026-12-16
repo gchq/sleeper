@@ -83,10 +83,12 @@ public class IngestByQueueDsl {
         waitForJobs.waitForJobs(sentJobs.getJobIds(), pollWithRetries);
     }
 
+    @Step("Get status of all ingest jobs")
     public WaitForJobsStatus getAllJobsStatus() {
         return waitForJobs.getAllJobsStatus();
     }
 
+    @Step("Get state store committer queue message counts")
     private List<String> sourceFiles(String... files) {
         return sourceFiles.lastFolderWrittenTo().getIngestJobFilesInBucket(Stream.of(files));
     }
