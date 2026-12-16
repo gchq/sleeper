@@ -20,8 +20,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import sleeper.core.partition.Partition;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.partition.PartitionsBuilder;
+import sleeper.core.partition.PartitionsFromSplitPoints;
+import sleeper.core.range.Range;
 import sleeper.core.range.Range.RangeFactory;
 import sleeper.core.range.Region;
 import sleeper.core.schema.Field;
@@ -30,10 +33,14 @@ import sleeper.core.schema.type.ByteArrayType;
 import sleeper.core.schema.type.IntType;
 import sleeper.core.schema.type.LongType;
 import sleeper.core.schema.type.StringType;
-import sleeper.core.statestore.StateStoreException;
+import sleeper.core.statestore.exception.InitialiseWithFilesPresentException;
+import sleeper.core.statestore.exception.StateStoreValidationException;
 import sleeper.core.statestore.transactionlog.transaction.impl.ExtendPartitionTreeTransaction;
+import sleeper.core.statestore.transactionlog.transaction.impl.SplitPartitionTransaction;
 
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -222,7 +229,7 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
 
             // When / Then
             assertThatThrownBy(() -> update(store).initialise(partitionsAfter.buildList()))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(InitialiseWithFilesPresentException.class);
             assertThat(store.getAllPartitions())
                     .containsExactlyInAnyOrderElementsOf(partitionsBefore.buildList());
         }
@@ -249,8 +256,7 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
                     tree.getPartition("rightChild"));
 
             // Then
-            assertThat(store.getAllPartitions())
-                    .containsExactlyInAnyOrderElementsOf(tree.getAllPartitions());
+            assertThat(new PartitionTree(store.getAllPartitions())).isEqualTo(tree);
         }
 
         @Test
@@ -295,7 +301,7 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
                     tree.getPartition("root"),
                     tree.getPartition("leftChild"),
                     tree.getPartition("rightChild")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -314,7 +320,105 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
                     tree.getPartition("root"),
                     tree.getPartition("LL"),
                     tree.getPartition("LR")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
+        }
+
+        @Test
+        public void shouldSplitAPartitionWithChildrenInNonMatchingOrder() {
+            // Given
+            Schema schema = createSchemaWithKey("key", new LongType());
+            initialiseWithSchema(schema);
+            PartitionTree tree = new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 0L)
+                    .buildTree();
+
+            // When
+            update(store).atomicallyUpdatePartitionAndCreateNewOnes(
+                    tree.getPartition("root"),
+                    tree.getPartition("R"),
+                    tree.getPartition("L"));
+
+            // When / Then
+            assertThat(new PartitionTree(store.getAllPartitions())).isEqualTo(tree);
+        }
+
+        @Test
+        void shouldFailSplittingAPartitionWhenChildrenAreNotSpecifiedOnParentInOrderOfSplitPoint() {
+            // Given
+            Schema schema = createSchemaWithKey("key", new LongType());
+            initialiseWithSchema(schema);
+            PartitionTree tree = new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 0L)
+                    .buildTree();
+            Partition parent = tree.getPartition("root")
+                    .toBuilder().childPartitionIds(List.of("R", "L")).build();
+
+            // When / Then
+            assertThatThrownBy(() -> update(store).atomicallyUpdatePartitionAndCreateNewOnes(
+                    parent,
+                    tree.getPartition("L"),
+                    tree.getPartition("R")))
+                    .isInstanceOf(StateStoreValidationException.class);
+        }
+
+        @Test
+        void shouldFailSplittingAPartitionWhenTooFewChildrenAreSet() {
+            // Given
+            Schema schema = createSchemaWithKey("key", new LongType());
+            initialiseWithSchema(schema);
+            PartitionTree tree = new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 0L)
+                    .buildTree();
+            SplitPartitionTransaction transaction = new SplitPartitionTransaction(
+                    tree.getPartition("root"),
+                    List.of(tree.getPartition("L")));
+
+            // When / Then
+            assertThatThrownBy(() -> transaction.synchronousCommit(store))
+                    .isInstanceOf(StateStoreValidationException.class);
+        }
+
+        @Test
+        void shouldFailSplittingAPartitionWhenDimensionIsNotInSchema() {
+            // Given
+            Schema schema = createSchemaWithKey("key", new LongType());
+            initialiseWithSchema(schema);
+            PartitionTree tree = new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 0L)
+                    .buildTree();
+            Partition parent = tree.getPartition("root")
+                    .toBuilder().dimension(1).build();
+
+            // When / Then
+            assertThatThrownBy(() -> update(store).atomicallyUpdatePartitionAndCreateNewOnes(
+                    parent,
+                    tree.getPartition("L"),
+                    tree.getPartition("R")))
+                    .isInstanceOf(StateStoreValidationException.class);
+        }
+
+        @Test
+        void shouldFailSplittingAPartitionWhenChildPartitionsDoNotMeetAtSplitPoint() {
+            // Given
+            Schema schema = createSchemaWithKey("key", new LongType());
+            Field keyField = schema.getField("key").orElseThrow();
+            initialiseWithSchema(schema);
+            PartitionTree tree = new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 0L)
+                    .buildTree();
+            Partition parent = tree.getPartition("root");
+            Partition left = tree.getPartition("L");
+            Partition right = tree.getPartition("R")
+                    .toBuilder().region(new Region(new Range(keyField, 1L, null))).build();
+
+            // When / Then
+            assertThatThrownBy(() -> update(store).atomicallyUpdatePartitionAndCreateNewOnes(parent, left, right))
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -337,7 +441,7 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
                     parentTree.getPartition("root"),
                     childrenTree.getPartition("child1"),
                     childrenTree.getPartition("child2")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -356,7 +460,26 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
                     tree.getPartition("root"),
                     tree.getPartition("L"), // Not a leaf
                     tree.getPartition("R")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
+        }
+
+        @Test
+        void shouldFailSplittingAPartitionWhenParentPartitionIsMarkedAsALeaf() {
+            // Given
+            Schema schema = createSchemaWithKey("key", new LongType());
+            initialiseWithSchema(schema);
+            PartitionTree tree = new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 0L)
+                    .buildTree();
+            Partition parent = tree.getPartition("root").toBuilder().leafPartition(true).build();
+
+            // When / Then
+            assertThatThrownBy(() -> update(store).atomicallyUpdatePartitionAndCreateNewOnes(
+                    parent,
+                    tree.getPartition("L"),
+                    tree.getPartition("R")))
+                    .isInstanceOf(StateStoreValidationException.class);
         }
     }
 
@@ -414,6 +537,26 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
         }
 
         @Test
+        void shouldExtendFromRootTo100_000Leaves() {
+            // Given
+            List<Partition> partitions = new PartitionsFromSplitPoints(tableProperties.getSchema(),
+                    IntStream.range(0, 100_000)
+                            .boxed().collect(Collectors.<Object>toList()))
+                    .construct();
+            PartitionTree tree = new PartitionTree(partitions);
+            initialiseWithPartitions(new PartitionsBuilder(tableProperties).singlePartition(tree.getRootPartition().getId()));
+            ExtendPartitionTreeTransaction transaction = new ExtendPartitionTreeTransaction(
+                    List.of(tree.getRootPartition()),
+                    tree.descendentsOf(tree.getRootPartition()).toList());
+
+            // When
+            transaction.synchronousCommit(store);
+
+            // Then
+            assertThat(new PartitionTree(store.getAllPartitions())).isEqualTo(tree);
+        }
+
+        @Test
         void shouldFailToUpdatePartitionWhichDoesNotExist() {
             // Given
             initialiseWithPartitions(new PartitionsBuilder(tableProperties).singlePartition("root"));
@@ -427,7 +570,7 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Attempted to update a partition which does not exist: new");
         }
 
@@ -447,7 +590,7 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Attempted to update a partition which has already been split: root");
         }
 
@@ -468,7 +611,7 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Attempted to add a partition which already exists: B");
         }
 
@@ -482,7 +625,7 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Attempted to update a partition without splitting it: root");
         }
 
@@ -498,7 +641,7 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Update results in invalid partition tree")
                     .cause().isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("There should be exactly one root partition, found 2");
@@ -519,7 +662,7 @@ public class TransactionLogPartitionStoreIT extends TransactionLogStateStoreOneT
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Update results in invalid partition tree")
                     .cause().isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Child partitions do not meet at a split point on dimension 0 set in parent partition root");

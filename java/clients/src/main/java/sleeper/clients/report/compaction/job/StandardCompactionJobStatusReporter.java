@@ -19,7 +19,8 @@ package sleeper.clients.report.compaction.job;
 import sleeper.clients.report.job.AverageRowRateReport;
 import sleeper.clients.report.job.StandardJobRunReporter;
 import sleeper.clients.report.job.query.JobQueryType;
-import sleeper.clients.util.tablewriter.AutoSizeTableWriter;
+import sleeper.clients.util.tablewriter.ReportTableRowWriter;
+import sleeper.clients.util.tablewriter.StreamingTableWriter;
 import sleeper.clients.util.tablewriter.TableField;
 import sleeper.clients.util.tablewriter.TableFieldDefinition;
 import sleeper.clients.util.tablewriter.TableRow;
@@ -33,6 +34,7 @@ import sleeper.core.util.DurationStatistics;
 
 import java.io.PrintStream;
 import java.time.Duration;
+import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -46,6 +48,13 @@ import static sleeper.clients.report.job.StandardJobRunReporter.printUpdateType;
  */
 public class StandardCompactionJobStatusReporter implements CompactionJobStatusReporter {
 
+    private static final int STATE_WIDTH = 11;
+    private static final int TIMESTAMP_WIDTH = 24;
+    private static final int ID_WIDTH = 36;
+    private static final int DURATION_WIDTH = 15;
+    private static final int ROW_COUNT_WIDTH = 13;
+    private static final int FAILURE_REASONS_WIDTH = 30;
+
     private final TableField stateField;
     private final TableField createTimeField;
     private final TableField jobIdField;
@@ -55,6 +64,7 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
     private final TableField commitTimeField;
     private final List<TableFieldDefinition> finishedFields;
     private final TableWriterFactory tableFactory;
+    private final TableWidthMode tableWidthMode;
     private final PrintStream out;
 
     public StandardCompactionJobStatusReporter() {
@@ -62,7 +72,12 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
     }
 
     public StandardCompactionJobStatusReporter(PrintStream out) {
+        this(out, TableWidthMode.AUTO);
+    }
+
+    public StandardCompactionJobStatusReporter(PrintStream out, TableWidthMode tableWidthMode) {
         this.out = out;
+        this.tableWidthMode = tableWidthMode;
         TableFieldDefinition commitTimeFieldDef = TableFieldDefinition.field("COMMIT_TIME");
         TableWriterFactory.Builder tableFactoryBuilder = TableWriterFactory.builder();
         stateField = tableFactoryBuilder.addField("STATE");
@@ -81,23 +96,21 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
 
     @Override
     public void report(Stream<CompactionJobStatus> jobStatuses, JobQueryType queryType) {
-        List<CompactionJobStatus> jobStatusList = jobStatuses.toList();
         out.println();
         out.println("Compaction Job Status Report");
         out.println("----------------------------");
         if (queryType == JobQueryType.DETAILED) {
-            printDetailedSummary(jobStatusList);
+            printDetailedSummary(jobStatuses);
             return;
         }
         out.println();
         CompactionJobStatusReportSummary.Builder summaryBuilder = CompactionJobStatusReportSummary.builder();
-        tableFactory.autoSizeTableBuilder()
-                .showFields(queryType != JobQueryType.UNFINISHED, finishedFields)
-                .itemsAndSplittingWriter(jobStatusList, (job, table) -> {
-                    summaryBuilder.addJob(job);
-                    writeJob(job, table);
-                })
-                .build().write(out);
+        boolean showFinishedFields = queryType != JobQueryType.UNFINISHED;
+        if (tableWidthMode == TableWidthMode.FIXED) {
+            writeFixedWidthTable(jobStatuses, showFinishedFields, summaryBuilder);
+        } else {
+            writeAutoSizeTable(jobStatuses.toList(), showFinishedFields, summaryBuilder);
+        }
         CompactionJobStatusReportSummary summary = summaryBuilder.build();
         out.println();
         printSummary(summary, queryType);
@@ -106,6 +119,41 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
             out.println();
             out.println("For more information concerning any failure reasons, please use the detailed query type.");
             out.println("To see compaction jobs assigned to files in the state store, please use the file status report.");
+        }
+    }
+
+    private void writeAutoSizeTable(
+            List<CompactionJobStatus> jobs, boolean showFinishedFields, CompactionJobStatusReportSummary.Builder summaryBuilder) {
+        tableFactory.autoSizeTableBuilder()
+                .showFields(showFinishedFields, finishedFields)
+                .itemsAndSplittingWriter(jobs, (job, table) -> {
+                    summaryBuilder.addJob(job);
+                    writeJob(job, table);
+                })
+                .build().write(out);
+    }
+
+    private void writeFixedWidthTable(
+            Stream<CompactionJobStatus> jobs, boolean showFinishedFields, CompactionJobStatusReportSummary.Builder summaryBuilder) {
+        try (StreamingTableWriter table = tableFactory.streamingTableBuilder()
+                .showFields(showFinishedFields, finishedFields)
+                .fieldWidth(stateField, STATE_WIDTH)
+                .fieldWidth(createTimeField, TIMESTAMP_WIDTH)
+                .fieldWidth(jobIdField, ID_WIDTH)
+                .fieldWidth(partitionIdField, ID_WIDTH)
+                .fieldWidth(StandardJobRunReporter.TASK_ID, ID_WIDTH)
+                .fieldWidth(StandardJobRunReporter.START_TIME, TIMESTAMP_WIDTH)
+                .fieldWidth(StandardJobRunReporter.FINISH_TIME, TIMESTAMP_WIDTH)
+                .fieldWidth(commitTimeField, TIMESTAMP_WIDTH)
+                .fieldWidth(StandardJobRunReporter.DURATION, DURATION_WIDTH)
+                .fieldWidth(StandardJobRunReporter.ROWS_READ, ROW_COUNT_WIDTH)
+                .fieldWidth(StandardJobRunReporter.ROWS_WRITTEN, ROW_COUNT_WIDTH)
+                .fieldWidth(StandardJobRunReporter.FAILURE_REASONS, FAILURE_REASONS_WIDTH)
+                .build(out)) {
+            jobs.forEach(job -> {
+                summaryBuilder.addJob(job);
+                writeJob(job, table);
+            });
         }
     }
 
@@ -125,12 +173,13 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
         printRateAndDelayStatistics(summary);
     }
 
-    private void printDetailedSummary(List<CompactionJobStatus> jobStatusList) {
-        if (jobStatusList.isEmpty()) {
+    private void printDetailedSummary(Stream<CompactionJobStatus> jobStatuses) {
+        Iterator<CompactionJobStatus> iterator = jobStatuses.iterator();
+        if (!iterator.hasNext()) {
             out.printf("No job found with provided jobId%n");
             out.printf("--------------------------%n");
         } else {
-            jobStatusList.forEach(this::printSingleJobSummary);
+            iterator.forEachRemaining(this::printSingleJobSummary);
         }
     }
 
@@ -195,7 +244,7 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
                 .orElse("no jobs committed"));
     }
 
-    private void writeJob(CompactionJobStatus job, AutoSizeTableWriter.Builder table) {
+    private void writeJob(CompactionJobStatus job, ReportTableRowWriter table) {
         if (job.getRunsLatestFirst().isEmpty()) {
             table.row(row -> {
                 row.value(stateField, job.getFurthestStatusType());
@@ -209,7 +258,7 @@ public class StandardCompactionJobStatusReporter implements CompactionJobStatusR
                         .map(CompactionJobCommittedStatus::getCommitTime)
                         .orElse(null));
                 runReporter.writeRunFields(run, row);
-                row.value(StandardJobRunReporter.FAILURE_REASONS, run.getFailureReasonsDisplay(30));
+                row.value(StandardJobRunReporter.FAILURE_REASONS, run.getFailureReasonsDisplay(FAILURE_REASONS_WIDTH));
             }));
         }
     }
