@@ -374,14 +374,12 @@ public class CreateCompactionJobsTest {
             // Then the big file is split to the leaves and the small file stays on the root. Neither partition has
             // a full batch of 2 files, so no jobs are created.
             assertThat(jobs).isEmpty();
-            assertThat(stateStore.getFileReferences())
-                    .extracting(FileReference::getFilename, FileReference::getPartitionId, FileReference::getNumberOfRows)
-                    .containsExactlyInAnyOrder(
-                            tuple("small", "root", 100L),
-                            tuple("big", "LL", 1000L),
-                            tuple("big", "LR", 1000L),
-                            tuple("big", "RL", 1000L),
-                            tuple("big", "RR", 1000L));
+            assertThat(stateStore.getFileReferences()).containsExactlyInAnyOrder(
+                    smallFile,
+                    splitFileToLeaf(bigFile, "LL", 1000L),
+                    splitFileToLeaf(bigFile, "LR", 1000L),
+                    splitFileToLeaf(bigFile, "RL", 1000L),
+                    splitFileToLeaf(bigFile, "RR", 1000L));
         }
 
         @Test
@@ -397,12 +395,20 @@ public class CreateCompactionJobsTest {
             createJobsWithStrategy(fixJobIds("job-1", "job-2", "job-3", "job-4"));
 
             // Then the files are split to the leaves, and a job is created on each leaf
-            assertThat(jobs).extracting(CompactionJob::getPartitionId, CompactionJob::getInputFiles)
-                    .containsExactlyInAnyOrder(
-                            tuple("LL", List.of("file1", "file2")),
-                            tuple("LR", List.of("file1", "file2")),
-                            tuple("RL", List.of("file1", "file2")),
-                            tuple("RR", List.of("file1", "file2")));
+            assertThat(jobs).containsExactly(
+                    compactionFactory().createCompactionJobWithFilenames("job-1", List.of("file1", "file2"), "LL"),
+                    compactionFactory().createCompactionJobWithFilenames("job-2", List.of("file1", "file2"), "LR"),
+                    compactionFactory().createCompactionJobWithFilenames("job-3", List.of("file1", "file2"), "RL"),
+                    compactionFactory().createCompactionJobWithFilenames("job-4", List.of("file1", "file2"), "RR"));
+            assertThat(stateStore.getFileReferences()).containsExactlyInAnyOrder(
+                    withJobId("job-1", splitFileToLeaf(file1, "LL", 25L)),
+                    withJobId("job-1", splitFileToLeaf(file2, "LL", 25L)),
+                    withJobId("job-2", splitFileToLeaf(file1, "LR", 25L)),
+                    withJobId("job-2", splitFileToLeaf(file2, "LR", 25L)),
+                    withJobId("job-3", splitFileToLeaf(file1, "RL", 25L)),
+                    withJobId("job-3", splitFileToLeaf(file2, "RL", 25L)),
+                    withJobId("job-4", splitFileToLeaf(file1, "RR", 25L)),
+                    withJobId("job-4", splitFileToLeaf(file2, "RR", 25L)));
         }
 
         @Test
@@ -410,18 +416,23 @@ public class CreateCompactionJobsTest {
             // Given
             tableProperties.setNumber(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS, 1000);
             tableProperties.set(COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES, NEVER_TOO_OLD);
-            update(stateStore).addFile(fileFactory().rootFile("file1", 100L));
+            FileReference file = fileFactory().rootFile("file1", 100L);
+            update(stateStore).addFile(file);
 
             // When
             createJobWithForceAllFiles(fixJobIds("job-1", "job-2", "job-3", "job-4"));
 
             // Then the minimum rows is ignored, and the file is split to the leaves and compacted there
-            assertThat(jobs).extracting(CompactionJob::getPartitionId, CompactionJob::getInputFiles)
-                    .containsExactlyInAnyOrder(
-                            tuple("LL", List.of("file1")),
-                            tuple("LR", List.of("file1")),
-                            tuple("RL", List.of("file1")),
-                            tuple("RR", List.of("file1")));
+            assertThat(jobs).containsExactly(
+                    compactionFactory().createCompactionJobWithFilenames("job-1", List.of("file1"), "LL"),
+                    compactionFactory().createCompactionJobWithFilenames("job-2", List.of("file1"), "LR"),
+                    compactionFactory().createCompactionJobWithFilenames("job-3", List.of("file1"), "RL"),
+                    compactionFactory().createCompactionJobWithFilenames("job-4", List.of("file1"), "RR"));
+            assertThat(stateStore.getFileReferences()).containsExactlyInAnyOrder(
+                    withJobId("job-1", splitFileToLeaf(file, "LL", 25L)),
+                    withJobId("job-2", splitFileToLeaf(file, "LR", 25L)),
+                    withJobId("job-3", splitFileToLeaf(file, "RL", 25L)),
+                    withJobId("job-4", splitFileToLeaf(file, "RR", 25L)));
         }
     }
 

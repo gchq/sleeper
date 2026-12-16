@@ -24,7 +24,6 @@ import sleeper.compaction.core.job.creation.strategy.impl.BasicCompactionStrateg
 import sleeper.core.partition.PartitionsBuilder;
 import sleeper.core.row.testutils.SortedRowsCheck;
 import sleeper.core.statestore.AllReferencesToAllFiles;
-import sleeper.core.statestore.FileReference;
 import sleeper.systemtest.dsl.SleeperDsl;
 import sleeper.systemtest.dsl.testutil.InMemoryDslTest;
 
@@ -33,7 +32,6 @@ import java.util.Map;
 import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 import static sleeper.core.properties.model.IngestFileWritingStrategy.ONE_FILE_PER_LEAF;
 import static sleeper.core.properties.model.IngestFileWritingStrategy.ONE_REFERENCE_PER_LEAF;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_FILES_BATCH_SIZE;
@@ -135,9 +133,7 @@ public class CompactionTest {
 
         // Then one compaction job ran on the root partition, instead of one on each of the 4 leaves
         AllReferencesToAllFiles files = sleeper.tableFiles().all();
-        assertThat(files.streamFileReferences())
-                .extracting(FileReference::getPartitionId, FileReference::getNumberOfRows)
-                .containsExactly(tuple("root", 100L));
+        Approvals.verify(printFiles(sleeper.partitioning().tree(), files));
         // And all data is preserved
         assertThat(sleeper.directQuery().allRowsInTable())
                 .containsExactlyInAnyOrderElementsOf(sleeper.generateNumberedRows().iterableOverRange(0, 100));
