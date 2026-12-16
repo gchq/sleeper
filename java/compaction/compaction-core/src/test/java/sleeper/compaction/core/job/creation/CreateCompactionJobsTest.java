@@ -15,6 +15,7 @@
  */
 package sleeper.compaction.core.job.creation;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.DATA_BUCKET;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_FILES_BATCH_SIZE;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_JOB_CREATION_LIMIT;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_JOB_ID_ASSIGNMENT_COMMIT_ASYNC;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_JOB_SEND_BATCH_SIZE;
@@ -289,6 +292,111 @@ public class CreateCompactionJobsTest {
                     // We still assert on the input files and partition ID.
                     .usingRecursiveFieldByFieldElementComparatorIgnoringFields("jobId", "outputFile")
                     .isSubsetOf(job1, job2);
+        }
+    }
+
+    @Nested
+    @DisplayName("Compact small files on non-leaf partitions")
+    class CompactOnNonLeafPartitions {
+        // The files in these tests were last updated in 2023, so a maximum age of 0 makes them old, and the largest
+        // maximum age keeps them new
+        private static final String NEVER_TOO_OLD = "" + Integer.MAX_VALUE;
+
+        @BeforeEach
+        void setUp() {
+            tableProperties.set(COMPACTION_STRATEGY_CLASS, BasicCompactionStrategy.class.getName());
+            tableProperties.set(COMPACTION_FILES_BATCH_SIZE, "2");
+            update(stateStore).initialise(new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", "ddd")
+                    .splitToNewChildren("L", "LL", "LR", "aaa")
+                    .splitToNewChildren("R", "RL", "RR", "fff")
+                    .buildList());
+        }
+
+        @Test
+        void shouldCompactSmallFilesOnPartitionWhereTheyWereWritten() throws Exception {
+            // Given
+            tableProperties.setNumber(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS, 1000);
+            tableProperties.set(COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES, NEVER_TOO_OLD);
+            FileReference file1 = fileFactory().rootFile("file1", 100L);
+            FileReference file2 = fileFactory().rootFile("file2", 100L);
+            update(stateStore).addFiles(List.of(file1, file2));
+
+            // When
+            createJobsWithStrategy(fixJobIds("root-job"));
+
+            // Then one job is created on the root partition, instead of one on each of the 4 leaves
+            assertThat(jobs).containsExactly(
+                    compactionFactory().createCompactionJob("root-job", List.of(file1, file2), "root"));
+            assertThat(stateStore.getFileReferences()).containsExactlyInAnyOrder(
+                    withJobId("root-job", file1),
+                    withJobId("root-job", file2));
+        }
+
+        @Test
+        void shouldSplitBigFilesToLeavesAndLeaveSmallFilesOnPartition() throws Exception {
+            // Given
+            tableProperties.setNumber(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS, 1000);
+            tableProperties.set(COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES, NEVER_TOO_OLD);
+            FileReference smallFile = fileFactory().rootFile("small", 100L);
+            FileReference bigFile = fileFactory().rootFile("big", 4000L);
+            update(stateStore).addFiles(List.of(smallFile, bigFile));
+
+            // When
+            createJobsWithStrategy(fixJobIds("job-1"));
+
+            // Then the big file is split to the leaves and the small file stays on the root. Neither partition has
+            // a full batch of 2 files, so no jobs are created.
+            assertThat(jobs).isEmpty();
+            assertThat(stateStore.getFileReferences())
+                    .extracting(FileReference::getFilename, FileReference::getPartitionId, FileReference::getNumberOfRows)
+                    .containsExactlyInAnyOrder(
+                            tuple("small", "root", 100L),
+                            tuple("big", "LL", 1000L),
+                            tuple("big", "LR", 1000L),
+                            tuple("big", "RL", 1000L),
+                            tuple("big", "RR", 1000L));
+        }
+
+        @Test
+        void shouldSplitOldSmallFilesToLeaves() throws Exception {
+            // Given
+            tableProperties.setNumber(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS, 1000);
+            tableProperties.setNumber(COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES, 0);
+            FileReference file1 = fileFactory().rootFile("file1", 100L);
+            FileReference file2 = fileFactory().rootFile("file2", 100L);
+            update(stateStore).addFiles(List.of(file1, file2));
+
+            // When
+            createJobsWithStrategy(fixJobIds("job-1", "job-2", "job-3", "job-4"));
+
+            // Then the files are split to the leaves, and a job is created on each leaf
+            assertThat(jobs).extracting(CompactionJob::getPartitionId, CompactionJob::getInputFiles)
+                    .containsExactlyInAnyOrder(
+                            tuple("LL", List.of("file1", "file2")),
+                            tuple("LR", List.of("file1", "file2")),
+                            tuple("RL", List.of("file1", "file2")),
+                            tuple("RR", List.of("file1", "file2")));
+        }
+
+        @Test
+        void shouldSplitSmallFilesToLeavesWhenCompactingAllFiles() throws Exception {
+            // Given
+            tableProperties.setNumber(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS, 1000);
+            tableProperties.set(COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES, NEVER_TOO_OLD);
+            update(stateStore).addFile(fileFactory().rootFile("file1", 100L));
+
+            // When
+            createJobWithForceAllFiles(fixJobIds("job-1", "job-2", "job-3", "job-4"));
+
+            // Then the minimum rows is ignored, and the file is split to the leaves and compacted there
+            assertThat(jobs).extracting(CompactionJob::getPartitionId, CompactionJob::getInputFiles)
+                    .containsExactlyInAnyOrder(
+                            tuple("LL", List.of("file1")),
+                            tuple("LR", List.of("file1")),
+                            tuple("RL", List.of("file1")),
+                            tuple("RR", List.of("file1")));
         }
     }
 

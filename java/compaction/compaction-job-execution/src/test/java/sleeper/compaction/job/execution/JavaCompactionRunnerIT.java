@@ -36,6 +36,7 @@ import sleeper.core.schema.type.LongType;
 import sleeper.core.schema.type.MapType;
 import sleeper.core.schema.type.StringType;
 import sleeper.core.statestore.FileReference;
+import sleeper.core.statestore.SplitFileReferenceRequest;
 import sleeper.core.statestore.testutils.FixedStateStoreProvider;
 import sleeper.core.tracker.job.run.RowsProcessed;
 import sleeper.core.util.ObjectFactory;
@@ -114,6 +115,46 @@ class JavaCompactionRunnerIT extends CompactionRunnerTestBase {
                                 .rank(0.4, 80L).rank(0.5, 100L).rank(0.6, 120L)
                                 .rank(0.7, 140L).rank(0.8, 160L).rank(0.9, 180L))
                         .build());
+    }
+
+    @Test
+    void shouldOnlyOutputRowsInRegionWhenCompactingFilesOnPartitionThatIsNotALeaf() throws Exception {
+        // Given two files written to the root partition, covering keys 0 to 199
+        Schema schema = createSchemaWithTypesForKeyAndTwoValues(new LongType(), new LongType(), new LongType());
+        tableProperties.setSchema(schema);
+        PartitionsBuilder partitions = new PartitionsBuilder(schema).singlePartition("root");
+        update(stateStore).initialise(partitions.buildList());
+        List<Row> data1 = CompactionRunnerTestData.keyAndTwoValuesSortedEvenLongs();
+        List<Row> data2 = CompactionRunnerTestData.keyAndTwoValuesSortedOddLongs();
+        FileReference file1 = ingestRowsGetFile(data1);
+        FileReference file2 = ingestRowsGetFile(data2);
+        // And the root partition is split twice, so the files are referenced on a partition that is not a leaf
+        partitions = new PartitionsBuilder(schema)
+                .rootFirst("root")
+                .splitToNewChildren("root", "L", "R", 100L);
+        partitions.applySplit(stateStore, "root");
+        partitions.splitToNewChildren("L", "LL", "LR", 50L);
+        partitions.applySplit(stateStore, "L");
+        // And the files are split to the leaves below the left partition, so references are on L
+        update(stateStore).splitFileReferences(List.of(
+                SplitFileReferenceRequest.splitFileToChildPartitions(file1, "L", "R"),
+                SplitFileReferenceRequest.splitFileToChildPartitions(file2, "L", "R")));
+        List<FileReference> leftFiles = stateStore.getFileReferences().stream()
+                .filter(file -> file.getPartitionId().equals("L")).toList();
+        CompactionJob compactionJob = compactionFactory().createCompactionJob(leftFiles, "L");
+        assignJobIdToInputFiles(stateStore, compactionJob);
+
+        // When we compact on L, which has children LL and LR
+        runTask(compactionJob);
+
+        // Then the output only holds the rows in L, keys 0 to 99
+        List<Row> expected = CompactionRunnerTestData.combineSortedBySingleKey(data1, data2).stream()
+                .filter(row -> (long) row.get("key") < 100L)
+                .toList();
+        assertThat(stateStore.getPartition("L").isLeafPartition()).isFalse();
+        assertThat(getRowsProcessed(compactionJob)).isEqualTo(new RowsProcessed(100, 100));
+        assertThat(CompactionRunnerTestData.readDataFile(schema, compactionJob.getOutputFile()))
+                .isEqualTo(expected);
     }
 
     @Nested

@@ -24,6 +24,7 @@ import sleeper.compaction.core.job.creation.strategy.impl.BasicCompactionStrateg
 import sleeper.core.partition.PartitionsBuilder;
 import sleeper.core.row.testutils.SortedRowsCheck;
 import sleeper.core.statestore.AllReferencesToAllFiles;
+import sleeper.core.statestore.FileReference;
 import sleeper.systemtest.dsl.SleeperDsl;
 import sleeper.systemtest.dsl.testutil.InMemoryDslTest;
 
@@ -32,9 +33,12 @@ import java.util.Map;
 import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static sleeper.core.properties.model.IngestFileWritingStrategy.ONE_FILE_PER_LEAF;
 import static sleeper.core.properties.model.IngestFileWritingStrategy.ONE_REFERENCE_PER_LEAF;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_FILES_BATCH_SIZE;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_STRATEGY_CLASS;
 import static sleeper.core.properties.table.TableProperty.INGEST_FILE_WRITING_STRATEGY;
 import static sleeper.core.statestore.AllReferencesToAFileTestHelper.sumFileReferenceRowCounts;
@@ -102,4 +106,45 @@ public class CompactionTest {
                         .isEqualTo(SortedRowsCheck.sorted(sumFileReferenceRowCounts(file))));
     }
 
+
+    @Test
+    void shouldCompactSmallFilesOnPartitionThatIsNotALeaf(SleeperDsl sleeper) throws Exception {
+        // Given we have 4 leaf partitions, LL, LR, RL, RR
+        sleeper.setGeneratorOverrides(overrideField(
+                ROW_KEY_FIELD_NAME, numberStringAndZeroPadTo(2).then(addPrefix("row-"))));
+        sleeper.partitioning().setPartitions(new PartitionsBuilder(DEFAULT_SCHEMA)
+                .rootFirst("root")
+                .splitToNewChildren("root", "L", "R", "row-50")
+                .splitToNewChildren("L", "LL", "LR", "row-25")
+                .splitToNewChildren("R", "RL", "RR", "row-75")
+                .buildTree());
+        // And file references with fewer than 1000 rows are left on partitions that are not leaves
+        sleeper.updateTableProperties(Map.of(
+                COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS, "1000",
+                COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES, "" + Integer.MAX_VALUE));
+        // And we have two small files on the root partition, each covering all the leaves
+        sleeper.sourceFiles().inDataBucket().writeSketches()
+                .createWithNumberedRows("file1.parquet", LongStream.range(0, 100).filter(n -> n % 2 == 0))
+                .createWithNumberedRows("file2.parquet", LongStream.range(0, 100).filter(n -> n % 2 == 1));
+        sleeper.ingest().toStateStore()
+                .addFileOnPartition("file1.parquet", "root", 50)
+                .addFileOnPartition("file2.parquet", "root", 50);
+
+        // When compaction jobs are created and run
+        sleeper.compaction().createJobs(1).waitForTasks(1).waitForJobs();
+
+        // Then one compaction job ran on the root partition, instead of one on each of the 4 leaves
+        AllReferencesToAllFiles files = sleeper.tableFiles().all();
+        assertThat(files.streamFileReferences())
+                .extracting(FileReference::getPartitionId, FileReference::getNumberOfRows)
+                .containsExactly(tuple("root", 100L));
+        // And all data is preserved
+        assertThat(sleeper.directQuery().allRowsInTable())
+                .containsExactlyInAnyOrderElementsOf(sleeper.generateNumberedRows().iterableOverRange(0, 100));
+        // And the output file has sorted rows
+        assertThat(files.getFilesWithReferences())
+                .allSatisfy(file -> assertThat(
+                        SortedRowsCheck.check(DEFAULT_SCHEMA, sleeper.getRows(file)))
+                        .isEqualTo(SortedRowsCheck.sorted(sumFileReferenceRowCounts(file))));
+    }
 }

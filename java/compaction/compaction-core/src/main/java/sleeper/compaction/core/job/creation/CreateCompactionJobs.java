@@ -35,6 +35,7 @@ import sleeper.core.util.LoggedDuration;
 import sleeper.core.util.ObjectFactory;
 import sleeper.core.util.ObjectFactoryException;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,13 +49,17 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static sleeper.core.properties.table.TableProperty.COMPACTION_FILES_BATCH_SIZE;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_STRATEGY_CLASS;
 import static sleeper.core.properties.table.TableProperty.TABLE_NAME;
 
 /**
  * Creates compaction job definitions and posts them to an SQS queue. This is done as follows:
+ * <p>- Splits file references on partitions that are not leaves down to the leaf partitions, if they are big enough
+ * or old enough (see {@link SplitFileReferences}). Smaller references stay where they are, to be compacted there.
  * <p>- Queries the {@link StateStore} for file references which do not have a job ID.
- * <p>- Groups these by partition.
+ * <p>- Groups these by partition. This includes partitions that are not leaves, if they hold file references.
  * <p>- For each partition, uses the configurable {@link CompactionStrategy} to decide what compaction jobs to create.
  * <p>- These compaction jobs are then sent to SQS.
  */
@@ -92,7 +97,14 @@ public class CreateCompactionJobs {
         StateStore stateStore = stateStoreProvider.getStateStore(table);
         LOGGER.info("Performing pre-splits on files in table {}", table.getStatus());
         Instant preSplitStartTime = Instant.now();
-        SplitFileReferences.from(stateStore).split();
+        if (forceAllFiles) {
+            SplitFileReferences.from(stateStore).split();
+        } else {
+            SplitFileReferences.from(stateStore).split(
+                    table.getLong(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS),
+                    Duration.ofMinutes(table.getInt(COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES)),
+                    preSplitStartTime);
+        }
         LOGGER.info("Pre-split files in partitions, took {}", LoggedDuration.withShortOutput(preSplitStartTime, Instant.now()));
         Instant finishTime = createJobsForTable(table, stateStore, forceAllFiles);
         LOGGER.info("Overall, pre-splitting files and creating compaction jobs took {}", LoggedDuration.withShortOutput(preSplitStartTime, finishTime));

@@ -18,6 +18,8 @@ package sleeper.core.statestore;
 
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import sleeper.core.partition.PartitionsBuilder;
@@ -28,6 +30,7 @@ import sleeper.core.schema.type.LongType;
 import sleeper.core.statestore.testutils.InMemoryTransactionLogStateStore;
 import sleeper.core.statestore.testutils.InMemoryTransactionLogs;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -244,6 +247,143 @@ public class SplitFileReferencesTest {
                 .extracting(FileReference::getPartitionId, FileReference::getNumberOfRows)
                 .containsExactlyInAnyOrder(
                         tuple("LL", 0L), tuple("LR", 0L), tuple("RL", 0L), tuple("RR", 0L));
+    }
+
+    @Nested
+    @DisplayName("Leave small file references on non-leaf partitions")
+    class MinimumRowsAndMaximumAge {
+        private final Duration maxAge = Duration.ofHours(1);
+        private final Instant beforeMaxAge = DEFAULT_UPDATE_TIME.plus(Duration.ofMinutes(30));
+        private final Instant afterMaxAge = DEFAULT_UPDATE_TIME.plus(Duration.ofHours(2));
+
+        @Test
+        void shouldNotSplitFileWithFewerRowsThanMinimum() throws Exception {
+            // Given
+            FileReference file = factory.rootFile("file1", 99L);
+            update(store).addFile(file);
+
+            // When
+            SplitFileReferences.from(store).split(100, maxAge, beforeMaxAge);
+
+            // Then
+            assertThat(store.getFileReferences()).containsExactly(file);
+        }
+
+        @Test
+        void shouldSplitFileWithMinimumRows() throws Exception {
+            // Given
+            FileReference file = factory.rootFile("file1", 100L);
+            update(store).addFile(file);
+
+            // When
+            SplitFileReferences.from(store).split(100, maxAge, beforeMaxAge);
+
+            // Then
+            assertThat(store.getFileReferences()).containsExactly(
+                    splitFile(file, "L"),
+                    splitFile(file, "R"));
+        }
+
+        @Test
+        void shouldSplitBigFileAndLeaveSmallFileOnSamePartition() throws Exception {
+            // Given
+            FileReference bigFile = factory.rootFile("big", 200L);
+            FileReference smallFile = factory.rootFile("small", 10L);
+            update(store).addFiles(List.of(bigFile, smallFile));
+
+            // When
+            SplitFileReferences.from(store).split(100, maxAge, beforeMaxAge);
+
+            // Then
+            assertThat(store.getFileReferences()).containsExactlyInAnyOrder(
+                    smallFile,
+                    splitFile(bigFile, "L"),
+                    splitFile(bigFile, "R"));
+        }
+
+        @Test
+        void shouldSplitSmallFileStraightToLeavesWhenOlderThanMaximumAge() throws Exception {
+            // Given
+            PartitionsBuilder deeperPartitions = new PartitionsBuilder(schema).rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 50L)
+                    .splitToNewChildren("L", "LL", "LR", 25L);
+            StateStore deeperStore = storeWithPartitions(deeperPartitions);
+            FileReference file = FileReferenceFactory.fromUpdatedAt(deeperPartitions.buildTree(), DEFAULT_UPDATE_TIME)
+                    .rootFile("file1", 10L);
+            update(deeperStore).addFile(file);
+
+            // When
+            SplitFileReferences.from(deeperStore).split(100, maxAge, afterMaxAge);
+
+            // Then
+            assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
+                    splitFile(file, "LL", 2L),
+                    splitFile(file, "LR", 2L),
+                    splitFile(file, "R", 5L));
+        }
+
+        @Test
+        void shouldNotSplitSmallFileWhenExactlyMaximumAge() throws Exception {
+            // Given
+            FileReference file = factory.rootFile("file1", 10L);
+            update(store).addFile(file);
+
+            // When
+            SplitFileReferences.from(store).split(100, maxAge, DEFAULT_UPDATE_TIME.plus(maxAge));
+
+            // Then
+            assertThat(store.getFileReferences()).containsExactly(file);
+        }
+
+        @Test
+        void shouldSplitEveryFileWhenMinimumIsZero() throws Exception {
+            // Given
+            FileReference file = factory.rootFile("file1", 0L);
+            update(store).addFile(file);
+
+            // When
+            SplitFileReferences.from(store).split(0, maxAge, beforeMaxAge);
+
+            // Then
+            assertThat(store.getFileReferences()).containsExactly(
+                    splitFile(file, "L"),
+                    splitFile(file, "R"));
+        }
+
+        @Test
+        void shouldNotMoveSmallFileOnLeafPartitionWhenOld() throws Exception {
+            // Given
+            FileReference file = factory.partitionFile("L", "file1", 10L);
+            update(store).addFile(file);
+
+            // When
+            SplitFileReferences.from(store).split(100, maxAge, afterMaxAge);
+
+            // Then
+            assertThat(store.getFileReferences()).containsExactly(file);
+        }
+
+        @Test
+        void shouldSplitOldSmallFileAndLeaveNewSmallFile() throws Exception {
+            // Given one small file added at the default update time, and another added 90 minutes later
+            FileReference oldFile = factory.rootFile("old", 10L);
+            update(store).addFile(oldFile);
+            Instant newFileAddedTime = DEFAULT_UPDATE_TIME.plus(Duration.ofMinutes(90));
+            store.fixFileUpdateTime(newFileAddedTime);
+            FileReference newFile = FileReferenceFactory.fromUpdatedAt(partitions.buildTree(), newFileAddedTime)
+                    .rootFile("new", 10L);
+            update(store).addFile(newFile);
+            store.fixFileUpdateTime(DEFAULT_UPDATE_TIME);
+
+            // When we split 2 hours after the default update time, with a maximum age of 1 hour
+            SplitFileReferences.from(store).split(100, maxAge, afterMaxAge);
+
+            // Then the old file is split, and the new file is only 30 minutes old so it stays
+            assertThat(store.getFileReferences()).containsExactlyInAnyOrder(
+                    newFile,
+                    splitFile(oldFile, "L"),
+                    splitFile(oldFile, "R"));
+        }
     }
 
     private StateStore storeWithPartitions(PartitionsBuilder partitionsBuilder) {

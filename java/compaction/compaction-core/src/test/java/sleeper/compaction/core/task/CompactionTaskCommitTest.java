@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import sleeper.compaction.core.job.CompactionJob;
 import sleeper.compaction.core.job.commit.CompactionCommitMessage;
+import sleeper.core.partition.PartitionsBuilder;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.statestore.FileReference;
 import sleeper.core.statestore.FileReferenceFactory;
@@ -355,6 +356,43 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
             assertThat(store2.getFileReferences()).containsExactly(
                     FileReferenceFactory.fromUpdatedAt(store2, finishTime2)
                             .rootFile(job2.getOutputFile(), 10));
+        }
+
+        @Test
+        void shouldCommitCompactionJobOnPartitionThatIsNotALeaf() throws Exception {
+            // Given the root partition has been split, so it is not a leaf
+            PartitionsBuilder partitions = new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 50L);
+            partitions.applySplit(stateStore, "root");
+            // And a job is on the root partition
+            Instant startTime = Instant.parse("2024-02-22T13:50:01Z");
+            Instant finishTime = Instant.parse("2024-02-22T13:50:02Z");
+            Instant commitTime = Instant.parse("2024-02-22T13:50:03Z");
+            TestInstantSupplier supplier = supplyTimes(
+                    Instant.parse("2024-02-22T13:50:00Z"), // Start
+                    Instant.parse("2024-02-22T13:50:00Z"), // Max alive time check
+                    startTime, finishTime, commitTime,
+                    Instant.parse("2024-02-22T13:50:04Z"), // Max alive time check
+                    Instant.parse("2024-02-22T13:50:04Z")); // Finish
+            CompactionJob job = createJobOnQueue("job1");
+            stateStore.fixFileUpdateTime(finishTime);
+
+            // When
+            RowsProcessed rowsProcessed = new RowsProcessed(10L, 10L);
+            runTask("test-task", processJobs(jobSucceeds(rowsProcessed)), supplier);
+
+            // Then the output file is committed on the root partition
+            assertThat(stateStore.getPartition("root").isLeafPartition()).isFalse();
+            assertThat(jobTracker.streamAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
+                    compactionJobCreated(job, DEFAULT_CREATED_TIME,
+                            jobRunOnTask("test-task",
+                                    compactionStartedStatus(startTime),
+                                    compactionFinishedStatus(new JobRunSummary(rowsProcessed, startTime, finishTime)),
+                                    compactionCommittedStatus(commitTime))));
+            assertThat(stateStore.getFileReferences()).containsExactly(
+                    FileReferenceFactory.fromUpdatedAt(stateStore, finishTime)
+                            .rootFile(job.getOutputFile(), 10));
         }
 
         @Test

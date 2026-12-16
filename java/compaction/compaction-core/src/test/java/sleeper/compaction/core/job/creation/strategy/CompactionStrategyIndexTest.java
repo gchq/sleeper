@@ -146,20 +146,43 @@ public class CompactionStrategyIndexTest {
     }
 
     @Test
-    void shouldIgnoreFilesInNonLeafPartitions() {
+    void shouldIndexFilesInNonLeafPartitions() {
         // Given
         PartitionsBuilder partitionsBuilder = new PartitionsBuilder(schema)
                 .rootFirst("root")
                 .splitToNewChildren("root", "L", "R", 123L);
         FileReferenceFactory factory = FileReferenceFactory.from(partitionsBuilder.buildTree());
         FileReference file1 = factory.rootFile("file1.parquet", 120L);
-        List<FileReference> allFileReferences = List.of(file1);
+        FileReference file2 = factory.rootFile("file2.parquet", 100L);
+        List<FileReference> allFileReferences = List.of(file1, file2);
 
         // When
         CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
 
         // Then
-        assertThat(index.getFilesInLeafPartitions()).isEmpty();
+        assertThat(index.getFilesInLeafPartitions())
+                .containsExactly(unassignedFilesInPartition("root", List.of(file2, file1)));
+    }
+
+    @Test
+    void shouldIndexFilesInNonLeafAndLeafPartitionsSeparately() {
+        // Given
+        PartitionsBuilder partitionsBuilder = new PartitionsBuilder(schema)
+                .rootFirst("root")
+                .splitToNewChildren("root", "L", "R", 123L);
+        FileReferenceFactory factory = FileReferenceFactory.from(partitionsBuilder.buildTree());
+        FileReference rootFile = factory.rootFile("root.parquet", 120L);
+        FileReference leftFile = factory.partitionFile("L", "left.parquet", 100L);
+        List<FileReference> allFileReferences = List.of(rootFile, leftFile);
+
+        // When
+        CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
+
+        // Then
+        assertThat(index.getFilesInLeafPartitions())
+                .containsExactlyInAnyOrder(
+                        unassignedFilesInPartition("root", List.of(rootFile)),
+                        unassignedFilesInPartition("L", List.of(leftFile)));
     }
 
     private FilesInPartition unassignedFilesInPartition(String partitionId, List<FileReference> unassignedFiles) {

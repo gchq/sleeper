@@ -23,6 +23,8 @@ import sleeper.core.partition.Partition;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.statestore.transactionlog.transaction.impl.SplitFileReferencesTransaction;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -52,8 +54,8 @@ public class SplitFileReferences {
     }
 
     /**
-     * Performs splits on any file references that need splitting. Updates the state store, and replaces each file
-     * reference on a partition that is not a leaf with references on all the leaf partitions below it.
+     * Performs splits on all file references on partitions that are not leaves. Updates the state store, and replaces
+     * each file reference on a partition that is not a leaf with references on all the leaf partitions below it.
      * <p>
      * The number of rows in each new reference is estimated by assuming the data is split evenly at each level of the
      * partition tree. A leaf partition that is k levels below the original partition gets 1/2^k of the rows.
@@ -61,7 +63,31 @@ public class SplitFileReferences {
      * @throws StateStoreException thrown if the state store fails to update
      */
     public void split() throws StateStoreException {
+        split(0, Duration.ZERO, Instant.now());
+    }
+
+    /**
+     * Performs splits on file references on non-leaf partitions. File references are split if they are big enough or
+     * old enough. Updates the state store, and replaces each such file reference with references on all the leaf
+     * partitions below its partition.
+     * <p>
+     * A file reference is only split if it has at least the minimum number of rows, or if it was last updated in the
+     * state store longer ago than the maximum age. Other file references stay where they are. With a minimum of 0,
+     * every file reference on a non-leaf partition is split.
+     * <p>
+     * The number of rows in each new reference is estimated by assuming the data is split evenly at each level of the
+     * partition tree. A leaf partition that is k levels below the original partition gets 1/2^k of the rows.
+     *
+     * @param  minRows             the minimum number of rows in a file reference for it to be split
+     * @param  maxAge              the maximum time a file reference with fewer rows than the minimum may stay on its
+     *                             partition before it is split
+     * @param  now                 the current time, to compare against the maximum age
+     * @throws StateStoreException thrown if the state store fails to update
+     */
+    public void split(long minRows, Duration maxAge, Instant now) throws StateStoreException {
+        Instant splitIfUpdatedBefore = now.minus(maxAge);
         Map<String, List<FileReference>> fileReferencesByPartitionId = stateStore.getFileReferencesWithNoJobId().stream()
+                .filter(fileReference -> shouldSplit(fileReference, minRows, splitIfUpdatedBefore))
                 .collect(Collectors.groupingBy(FileReference::getPartitionId));
         PartitionTree tree = new PartitionTree(stateStore.getAllPartitions());
         List<SplitFileReferenceRequest> splitRequests = new ArrayList<>();
@@ -77,6 +103,14 @@ public class SplitFileReferences {
                 });
         LOGGER.info("Found {} files in non-leaf partitions that need splitting", splitRequests.size());
         new SplitFileReferencesTransaction(splitRequests).synchronousCommit(stateStore);
+    }
+
+    private static boolean shouldSplit(FileReference fileReference, long minRows, Instant splitIfUpdatedBefore) {
+        if (fileReference.getNumberOfRows() >= minRows) {
+            return true;
+        }
+        Instant lastUpdate = fileReference.getLastStateStoreUpdateTime();
+        return lastUpdate == null || lastUpdate.isBefore(splitIfUpdatedBefore);
     }
 
     private static List<LeafBelow> leavesBelow(PartitionTree tree, Partition partition, int levelsDown, List<LeafBelow> leaves) {
