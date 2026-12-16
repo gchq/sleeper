@@ -43,6 +43,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.compaction.core.job.CompactionJobStatusFromJobTestData.compactionJobCreated;
+import static sleeper.core.properties.instance.CompactionProperty.COMPACTION_TASK_MAX_CONSECUTIVE_FAILURES;
 import static sleeper.core.properties.instance.CompactionProperty.COMPACTION_TASK_WAIT_FOR_INPUT_FILE_ASSIGNMENT;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_JOB_COMMIT_ASYNC;
 import static sleeper.core.properties.table.TableProperty.TABLE_ID;
@@ -96,7 +97,7 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
                             new JobRunSummary(job1Summary,
                                     Instant.parse("2024-02-22T13:50:01Z"),
                                     Instant.parse("2024-02-22T13:50:02Z"))));
-            assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+            assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                     compactionJobCreated(job1, DEFAULT_CREATED_TIME,
                             jobRunOnTask(DEFAULT_TASK_ID,
                                     compactionStartedStatus(startTime),
@@ -139,12 +140,12 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
                             new JobRunSummary(job1Rows, startTime1, finishTime1)),
                     commitRequestFor(job2, "test-job-run-2",
                             new JobRunSummary(job2Rows, startTime2, finishTime2)));
-            assertThat(jobTracker.getAllJobs(table1.get(TABLE_ID))).containsExactly(
+            assertThat(jobTracker.streamAllJobs(table1.get(TABLE_ID))).containsExactly(
                     compactionJobCreated(job1, DEFAULT_CREATED_TIME,
                             jobRunOnTask(DEFAULT_TASK_ID,
                                     compactionStartedStatus(startTime1),
                                     compactionFinishedStatus(new JobRunSummary(job1Rows, startTime1, finishTime1)))));
-            assertThat(jobTracker.getAllJobs(table2.get(TABLE_ID))).containsExactly(
+            assertThat(jobTracker.streamAllJobs(table2.get(TABLE_ID))).containsExactly(
                     compactionJobCreated(job2, DEFAULT_CREATED_TIME,
                             jobRunOnTask(DEFAULT_TASK_ID,
                                     compactionStartedStatus(startTime2),
@@ -186,12 +187,12 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
             assertThat(jobsOnQueue).isEmpty();
             assertThat(stateStoreCommitQueue).containsExactly(
                     commitRequestFor(job1, new JobRunSummary(job1Rows, startTime1, finishTime1)));
-            assertThat(jobTracker.getAllJobs(table1.get(TABLE_ID))).containsExactly(
+            assertThat(jobTracker.streamAllJobs(table1.get(TABLE_ID))).containsExactly(
                     compactionJobCreated(job1, DEFAULT_CREATED_TIME,
                             jobRunOnTask(DEFAULT_TASK_ID,
                                     compactionStartedStatus(startTime1),
                                     compactionFinishedStatus(new JobRunSummary(job1Rows, startTime1, finishTime1)))));
-            assertThat(jobTracker.getAllJobs(table2.get(TABLE_ID))).containsExactly(
+            assertThat(jobTracker.streamAllJobs(table2.get(TABLE_ID))).containsExactly(
                     compactionJobCreated(job2, DEFAULT_CREATED_TIME,
                             jobRunOnTask(DEFAULT_TASK_ID,
                                     compactionStartedStatus(startTime2),
@@ -237,7 +238,7 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
                     .taskId("test-task").jobRunId("test-job-run-2").build());
 
             // Then
-            assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+            assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                     compactionJobCreated(job, DEFAULT_CREATED_TIME,
                             jobRunOnTask("test-task",
                                     compactionStartedStatus(startTime2),
@@ -289,7 +290,7 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
                                     .onlyContainsDataForThisPartition(true)
                                     .build())
                             .build()));
-            assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+            assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                     compactionJobCreated(job1, DEFAULT_CREATED_TIME,
                             jobRunOnTask(DEFAULT_TASK_ID,
                                     compactionStartedStatus(startTime),
@@ -337,13 +338,13 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
                     supplier);
 
             // Then
-            assertThat(jobTracker.getAllJobs(table1.get(TABLE_ID))).containsExactly(
+            assertThat(jobTracker.streamAllJobs(table1.get(TABLE_ID))).containsExactly(
                     compactionJobCreated(job1, DEFAULT_CREATED_TIME,
                             jobRunOnTask("test-task",
                                     compactionStartedStatus(startTime1),
                                     compactionFinishedStatus(new JobRunSummary(rowsProcessed, startTime1, finishTime1)),
                                     compactionCommittedStatus(commitTime1))));
-            assertThat(jobTracker.getAllJobs(table2.get(TABLE_ID))).containsExactly(
+            assertThat(jobTracker.streamAllJobs(table2.get(TABLE_ID))).containsExactly(
                     compactionJobCreated(job2, DEFAULT_CREATED_TIME,
                             jobRunOnTask("test-task",
                                     compactionStartedStatus(startTime2),
@@ -381,7 +382,7 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
             assertThat(stateStore.getFileReferences()).isEmpty();
             assertThat(consumedJobs).containsExactly(job);
             assertThat(jobsReturnedToQueue).isEmpty();
-            assertThat(jobTracker.getAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
+            assertThat(jobTracker.streamAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
                     compactionJobCreated(job, DEFAULT_CREATED_TIME,
                             failedCompactionRun("test-task", startTime, finishTime, failTime, List.of(
                                     "1 replace file reference requests failed to update the state store",
@@ -410,11 +411,90 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
             // Then
             assertThat(consumedJobs).containsExactly(job);
             assertThat(jobsReturnedToQueue).isEmpty();
-            assertThat(jobTracker.getAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
+            assertThat(jobTracker.streamAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
                     compactionJobCreated(job, DEFAULT_CREATED_TIME,
                             failedCompactionRun("test-task", startTime, finishTime, failTime, List.of(
                                     "1 replace file reference requests failed to update the state store",
                                     "Reference to file is not assigned to job test-job, in partition root, filename " + job.getInputFiles().get(0)))));
+        }
+
+        @Test
+        void shouldDiscardJobWithoutCountingFailureWhenAlreadyCommitted() throws Exception {
+            // Given
+            instanceProperties.setNumber(COMPACTION_TASK_MAX_CONSECUTIVE_FAILURES, 1);
+            Instant startTime1 = Instant.parse("2024-02-22T13:50:01Z");
+            Instant finishTime1 = Instant.parse("2024-02-22T13:50:02Z");
+            Instant commitTime1 = Instant.parse("2024-02-22T13:50:03Z");
+            Instant startTime2 = Instant.parse("2024-02-22T13:50:04Z");
+            Instant finishTime2 = Instant.parse("2024-02-22T13:50:05Z");
+            Instant failTime2 = Instant.parse("2024-02-22T13:50:06Z");
+            Instant startTime3 = Instant.parse("2024-02-22T13:50:07Z");
+            Instant finishTime3 = Instant.parse("2024-02-22T13:50:08Z");
+            Instant commitTime3 = Instant.parse("2024-02-22T13:50:09Z");
+            TestInstantSupplier supplier = supplyTimes(
+                    Instant.parse("2024-02-22T13:50:00Z"), // Start
+                    Instant.parse("2024-02-22T13:50:00Z"), // Max alive time check
+                    startTime1, finishTime1, commitTime1,
+                    Instant.parse("2024-02-22T13:50:04Z"), // Max alive time check
+                    startTime2, finishTime2, failTime2,
+                    Instant.parse("2024-02-22T13:50:07Z"), // Max alive time check
+                    startTime3, finishTime3, commitTime3,
+                    Instant.parse("2024-02-22T13:50:10Z"), // Max alive time check
+                    Instant.parse("2024-02-22T13:50:10Z")); // Finish
+            CompactionJob job = createJob("test-job");
+            send(job);
+            send(job);
+            CompactionJob otherJob = createJobOnQueue("other-job");
+
+            // When
+            RowsProcessed rowsProcessed = new RowsProcessed(10L, 10L);
+            runTask("test-task", processJobs(
+                    jobSucceeds(rowsProcessed),
+                    jobSucceeds(rowsProcessed),
+                    jobSucceeds(rowsProcessed)),
+                    supplier);
+
+            // Then the duplicate is deleted from the queue, and the task continues without counting it as a failure
+            assertThat(consumedJobs).containsExactly(job, job, otherJob);
+            assertThat(jobsReturnedToQueue).isEmpty();
+            assertThat(jobsOnQueue).isEmpty();
+            assertThat(jobTracker.getJob("test-job")).contains(
+                    compactionJobCreated(job, DEFAULT_CREATED_TIME,
+                            failedCompactionRun("test-task", startTime2, finishTime2, failTime2, List.of(
+                                    "1 replace file reference requests failed to update the state store",
+                                    "File reference not found in partition root, filename " + job.getInputFiles().get(0))),
+                            jobRunOnTask("test-task",
+                                    compactionStartedStatus(startTime1),
+                                    compactionFinishedStatus(new JobRunSummary(rowsProcessed, startTime1, finishTime1)),
+                                    compactionCommittedStatus(commitTime1))));
+        }
+
+        @Test
+        void shouldDiscardJobWhenOutputFileAlreadyExists() throws Exception {
+            // Given
+            Instant startTime = Instant.parse("2024-02-22T13:50:01Z");
+            Instant finishTime = Instant.parse("2024-02-22T13:50:02Z");
+            Instant failTime = Instant.parse("2024-02-22T13:50:03Z");
+            TestInstantSupplier supplier = supplyTimes(
+                    Instant.parse("2024-02-22T13:50:00Z"), // Start
+                    Instant.parse("2024-02-22T13:50:00Z"), // Max alive time check
+                    startTime, finishTime, failTime,
+                    Instant.parse("2024-02-22T13:50:04Z"), // Max alive time check
+                    Instant.parse("2024-02-22T13:50:04Z")); // Finish
+            CompactionJob job = createJobOnQueue("test-job");
+            update(stateStore).addFile(factory.rootFile(job.getOutputFile(), 10L));
+
+            // When
+            runTask("test-task", processJobs(jobSucceeds()), supplier);
+
+            // Then
+            assertThat(consumedJobs).containsExactly(job);
+            assertThat(jobsReturnedToQueue).isEmpty();
+            assertThat(jobTracker.streamAllJobs(tableProperties.get(TABLE_ID))).containsExactly(
+                    compactionJobCreated(job, DEFAULT_CREATED_TIME,
+                            failedCompactionRun("test-task", startTime, finishTime, failTime, List.of(
+                                    "1 replace file reference requests failed to update the state store",
+                                    "File already exists: " + job.getOutputFile()))));
         }
 
         @Test
@@ -480,7 +560,7 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
                     jobStartTime, jobFinishTime);
             assertThat(taskTracker.getAllTasks()).containsExactly(
                     finishedCompactionTask("test-task-1", taskStartTime, taskFinishTime, jobSummary));
-            assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+            assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                     compactionJobCreated(job, DEFAULT_CREATED_TIME,
                             finishedCompactionRun("test-task-1", jobSummary, jobCommitTime)));
         }
@@ -522,7 +602,7 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
                     job2StartTime, job2FinishTime);
             assertThat(taskTracker.getAllTasks()).containsExactly(
                     finishedCompactionTask("test-task-1", taskStartTime, taskFinishTime, job1Summary, job2Summary));
-            assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactlyInAnyOrder(
+            assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactlyInAnyOrder(
                     compactionJobCreated(job1, DEFAULT_CREATED_TIME,
                             finishedCompactionRun("test-task-1", job1Summary, job1CommitTime)),
                     compactionJobCreated(job2, DEFAULT_CREATED_TIME,
@@ -552,7 +632,7 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
                     finishedCompactionTask("test-task-1",
                             Instant.parse("2024-02-22T13:50:00Z"),
                             Instant.parse("2024-02-22T13:50:06Z")));
-            assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).containsExactly(
+            assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).containsExactly(
                     compactionJobCreated(job, DEFAULT_CREATED_TIME,
                             failedCompactionRun("test-task-1",
                                     new JobRunTime(
@@ -577,7 +657,7 @@ public class CompactionTaskCommitTest extends CompactionTaskTestBase {
                     finishedCompactionTask("test-task-1",
                             Instant.parse("2024-02-22T13:50:00Z"),
                             Instant.parse("2024-02-22T13:50:05Z")));
-            assertThat(jobTracker.getAllJobs(DEFAULT_TABLE_ID)).isEmpty();
+            assertThat(jobTracker.streamAllJobs(DEFAULT_TABLE_ID)).isEmpty();
         }
 
         private CompactionTaskFinishedStatus.Builder withJobSummaries(JobRunSummary... summaries) {

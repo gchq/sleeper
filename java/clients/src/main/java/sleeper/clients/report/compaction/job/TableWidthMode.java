@@ -13,18 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package sleeper.systemtest.dsl.query;
 
-import sleeper.core.row.Row;
+package sleeper.clients.report.compaction.job;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
+/**
+ * How to set the width of each field when writing a table of compaction jobs in a standard report.
+ */
+public enum TableWidthMode {
 
-public record TimedQueryResultsDsl(Instant startTime, Instant endTime, List<Row> rows) {
+    /**
+     * Reads all jobs into memory before writing the table, so that each field is as wide as its longest value.
+     */
+    AUTO,
 
-    public Duration duration() {
-        return Duration.between(startTime, endTime);
-    }
-
+    /**
+     * Writes each job as soon as it is read, with a preset width for each field. This avoids holding all jobs in
+     * memory. A value that is longer than its field is written in full, and the rest of that row will be out of line
+     * with the table.
+     */
+    FIXED
 }

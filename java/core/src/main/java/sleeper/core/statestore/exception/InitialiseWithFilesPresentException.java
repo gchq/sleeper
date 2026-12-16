@@ -15,13 +15,11 @@
  */
 package sleeper.core.statestore.exception;
 
-import sleeper.core.statestore.StateStoreException;
-
 /**
  * An exception for when we could not initialise the partition tree because files are already present in the Sleeper
  * table. Files must be deleted in order to reinitialise a table.
  */
-public class InitialiseWithFilesPresentException extends StateStoreException {
+public class InitialiseWithFilesPresentException extends StateStoreValidationException {
 
     public InitialiseWithFilesPresentException() {
         super("Cannot initialise state store when files are present");

@@ -22,9 +22,12 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import sleeper.bulkimport.core.job.BulkImportJob;
+import sleeper.bulkimport.runner.partitions.BulkImportPartitionsStrategies;
+import sleeper.bulkimport.runner.partitions.BulkImportPartitionsStrategy;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.partition.PartitionsBuilder;
 import sleeper.core.properties.instance.InstanceProperties;
+import sleeper.core.properties.model.BulkImportPartitionsStrategyType;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.testutils.FixedTablePropertiesProvider;
 import sleeper.core.row.Row;
@@ -53,12 +56,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_FILES_COMMIT_ASYNC;
 import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_MIN_LEAF_PARTITION_COUNT;
+import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET;
+import static sleeper.core.properties.table.TableProperty.BULK_IMPORT_PARTITIONS_STRATEGY;
 import static sleeper.core.properties.table.TableProperty.PARTITION_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.table.TableProperty.TABLE_ID;
 import static sleeper.core.properties.table.TableProperty.TABLE_NAME;
@@ -89,6 +95,7 @@ class BulkImportJobDriverTest {
     private final List<FakeBulkImportContext> jobContextsCreated = new ArrayList<>();
     private final List<FakeBulkImportContext> jobContextsClosed = new ArrayList<>();
     private final Map<String, Sketches> partitionIdToSketches = new HashMap<>();
+    private final List<FakeBulkImportContext> jobContextsImported = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -363,6 +370,143 @@ class BulkImportJobDriverTest {
 
     }
 
+    @Nested
+    @DisplayName("Apply partitions strategy")
+    class ApplyPartitionsStrategy {
+
+        @Test
+        void shouldImportToLeafPartitionsByDefault() throws Exception {
+            // Given
+            tableProperties.setSchema(createSchemaWithKey("key", new IntType()));
+            PartitionTree partitions = new PartitionsBuilder(tableProperties)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 50)
+                    .buildTree();
+            update(stateStore).initialise(partitions);
+            BulkImportJob job = singleFileImportJob();
+            FileReferenceFactory fileFactory = FileReferenceFactory.from(partitions);
+            List<FileReference> outputFiles = List.of(
+                    fileFactory.partitionFile("L", 100),
+                    fileFactory.partitionFile("R", 100));
+
+            // When
+            runJob(job, "test-run", "test-task", Instant.parse("2023-04-06T12:30:01Z"), driver(
+                    successfulWithOutput(outputFiles),
+                    startAndFinishTime(Instant.parse("2023-04-06T12:40:01Z"), Instant.parse("2023-04-06T12:41:01Z"))));
+
+            // Then
+            assertThat(jobContextsImported)
+                    .extracting(FakeBulkImportContext::partitions)
+                    .containsExactly(partitions.getAllPartitions());
+            assertThat(jobContextsCreated)
+                    .extracting(FakeBulkImportContext::partitions)
+                    .containsExactly(partitions.getAllPartitions());
+            assertThat(stateStore.getFileReferences()).isEqualTo(outputFiles);
+        }
+
+        @Test
+        void shouldImportToPartitionsHigherUpTheTree() throws Exception {
+            // Given
+            tableProperties.setEnum(BULK_IMPORT_PARTITIONS_STRATEGY, BulkImportPartitionsStrategyType.LEVEL_BY_LEVEL);
+            tableProperties.setNumber(BULK_IMPORT_PARTITIONS_LEVEL_BY_LEVEL_TARGET, 2);
+            tableProperties.setSchema(createSchemaWithKey("key", new IntType()));
+            PartitionTree partitions = new PartitionsBuilder(tableProperties)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 50)
+                    .splitToNewChildren("L", "LL", "LR", 25)
+                    .splitToNewChildren("R", "RL", "RR", 75)
+                    .buildTree();
+            update(stateStore).initialise(partitions);
+            PartitionTree expectedImportPartitions = new PartitionsBuilder(tableProperties)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", 50)
+                    .buildTree();
+            BulkImportJob job = singleFileImportJob();
+            FileReferenceFactory fileFactory = FileReferenceFactory.from(partitions);
+            List<FileReference> outputFiles = List.of(
+                    fileFactory.partitionFile("L", 100),
+                    fileFactory.partitionFile("R", 100));
+
+            // When
+            runJob(job, "test-run", "test-task", Instant.parse("2023-04-06T12:30:01Z"), driver(
+                    successfulWithOutput(outputFiles),
+                    startAndFinishTime(Instant.parse("2023-04-06T12:40:01Z"), Instant.parse("2023-04-06T12:41:01Z"))));
+
+            // Then
+            // - The import ran against the reduced tree
+            assertThat(jobContextsImported)
+                    .extracting(context -> new PartitionTree(context.partitions()))
+                    .withRepresentation(PartitionsPrinter.representation(tableProperties))
+                    .containsExactly(expectedImportPartitions);
+            // - Files were added to partitions that are not leaves in the table
+            assertThat(stateStore.getFileReferences()).isEqualTo(outputFiles);
+            // - The partitions of the table are unchanged
+            assertThat(stateStore.getAllPartitions())
+                    .withRepresentation(PartitionsPrinter.representation(tableProperties))
+                    .containsExactlyInAnyOrderElementsOf(partitions.getAllPartitions());
+            assertThat(jobContextsClosed).extracting(FakeBulkImportContext::job).containsExactly(job);
+        }
+
+        @Test
+        void shouldChoosePartitionsAfterPreSplitting() throws Exception {
+            // Given
+            tableProperties.setNumber(BULK_IMPORT_MIN_LEAF_PARTITION_COUNT, 2);
+            tableProperties.setNumber(PARTITION_SPLIT_MIN_ROWS, 1);
+            tableProperties.setSchema(createSchemaWithKey("key", new IntType()));
+            PartitionTree partitionsBefore = new PartitionsBuilder(tableProperties).singlePartition("root").buildTree();
+            update(stateStore).initialise(partitionsBefore);
+            setPartitionSketchData("root", List.of(
+                    new Row(Map.of("key", 25)),
+                    new Row(Map.of("key", 50)),
+                    new Row(Map.of("key", 75))));
+            PartitionTree partitionsAfter = new PartitionsBuilder(tableProperties)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "P1", "P2", 50)
+                    .buildTree();
+            List<PartitionTree> treesSeenByStrategy = new ArrayList<>();
+            BulkImportPartitionsStrategy<FakeBulkImportContext> strategy = (job, properties, tree, context) -> {
+                treesSeenByStrategy.add(tree);
+                return tree;
+            };
+
+            // When
+            runJob(singleFileImportJob(), "test-run", "test-task", Instant.parse("2023-04-06T12:30:01Z"), driver(
+                    successfulWithOutput(List.of()), strategy,
+                    startAndFinishTime(Instant.parse("2023-04-06T12:40:01Z"), Instant.parse("2023-04-06T12:41:01Z"))));
+
+            // Then
+            assertThat(treesSeenByStrategy)
+                    .withRepresentation(PartitionsPrinter.representation(tableProperties))
+                    .containsExactly(partitionsAfter);
+            assertThat(jobContextsImported)
+                    .extracting(context -> new PartitionTree(context.partitions()))
+                    .withRepresentation(PartitionsPrinter.representation(tableProperties))
+                    .containsExactly(partitionsAfter);
+        }
+
+        @Test
+        void shouldGiveJobToStrategy() throws Exception {
+            // Given
+            BulkImportJob job = singleFileImportJob();
+            List<BulkImportJob> jobsSeenByStrategy = new ArrayList<>();
+            List<FakeBulkImportContext> contextsSeenByStrategy = new ArrayList<>();
+            BulkImportPartitionsStrategy<FakeBulkImportContext> strategy = (strategyJob, properties, tree, context) -> {
+                jobsSeenByStrategy.add(strategyJob);
+                contextsSeenByStrategy.add(context);
+                return tree;
+            };
+
+            // When
+            runJob(job, "test-run", "test-task", Instant.parse("2023-04-06T12:30:01Z"), driver(
+                    successfulWithOutput(List.of()), strategy,
+                    startAndFinishTime(Instant.parse("2023-04-06T12:40:01Z"), Instant.parse("2023-04-06T12:41:01Z"))));
+
+            // Then
+            assertThat(jobsSeenByStrategy).containsExactly(job);
+            assertThat(contextsSeenByStrategy).extracting(FakeBulkImportContext::job).containsExactly(job);
+        }
+    }
+
     private void runJob(
             BulkImportJob job, String jobRunId, String taskId, Instant validationTime,
             BulkImportJobDriver<FakeBulkImportContext> driver) throws Exception {
@@ -377,8 +521,22 @@ class BulkImportJobDriverTest {
 
     private BulkImportJobDriver<FakeBulkImportContext> driver(
             BulkImportJobDriver.BulkImporter<FakeBulkImportContext> sessionRunner, StateStore stateStore, Supplier<Instant> timeSupplier) {
+        return driver(sessionRunner, BulkImportPartitionsStrategies::forTable, stateStore, timeSupplier);
+    }
+
+    private BulkImportJobDriver<FakeBulkImportContext> driver(
+            BulkImportJobDriver.BulkImporter<FakeBulkImportContext> sessionRunner,
+            BulkImportPartitionsStrategy<FakeBulkImportContext> partitionsStrategy, Supplier<Instant> timeSupplier) {
+        return driver(sessionRunner, properties -> partitionsStrategy, stateStore, timeSupplier);
+    }
+
+    private BulkImportJobDriver<FakeBulkImportContext> driver(
+            BulkImportJobDriver.BulkImporter<FakeBulkImportContext> sessionRunner,
+            Function<TableProperties, BulkImportPartitionsStrategy<FakeBulkImportContext>> partitionsStrategyProvider,
+            StateStore stateStore, Supplier<Instant> timeSupplier) {
         return new BulkImportJobDriver<>(
-                FakeBulkImportContext.creator(jobContextsCreated, jobContextsClosed), dataSketcher(), sessionRunner,
+                FakeBulkImportContext.creator(jobContextsCreated, jobContextsClosed), dataSketcher(),
+                partitionsStrategyProvider, sessionRunner,
                 new FixedTablePropertiesProvider(tableProperties),
                 FixedStateStoreProvider.singleTable(tableProperties, stateStore),
                 tracker, commitRequestQueue::add, timeSupplier, supplyNumberedIdsWithPrefix("P"));
@@ -395,7 +553,10 @@ class BulkImportJobDriverTest {
     }
 
     private BulkImportJobDriver.BulkImporter<FakeBulkImportContext> successfulWithOutput(List<FileReference> outputFiles) {
-        return context -> outputFiles;
+        return context -> {
+            jobContextsImported.add(context);
+            return outputFiles;
+        };
     }
 
     private BulkImportJobDriver.BulkImporter<FakeBulkImportContext> failWithException(RuntimeException e) {

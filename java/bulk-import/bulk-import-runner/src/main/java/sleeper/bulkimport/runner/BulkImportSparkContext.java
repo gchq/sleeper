@@ -148,6 +148,11 @@ public class BulkImportSparkContext implements BulkImportContext<BulkImportSpark
     }
 
     @Override
+    public List<Partition> getPartitions() {
+        return partitionsBroadcast.value();
+    }
+
+    @Override
     public void close() {
         stopSparkContext();
     }

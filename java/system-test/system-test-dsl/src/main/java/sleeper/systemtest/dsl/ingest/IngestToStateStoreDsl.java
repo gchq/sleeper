@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.ingest;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.partition.Partition;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.row.Row;
@@ -49,12 +51,14 @@ public class IngestToStateStoreDsl {
         return duplicateFilesOnSamePartitions(times, instance.getStateStore().getFileReferences());
     }
 
+    @Step("Duplicate data files {times} time(s), adding references to the copies directly to the state store on the same partitions")
     public DataFileDuplications duplicateFilesOnSamePartitions(int times, List<FileReference> fileReferences) {
         DataFileDuplications duplications = DataFileDuplications.duplicateByReferences(dataFilesDriver(), times, fileReferences);
         addFiles(duplications.streamNewReferences().toList());
         return duplications;
     }
 
+    @Step("Write a data file and add a reference to it directly to the state store on partition {partitionId}: {name}")
     public IngestToStateStoreDsl addFileOnPartition(
             String name, String partitionId, Row... rows) {
         ingestSource.writeFile(sourceFilesDriver(), name, SourceFilesFolder.writeToDataBucket(instance), true, List.of(rows).iterator());
@@ -68,6 +72,7 @@ public class IngestToStateStoreDsl {
         return this;
     }
 
+    @Step("Add a reference to a data file with {numberOfRows} row(s) directly to the state store on partition {partitionId}: {name}")
     public IngestToStateStoreDsl addFileOnPartition(
             String name, String partitionId, long numberOfRows) {
         String path = ingestSource.getFilePath(name);
@@ -81,6 +86,7 @@ public class IngestToStateStoreDsl {
         return this;
     }
 
+    @Step("Add references to a data file with {numberOfRows} row(s) directly to the state store on every leaf partition: {name}")
     public IngestToStateStoreDsl addFileOnEveryPartition(String name, long numberOfRows) {
         String path = ingestSource.getFilePath(name);
         PartitionTree partitionTree = new PartitionTree(instance.getStateStore().getAllPartitions());

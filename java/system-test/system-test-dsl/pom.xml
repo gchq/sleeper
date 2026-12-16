@@ -21,7 +21,7 @@
     <parent>
         <groupId>sleeper</groupId>
         <artifactId>system-test</artifactId>
-        <version>0.39.1-SNAPSHOT</version>
+        <version>0.39.2-SNAPSHOT</version>
     </parent>
 
     <artifactId>system-test-dsl</artifactId>
@@ -152,6 +152,12 @@
         <dependency>
             <groupId>com.approvaltests</groupId>
             <artifactId>approvaltests</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Reads the bytecode of the DSL to check how its steps are declared -->
+        <dependency>
+            <groupId>org.ow2.asm</groupId>
+            <artifactId>asm</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

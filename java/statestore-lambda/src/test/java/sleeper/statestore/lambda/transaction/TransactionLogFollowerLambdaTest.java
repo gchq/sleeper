@@ -156,7 +156,7 @@ public class TransactionLogFollowerLambdaTest {
 
         // Then
         assertThat(response).isEqualTo(new StreamsEventResponse());
-        assertThat(compactionJobTracker.getAllJobs(tableId)).containsExactly(
+        assertThat(compactionJobTracker.streamAllJobs(tableId)).containsExactly(
                 compactionJobCreated(job, createTime, jobRunOnTask("test-task",
                         compactionStartedStatus(startTime),
                         compactionFinishedStatus(summary(startTime, finishTime, 100, 50)),
@@ -201,7 +201,7 @@ public class TransactionLogFollowerLambdaTest {
 
         // Then
         assertThat(response).isEqualTo(new StreamsEventResponse());
-        assertThat(compactionJobTracker.getAllJobs(tableId)).containsExactly(
+        assertThat(compactionJobTracker.streamAllJobs(tableId)).containsExactly(
                 compactionJobCreated(job, createTime, jobRunOnTask("test-task",
                         compactionStartedStatus(startTime),
                         compactionFinishedStatus(summary(startTime, finishTime, 100, 50)))));
