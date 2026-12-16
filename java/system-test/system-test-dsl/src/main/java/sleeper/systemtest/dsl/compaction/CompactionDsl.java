@@ -169,7 +169,7 @@ public class CompactionDsl {
         return waitForJobs.getAllJobsStatus();
     }
 
-    @Step("Wait for compaction jobs to finish")
+    @Step("Wait for compaction jobs to finish, with custom polling")
     public CompactionDsl waitForJobs(PollWithRetries poll) {
         waitForJobs.waitForJobs(lastJobIds, poll);
         return this;
