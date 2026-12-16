@@ -33,7 +33,7 @@ public class IngestTypeDsl {
         this.rowBatchType = rowBatchType;
     }
 
-    public void applyTo(SystemTestInstanceContext instance) {
+    void applyTo(SystemTestInstanceContext instance) {
         instance.updateTableProperties(Map.of(
                 INGEST_ROW_BATCH_TYPE, rowBatchType,
                 INGEST_PARTITION_FILE_WRITER_TYPE, fileWriterType));

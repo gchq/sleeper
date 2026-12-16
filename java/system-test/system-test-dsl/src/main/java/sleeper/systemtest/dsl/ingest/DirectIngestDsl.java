@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.ingest;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.row.Row;
 import sleeper.core.statestore.FileReference;
 import sleeper.core.statestore.transactionlog.transaction.impl.AddFilesTransaction;
@@ -40,6 +42,7 @@ public class DirectIngestDsl {
         this.tempDir = tempDir;
     }
 
+    @Step("Ingest numbered rows directly, split into {numIngests} ingest(s)")
     public DirectIngestDsl splitIngests(int numIngests, RowNumbers numbers) {
         if (numbers.numRows() % numIngests != 0) {
             throw new IllegalArgumentException("Number of ingests must split number of rows exactly");
@@ -54,6 +57,7 @@ public class DirectIngestDsl {
         return this;
     }
 
+    @Step("Ingest numbered rows directly")
     public DirectIngestDsl numberedRows(LongStream numbers) {
         driver.ingest(tempDir, instance.numberedRows().iteratorFrom(numbers));
         return this;
@@ -63,6 +67,7 @@ public class DirectIngestDsl {
         rows(List.of(rows));
     }
 
+    @Step("Ingest rows directly")
     public void rows(List<Row> rows) {
         driver.ingest(tempDir, rows.iterator());
     }
