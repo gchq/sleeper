@@ -63,12 +63,11 @@ public class CompactionStrategyIndex {
 
     /**
      * Retrieves the file references in each partition that has file references with no job assigned. The partitions
-     * may include partitions that are not leaves. The method name is kept for compatibility with existing compaction
-     * strategies.
+     * may include partitions that are not leaves.
      *
      * @return the file references in each partition
      */
-    public List<FilesInPartition> getFilesInLeafPartitions() {
+    public List<FilesInPartition> getFilesInPartitions() {
         return filesInPartitions;
     }
 

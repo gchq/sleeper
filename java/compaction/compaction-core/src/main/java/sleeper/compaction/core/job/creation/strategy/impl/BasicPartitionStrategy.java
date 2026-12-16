@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory;
 import sleeper.compaction.core.job.CompactionJob;
 import sleeper.compaction.core.job.CompactionJobFactory;
 import sleeper.compaction.core.job.creation.strategy.CompactionStrategyIndex.FilesInPartition;
-import sleeper.compaction.core.job.creation.strategy.LeafPartitionCompactionStrategy;
+import sleeper.compaction.core.job.creation.strategy.PartitionCompactionStrategy;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.statestore.FileReference;
@@ -32,12 +32,12 @@ import java.util.List;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_FILES_BATCH_SIZE;
 
 /**
- * A simple leaf partition compaction strategy to compact all files over the batch size. Iterates through a list of
+ * A simple partition compaction strategy to compact all files over the batch size. Iterates through a list of
  * file references for a partition, sorted in increasing order of the number of rows they contain, creating
  * compaction jobs with at most compactionFilesBatchSize files in each.
  */
-public class BasicLeafStrategy implements LeafPartitionCompactionStrategy {
-    private static final Logger LOGGER = LoggerFactory.getLogger(BasicLeafStrategy.class);
+public class BasicPartitionStrategy implements PartitionCompactionStrategy {
+    private static final Logger LOGGER = LoggerFactory.getLogger(BasicPartitionStrategy.class);
 
     private CompactionJobFactory factory;
     private int compactionFilesBatchSize;
@@ -49,7 +49,7 @@ public class BasicLeafStrategy implements LeafPartitionCompactionStrategy {
     }
 
     @Override
-    public List<CompactionJob> createJobsForLeafPartition(FilesInPartition filesInPartition) {
+    public List<CompactionJob> createJobsForPartition(FilesInPartition filesInPartition) {
         List<CompactionJob> compactionJobs = new ArrayList<>();
         List<FileReference> filesWithNoJobId = filesInPartition.getFilesWithNoJobIdInAscendingOrder();
 

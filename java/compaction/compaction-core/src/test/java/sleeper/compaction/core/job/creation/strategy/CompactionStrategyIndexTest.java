@@ -54,7 +54,7 @@ public class CompactionStrategyIndexTest {
             CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
 
             // Then
-            assertThat(index.getFilesInLeafPartitions())
+            assertThat(index.getFilesInPartitions())
                     .containsExactly(unassignedFilesInPartition("root", List.of(file3, file1, file2)));
         }
 
@@ -73,7 +73,7 @@ public class CompactionStrategyIndexTest {
             CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
 
             // Then
-            assertThat(index.getFilesInLeafPartitions())
+            assertThat(index.getFilesInPartitions())
                     .containsExactly(unassignedFilesInPartition("root", List.of(file1, file2, file3)));
         }
 
@@ -93,7 +93,7 @@ public class CompactionStrategyIndexTest {
             CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
 
             // Then
-            assertThat(index.getFilesInLeafPartitions())
+            assertThat(index.getFilesInPartitions())
                     .containsExactlyInAnyOrder(
                             unassignedFilesInPartition("L", List.of(file1)),
                             unassignedFilesInPartition("R", List.of(file2, file3)));
@@ -110,7 +110,7 @@ public class CompactionStrategyIndexTest {
         CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, List.of(), partitionsBuilder.buildList());
 
         // Then
-        assertThat(index.getFilesInLeafPartitions()).isEmpty();
+        assertThat(index.getFilesInPartitions()).isEmpty();
     }
 
     @Test
@@ -125,7 +125,7 @@ public class CompactionStrategyIndexTest {
         CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, List.of(file), partitionsBuilder.buildList());
 
         // Then
-        assertThat(index.getFilesInLeafPartitions()).isEmpty();
+        assertThat(index.getFilesInPartitions()).isEmpty();
     }
 
     @Test
@@ -141,7 +141,7 @@ public class CompactionStrategyIndexTest {
         CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, List.of(file1, file2), partitionsBuilder.buildList());
 
         // Then
-        assertThat(index.getFilesInLeafPartitions()).containsExactly(
+        assertThat(index.getFilesInPartitions()).containsExactly(
                 new FilesInPartition(tableStatus, "root", List.of(file1), List.of(file2)));
     }
 
@@ -160,7 +160,7 @@ public class CompactionStrategyIndexTest {
         CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
 
         // Then
-        assertThat(index.getFilesInLeafPartitions())
+        assertThat(index.getFilesInPartitions())
                 .containsExactly(unassignedFilesInPartition("root", List.of(file2, file1)));
     }
 
@@ -179,7 +179,7 @@ public class CompactionStrategyIndexTest {
         CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
 
         // Then
-        assertThat(index.getFilesInLeafPartitions())
+        assertThat(index.getFilesInPartitions())
                 .containsExactlyInAnyOrder(
                         unassignedFilesInPartition("root", List.of(rootFile)),
                         unassignedFilesInPartition("L", List.of(leftFile)));
