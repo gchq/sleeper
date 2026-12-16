@@ -24,8 +24,7 @@ import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TablePropertiesProvider;
 import sleeper.core.statestore.StateStore;
 import sleeper.core.statestore.StateStoreProvider;
-import sleeper.core.statestore.exception.FileReferenceAssignedToJobException;
-import sleeper.core.statestore.exception.FileReferenceNotFoundException;
+import sleeper.core.statestore.exception.StateStoreValidationException;
 import sleeper.core.tracker.compaction.job.CompactionJobTracker;
 import sleeper.core.util.SplitIntoBatches;
 
@@ -85,7 +84,7 @@ public class CompactionJobDispatcher {
             } else {
                 returnToQueueWithDelay(tableProperties, request);
             }
-        } catch (FileReferenceAssignedToJobException | FileReferenceNotFoundException e) {
+        } catch (StateStoreValidationException e) {
             LOGGER.error("Unexpected state found in state store, sending batch to dead letter queue", e);
             sendDeadLetter.send(request);
         }
