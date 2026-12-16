@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.gc;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.util.PollWithRetries;
 import sleeper.systemtest.dsl.SystemTestContext;
@@ -43,11 +45,13 @@ public class GarbageCollectionDsl {
         instance = context.instance();
     }
 
+    @Step("Run garbage collection")
     public GarbageCollectionDsl invoke() {
         driver.invokeGarbageCollection(instance.streamTableProperties().map(TableProperties::getStatus));
         return this;
     }
 
+    @Step("Run garbage collection for the given tables")
     public GarbageCollectionDsl invokeForTablesByDescriptor(Stream<String> tableDescriptors) {
         driver.invokeGarbageCollection(instance.streamTableStatusByDescriptors(tableDescriptors));
         return this;
@@ -57,6 +61,7 @@ public class GarbageCollectionDsl {
         waitFor(DEFAULT_WAIT_FOR_GC);
     }
 
+    @Step("Wait for garbage collection")
     public void waitFor(PollWithRetries poll) {
         WaitForGC.waitUntilNoUnreferencedFiles(instance, pollDriver.poll(poll));
     }
@@ -65,6 +70,7 @@ public class GarbageCollectionDsl {
         waitForTables(tableDescriptors, DEFAULT_WAIT_FOR_GC);
     }
 
+    @Step("Wait for garbage collection of tables {tableDescriptors}")
     public void waitForTables(List<String> tableDescriptors, PollWithRetries poll) {
         WaitForGC.waitUntilNoUnreferencedFiles(instance, tableDescriptors, pollDriver.poll(poll));
     }

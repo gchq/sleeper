@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.reporting;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.tracker.compaction.job.query.CompactionJobStatus;
 
 import java.util.List;
@@ -27,6 +29,7 @@ public class CompactionJobsReportDsl {
         this.jobs = jobs;
     }
 
+    @Step("Calculate statistics of finished compaction jobs")
     public JobsFinishedStatistics finishedStatistics() {
         return JobsFinishedStatistics.fromCompactionJobs(jobs);
     }
