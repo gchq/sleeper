@@ -45,6 +45,7 @@ import static sleeper.core.properties.instance.CommonProperty.FORCE_RELOAD_PROPE
 import static sleeper.core.properties.instance.CommonProperty.OPTIONAL_STACKS;
 import static sleeper.core.properties.instance.CommonProperty.RETAIN_INFRA_AFTER_DESTROY;
 import static sleeper.core.properties.instance.CommonProperty.RETAIN_LOGS_AFTER_DESTROY;
+import static sleeper.core.properties.instance.CommonProperty.TASK_RUNNER_LAMBDA_MEMORY_IN_MB;
 import static sleeper.core.properties.instance.CommonProperty.USER_JARS;
 import static sleeper.core.properties.instance.CompactionProperty.COMPACTION_COMMIT_BATCHING_WINDOW_IN_SECONDS;
 import static sleeper.core.properties.instance.CompactionProperty.COMPACTION_COMMIT_BATCH_SIZE;
@@ -326,6 +327,15 @@ public class SystemTestInstance {
     private static SleeperInstanceConfiguration createSystemScaleConfiguration() {
 
         InstanceProperties properties = createInstanceProperties();
+
+        // Optional Lambda memory override for system scale tests
+        String lambdaMemory = System.getProperty("sleeper.scale.lambdaMemoryMb");
+
+        if (lambdaMemory != null) {
+            properties.setNumber(
+                    TASK_RUNNER_LAMBDA_MEMORY_IN_MB,
+                    Integer.parseInt(lambdaMemory));
+        }
 
         properties.setEnumList(OPTIONAL_STACKS, List.of(
                 IngestStack,
