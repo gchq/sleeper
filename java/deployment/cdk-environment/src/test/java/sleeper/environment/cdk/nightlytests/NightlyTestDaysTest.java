@@ -17,33 +17,43 @@ package sleeper.environment.cdk.nightlytests;
 
 import org.junit.jupiter.api.Test;
 
-import java.time.DayOfWeek;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.List;
 
+import static java.time.DayOfWeek.FRIDAY;
+import static java.time.DayOfWeek.MONDAY;
+import static java.time.DayOfWeek.SATURDAY;
+import static java.time.DayOfWeek.SUNDAY;
+import static java.time.DayOfWeek.WEDNESDAY;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class NightlyTestDaysTest {
 
     @Test
     void shouldFormatFunctionalTestDays() {
-        assertThat(NightlyTestDays.functionalCron()).isEqualTo("MON,WED");
+        NightlyTestDays days = new NightlyTestDays(List.of(MONDAY, FRIDAY), List.of(SATURDAY));
+
+        assertThat(days.functionalCron()).isEqualTo("MON,FRI");
     }
 
     @Test
     void shouldFormatPerformanceTestDays() {
-        assertThat(NightlyTestDays.performanceCron()).isEqualTo("SUN,TUE,THU");
+        NightlyTestDays days = new NightlyTestDays(List.of(MONDAY), List.of(WEDNESDAY, SATURDAY));
+
+        assertThat(days.performanceCron()).isEqualTo("WED,SAT");
     }
 
     @Test
     void shouldFormatDaysWithAnyTestStartingFromSunday() {
-        assertThat(NightlyTestDays.anyTestCron()).isEqualTo("SUN,MON,TUE,WED,THU");
+        NightlyTestDays days = new NightlyTestDays(List.of(SATURDAY, MONDAY), List.of(SUNDAY, WEDNESDAY));
+
+        assertThat(days.anyTestCron()).isEqualTo("SUN,MON,WED,SAT");
     }
 
     @Test
-    void shouldNotRunMoreThanOneTestSuiteOnTheSameDay() {
-        Set<DayOfWeek> daysWithBothSuites = new HashSet<>(NightlyTestDays.FUNCTIONAL);
-        daysWithBothSuites.retainAll(NightlyTestDays.PERFORMANCE);
-        assertThat(daysWithBothSuites).isEmpty();
+    void shouldRefuseMoreThanOneTestSuiteOnTheSameDay() {
+        assertThatThrownBy(() -> new NightlyTestDays(List.of(MONDAY, WEDNESDAY), List.of(WEDNESDAY, FRIDAY)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Functional and performance tests cannot run on the same day, found: [WEDNESDAY]");
     }
 }

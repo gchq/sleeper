@@ -17,7 +17,9 @@ package sleeper.environment.cdk.nightlytests;
 
 import java.time.DayOfWeek;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static java.time.DayOfWeek.MONDAY;
@@ -35,10 +37,21 @@ import static java.util.stream.Collectors.joining;
  */
 public class NightlyTestDays {
 
-    public static final List<DayOfWeek> FUNCTIONAL = List.of(MONDAY, WEDNESDAY);
-    public static final List<DayOfWeek> PERFORMANCE = List.of(SUNDAY, TUESDAY, THURSDAY);
+    public static final NightlyTestDays DEFAULT = new NightlyTestDays(
+            List.of(MONDAY, WEDNESDAY),
+            List.of(SUNDAY, TUESDAY, THURSDAY));
 
-    private NightlyTestDays() {
+    private final List<DayOfWeek> functionalDays;
+    private final List<DayOfWeek> performanceDays;
+
+    public NightlyTestDays(List<DayOfWeek> functionalDays, List<DayOfWeek> performanceDays) {
+        Set<DayOfWeek> daysWithBothSuites = new HashSet<>(functionalDays);
+        daysWithBothSuites.retainAll(performanceDays);
+        if (!daysWithBothSuites.isEmpty()) {
+            throw new IllegalArgumentException("Functional and performance tests cannot run on the same day, found: " + daysWithBothSuites);
+        }
+        this.functionalDays = functionalDays;
+        this.performanceDays = performanceDays;
     }
 
     /**
@@ -46,8 +59,8 @@ public class NightlyTestDays {
      *
      * @return the days, e.g. "MON,WED"
      */
-    public static String functionalCron() {
-        return cronDays(FUNCTIONAL.stream());
+    public String functionalCron() {
+        return cronDays(functionalDays.stream());
     }
 
     /**
@@ -55,8 +68,8 @@ public class NightlyTestDays {
      *
      * @return the days, e.g. "SUN,TUE,THU"
      */
-    public static String performanceCron() {
-        return cronDays(PERFORMANCE.stream());
+    public String performanceCron() {
+        return cronDays(performanceDays.stream());
     }
 
     /**
@@ -65,8 +78,8 @@ public class NightlyTestDays {
      *
      * @return the days, e.g. "SUN,MON,TUE,WED,THU"
      */
-    public static String anyTestCron() {
-        return cronDays(Stream.concat(FUNCTIONAL.stream(), PERFORMANCE.stream()));
+    public String anyTestCron() {
+        return cronDays(Stream.concat(functionalDays.stream(), performanceDays.stream()));
     }
 
     private static String cronDays(Stream<DayOfWeek> days) {

@@ -53,6 +53,7 @@ public class BuildEC2Parameters {
     private final boolean nightlyTestEnabled;
     private final String nightlyTestDeployId;
     private final String testHour;
+    private final NightlyTestDays nightlyTestDays;
     private final String testBucket;
     private final String vpc;
     private final String subnets;
@@ -73,6 +74,7 @@ public class BuildEC2Parameters {
                 throw new IllegalArgumentException("nightlyTestDeployId must be at most 2 characters long");
             }
             testHour = "" + context.get(NIGHTLY_TEST_RUN_HOUR_UTC);
+            nightlyTestDays = Objects.requireNonNull(builder.nightlyTestDays, "nightlyTestDays must not be null");
             testBucket = context.get(NIGHTLY_TEST_BUCKET)
                     .orElseGet(() -> Objects.requireNonNull(builder.testBucket, "testBucket must not be null"));
             vpc = context.get(VPC_ID).orElseGet(() -> Objects.requireNonNull(builder.inheritVpc, "inheritVpc must not be null"));
@@ -84,6 +86,7 @@ public class BuildEC2Parameters {
         } else {
             nightlyTestDeployId = null;
             testHour = null;
+            nightlyTestDays = null;
             testBucket = null;
             vpc = null;
             subnets = null;
@@ -114,8 +117,8 @@ public class BuildEC2Parameters {
         return noNightlyTests
                 .replace("${deployId}", nightlyTestDeployId)
                 .replace("${testHour}", testHour)
-                .replace("${functionalTestDays}", NightlyTestDays.functionalCron())
-                .replace("${performanceTestDays}", NightlyTestDays.performanceCron())
+                .replace("${functionalTestDays}", nightlyTestDays.functionalCron())
+                .replace("${performanceTestDays}", nightlyTestDays.performanceCron())
                 .replace("${testBucket}", testBucket)
                 .replace("${vpc}", vpc)
                 .replace("${subnets}", subnets);
@@ -134,6 +137,7 @@ public class BuildEC2Parameters {
         private String testBucket;
         private String inheritVpc;
         private List<String> inheritSubnets;
+        private NightlyTestDays nightlyTestDays = NightlyTestDays.DEFAULT;
 
         private Builder() {
         }
@@ -159,6 +163,11 @@ public class BuildEC2Parameters {
                     inheritVpc.getPrivateSubnets().stream()
                             .map(ISubnet::getSubnetId)
                             .collect(toUnmodifiableList()));
+        }
+
+        public Builder nightlyTestDays(NightlyTestDays nightlyTestDays) {
+            this.nightlyTestDays = nightlyTestDays;
+            return this;
         }
 
         public BuildEC2Parameters build() {
