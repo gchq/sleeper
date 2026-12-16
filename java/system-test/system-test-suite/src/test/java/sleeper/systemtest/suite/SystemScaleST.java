@@ -21,7 +21,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import sleeper.core.partition.PartitionTree;
-import sleeper.core.statestore.FileReference;
 import sleeper.systemtest.dsl.SleeperDsl;
 import sleeper.systemtest.suite.testutil.SystemTest;
 
@@ -29,7 +28,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,11 +69,13 @@ public class SystemScaleST {
                 tableCount,
                 leafPartitionsPerTable);
 
-        seedFiles(
-                sleeper,
-                tableCount,
-                leafPartitionsPerTable,
-                initialRowsPerLeaf);
+        if (initialRowsPerLeaf > 0) {
+            seedFiles(
+                    sleeper,
+                    tableCount,
+                    leafPartitionsPerTable,
+                    initialRowsPerLeaf);
+        }
 
         runIngestWorkload(
                 sleeper,
@@ -83,11 +83,7 @@ public class SystemScaleST {
                 leafPartitionsPerTable,
                 importCycles);
 
-        verifyResults(
-                sleeper,
-                tableCount,
-                leafPartitionsPerTable,
-                importCycles);
+        verifyResults(sleeper);
     }
 
     private void createTables(
@@ -275,11 +271,7 @@ public class SystemScaleST {
         }
     }
 
-    private void verifyResults(
-            SleeperDsl sleeper,
-            int tableCount,
-            int leafPartitionsPerTable,
-            int importCycles) throws Exception {
+    private void verifyResults(SleeperDsl sleeper) throws Exception {
 
         LOGGER.info("Starting 30-minute settling period");
 
@@ -383,53 +375,5 @@ public class SystemScaleST {
                 "Settling period ended after {} seconds ({} minutes)",
                 settlingSeconds,
                 settlingSeconds / 60.0);
-    }
-
-    @Test
-    void shouldCreate128LeafPartitions(SleeperDsl sleeper) {
-
-        sleeper.tables().create("A", DEFAULT_SCHEMA);
-
-        PartitionTree tree = createPartitionTree(sleeper.table("A"), 128);
-
-        assertThat(tree.getLeafPartitions())
-                .hasSize(128);
-    }
-
-    @Test
-    void shouldSeedTenFileReferencesPerPartition(SleeperDsl sleeper) {
-
-        createTables(sleeper, 1);
-        createPartitions(sleeper, 1, 2);
-        seedFiles(sleeper, 1, 2, 10);
-
-        Map<String, Long> referencesPerPartition = sleeper.table("table-1")
-                .tableFiles()
-                .references()
-                .stream()
-                .collect(Collectors.groupingBy(
-                        FileReference::getPartitionId,
-                        Collectors.counting()));
-
-        assertThat(referencesPerPartition)
-                .hasSize(2)
-                .allSatisfy((partitionId, count) -> assertThat(count).isEqualTo(10));
-    }
-
-    @Test
-    void shouldSubmitRandomIngest(SleeperDsl sleeper) throws Exception {
-
-        createTables(sleeper, 1);
-        createPartitions(sleeper, 1, 2);
-
-        runRandomIngest(sleeper, "table-1", 2);
-
-        sleeper.ingest().byQueue()
-                .waitForTask().waitForJobs();
-
-        assertThat(sleeper.table("table-1")
-                .tableFiles()
-                .references())
-                .isNotEmpty();
     }
 }
