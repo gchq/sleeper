@@ -96,10 +96,10 @@ public class CompactionST {
 
         // When compaction jobs are created and completed across multiple partitions
         sleeper.compaction()
-                // Merge files A and B on LL and LR, split C one level down to L and R
-                .createJobs(2).waitForTasks(1).waitForJobs()
-                // Split C another level to LL and LR, merge it with the existing data
-                .createJobs(4).waitForTasks(1).waitForJobs();
+                // Split C straight down to all 4 leaves, merge it with A on LL and LR, and with B on RL and RR
+                .createJobs(4).waitForTasks(1).waitForJobs()
+                // Merge B with the output of the first jobs on LL and LR
+                .createJobs(2).waitForTasks(1).waitForJobs();
 
         // Then all data is preserved
         assertThat(sleeper.directQuery().allRowsInTable())
@@ -146,10 +146,10 @@ public class CompactionST {
 
         // When compaction jobs are created and completed across multiple partitions
         sleeper.compaction()
-                // Merge files A and B on LL and LR, split C one level down to L and R
-                .createJobs(2).waitForTasks(1).waitForJobs()
-                // Split C another level to LL and LR, merge it with the existing data
-                .createJobs(4).waitForTasks(1).waitForJobs();
+                // Split C straight down to all 4 leaves, merge it with A on LL and LR, and with B on RL and RR
+                .createJobs(4).waitForTasks(1).waitForJobs()
+                // Merge B with the output of the first jobs on LL and LR
+                .createJobs(2).waitForTasks(1).waitForJobs();
 
         // Then all data is preserved
         assertThat(sleeper.directQuery().allRowsInTable())
