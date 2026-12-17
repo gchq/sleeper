@@ -30,8 +30,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Groups the file references in a Sleeper table by partition, for a compaction strategy to create jobs from. This
- * includes any partition that has file references with no job assigned, whether or not it is a leaf partition.
+ * Groups the file references in a Sleeper table by partition, for a compaction strategy to create jobs from.
  */
 public class CompactionStrategyIndex {
     private final List<FilesInPartition> filesInPartitions;
@@ -61,12 +60,6 @@ public class CompactionStrategyIndex {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Retrieves the file references in each partition that has file references with no job assigned. The partitions
-     * may include partitions that are not leaves.
-     *
-     * @return the file references in each partition
-     */
     public List<FilesInPartition> getFilesInPartitions() {
         return filesInPartitions;
     }

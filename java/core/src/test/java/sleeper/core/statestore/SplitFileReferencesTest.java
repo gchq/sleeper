@@ -35,6 +35,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.testutils.InstancePropertiesTestHelper.createTestInstanceProperties;
 import static sleeper.core.properties.testutils.TablePropertiesTestHelper.createTestTableProperties;
 import static sleeper.core.schema.SchemaTestHelper.createSchemaWithKey;
@@ -65,7 +67,7 @@ public class SplitFileReferencesTest {
         update(store).addFile(file);
 
         // When
-        SplitFileReferences.from(store).split();
+        split(store);
 
         // Then
         assertThat(store.getFileReferences()).containsExactly(
@@ -80,7 +82,7 @@ public class SplitFileReferencesTest {
         update(store).addFile(file);
 
         // When
-        SplitFileReferences.from(store).split();
+        split(store);
 
         // Then
         assertThat(store.getFileReferences()).containsExactly(file);
@@ -95,7 +97,7 @@ public class SplitFileReferencesTest {
                 assignJobOnPartitionToFiles("job1", "root", List.of("file1"))));
 
         // When
-        SplitFileReferences.from(store).split();
+        split(store);
 
         // Then
         assertThat(store.getFileReferences()).containsExactly(withJobId("job1", file));
@@ -114,7 +116,7 @@ public class SplitFileReferencesTest {
         update(deeperStore).addFile(file);
 
         // When
-        SplitFileReferences.from(deeperStore).split();
+        split(deeperStore);
 
         // Then
         assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
@@ -137,7 +139,7 @@ public class SplitFileReferencesTest {
         update(deeperStore).addFile(file);
 
         // When
-        SplitFileReferences.from(deeperStore).split();
+        split(deeperStore);
 
         // Then
         assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
@@ -158,7 +160,7 @@ public class SplitFileReferencesTest {
         update(deeperStore).addFile(file);
 
         // When
-        SplitFileReferences.from(deeperStore).split();
+        split(deeperStore);
 
         // Then the references are the same as splitting one level at a time, with 103 / 2 = 51, then 51 / 2 = 25
         assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
@@ -183,7 +185,7 @@ public class SplitFileReferencesTest {
         update(deeperStore).addFiles(List.of(rootFile, leftFile));
 
         // When
-        SplitFileReferences.from(deeperStore).split();
+        split(deeperStore);
 
         // Then
         assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
@@ -210,7 +212,7 @@ public class SplitFileReferencesTest {
         update(deepStore).addFile(file);
 
         // When
-        SplitFileReferences.from(deepStore).split();
+        split(deepStore);
 
         // Then the references are the same as splitting one level at a time down the left side.
         // The two leaves 64 levels down, R64 and P64, get 0 rows. Java would treat a shift of 64 on a long as a shift
@@ -242,7 +244,7 @@ public class SplitFileReferencesTest {
         update(deeperStore).addFile(file);
 
         // When
-        SplitFileReferences.from(deeperStore).split();
+        split(deeperStore);
 
         // Then each leaf gets 0 rows, the same as splitting one level at a time, with 3 / 2 = 1, then 1 / 2 = 0
         assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
@@ -259,6 +261,12 @@ public class SplitFileReferencesTest {
         private final Instant beforeMaxAge = DEFAULT_UPDATE_TIME.plus(Duration.ofMinutes(30));
         private final Instant afterMaxAge = DEFAULT_UPDATE_TIME.plus(Duration.ofHours(2));
 
+        @BeforeEach
+        void setUp() {
+            tableProperties.setNumber(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS, 100);
+            tableProperties.setNumber(COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES, 60);
+        }
+
         @Test
         void shouldNotSplitFileWithFewerRowsThanMinimum() throws Exception {
             // Given
@@ -266,7 +274,7 @@ public class SplitFileReferencesTest {
             update(store).addFile(file);
 
             // When
-            SplitFileReferences.from(store).split(100, maxAge, beforeMaxAge);
+            splitAtTime(store, beforeMaxAge);
 
             // Then
             assertThat(store.getFileReferences()).containsExactly(file);
@@ -279,7 +287,7 @@ public class SplitFileReferencesTest {
             update(store).addFile(file);
 
             // When
-            SplitFileReferences.from(store).split(100, maxAge, beforeMaxAge);
+            splitAtTime(store, beforeMaxAge);
 
             // Then
             assertThat(store.getFileReferences()).containsExactly(
@@ -295,7 +303,7 @@ public class SplitFileReferencesTest {
             update(store).addFiles(List.of(bigFile, smallFile));
 
             // When
-            SplitFileReferences.from(store).split(100, maxAge, beforeMaxAge);
+            splitAtTime(store, beforeMaxAge);
 
             // Then
             assertThat(store.getFileReferences()).containsExactlyInAnyOrder(
@@ -316,7 +324,7 @@ public class SplitFileReferencesTest {
             update(deeperStore).addFile(file);
 
             // When
-            SplitFileReferences.from(deeperStore).split(100, maxAge, afterMaxAge);
+            splitAtTime(deeperStore, afterMaxAge);
 
             // Then
             assertThat(deeperStore.getFileReferences()).containsExactlyInAnyOrder(
@@ -332,7 +340,7 @@ public class SplitFileReferencesTest {
             update(store).addFile(file);
 
             // When
-            SplitFileReferences.from(store).split(100, maxAge, DEFAULT_UPDATE_TIME.plus(maxAge));
+            splitAtTime(store, DEFAULT_UPDATE_TIME.plus(maxAge));
 
             // Then
             assertThat(store.getFileReferences()).containsExactly(file);
@@ -344,8 +352,25 @@ public class SplitFileReferencesTest {
             FileReference file = factory.rootFile("file1", 0L);
             update(store).addFile(file);
 
+            tableProperties.setNumber(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS, 0);
+
             // When
-            SplitFileReferences.from(store).split(0, maxAge, beforeMaxAge);
+            splitAtTime(store, beforeMaxAge);
+
+            // Then
+            assertThat(store.getFileReferences()).containsExactly(
+                    splitFile(file, "L"),
+                    splitFile(file, "R"));
+        }
+
+        @Test
+        void shouldSplitSmallNewFileWhenSplittingAllToLeaves() throws Exception {
+            // Given
+            FileReference file = factory.rootFile("file1", 10L);
+            update(store).addFile(file);
+
+            // When
+            SplitFileReferences.from(store).splitAllToLeaves();
 
             // Then
             assertThat(store.getFileReferences()).containsExactly(
@@ -360,7 +385,7 @@ public class SplitFileReferencesTest {
             update(store).addFile(file);
 
             // When
-            SplitFileReferences.from(store).split(100, maxAge, afterMaxAge);
+            splitAtTime(store, afterMaxAge);
 
             // Then
             assertThat(store.getFileReferences()).containsExactly(file);
@@ -379,7 +404,7 @@ public class SplitFileReferencesTest {
             store.fixFileUpdateTime(DEFAULT_UPDATE_TIME);
 
             // When we split 2 hours after the default update time, with a maximum age of 1 hour
-            SplitFileReferences.from(store).split(100, maxAge, afterMaxAge);
+            splitAtTime(store, afterMaxAge);
 
             // Then the old file is split, and the new file is only 30 minutes old so it stays
             assertThat(store.getFileReferences()).containsExactlyInAnyOrder(
@@ -387,6 +412,14 @@ public class SplitFileReferencesTest {
                     splitFile(oldFile, "L"),
                     splitFile(oldFile, "R"));
         }
+    }
+
+    private void split(StateStore stateStore) {
+        splitAtTime(stateStore, DEFAULT_UPDATE_TIME);
+    }
+
+    private void splitAtTime(StateStore stateStore, Instant now) {
+        SplitFileReferences.from(stateStore).split(tableProperties, now);
     }
 
     private StateStore storeWithPartitions(PartitionsBuilder partitionsBuilder) {

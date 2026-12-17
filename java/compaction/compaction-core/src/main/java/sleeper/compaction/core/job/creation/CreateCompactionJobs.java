@@ -35,7 +35,6 @@ import sleeper.core.util.LoggedDuration;
 import sleeper.core.util.ObjectFactory;
 import sleeper.core.util.ObjectFactoryException;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -49,8 +48,6 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static sleeper.core.properties.table.TableProperty.COMPACTION_FILES_BATCH_SIZE;
-import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES;
-import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_STRATEGY_CLASS;
 import static sleeper.core.properties.table.TableProperty.TABLE_NAME;
 
@@ -98,12 +95,9 @@ public class CreateCompactionJobs {
         LOGGER.info("Performing pre-splits on files in table {}", table.getStatus());
         Instant preSplitStartTime = Instant.now();
         if (forceAllFiles) {
-            SplitFileReferences.from(stateStore).split();
+            SplitFileReferences.from(stateStore).splitAllToLeaves();
         } else {
-            SplitFileReferences.from(stateStore).split(
-                    table.getLong(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS),
-                    Duration.ofMinutes(table.getInt(COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES)),
-                    preSplitStartTime);
+            SplitFileReferences.from(stateStore).split(table, preSplitStartTime);
         }
         LOGGER.info("Pre-split files in partitions, took {}", LoggedDuration.withShortOutput(preSplitStartTime, Instant.now()));
         Instant finishTime = createJobsForTable(table, stateStore, forceAllFiles);

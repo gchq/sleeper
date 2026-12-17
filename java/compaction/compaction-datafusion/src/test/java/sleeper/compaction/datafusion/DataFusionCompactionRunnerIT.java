@@ -45,7 +45,6 @@ import sleeper.core.schema.type.MapType;
 import sleeper.core.schema.type.StringType;
 import sleeper.core.statestore.FileReference;
 import sleeper.core.statestore.FileReferenceFactory;
-import sleeper.core.statestore.SplitFileReferenceRequest;
 import sleeper.core.statestore.SplitFileReferences;
 import sleeper.core.statestore.StateStore;
 import sleeper.core.statestore.testutils.FixedStateStoreProvider;
@@ -76,7 +75,6 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongConsumer;
-import java.util.stream.LongStream;
 
 import static java.nio.file.Files.createTempDirectory;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -141,42 +139,6 @@ public class DataFusionCompactionRunnerIT {
         assertThat(stateStore.getFileReferences())
                 .containsExactly(outputFileReference(job, 2));
         assertThat(getRowsProcessed(job)).isEqualTo(new RowsProcessed(2, 2));
-    }
-
-    @Test
-    void shouldOnlyOutputRowsInRegionWhenCompactingFilesOnPartitionThatIsNotALeaf() throws Exception {
-        // Given a partition tree where L has children LL and LR
-        tableProperties.setSchema(createSchemaWithKey("key", new LongType()));
-        update(stateStore).initialise(new PartitionsBuilder(tableProperties)
-                .rootFirst("root")
-                .splitToNewChildren("root", "L", "R", 100L)
-                .splitToNewChildren("L", "LL", "LR", 50L)
-                .buildList());
-        // And two files written to the root partition, covering keys 0 to 199
-        List<Row> evenRows = LongStream.range(0, 100).mapToObj(i -> new Row(Map.of("key", i * 2))).toList();
-        List<Row> oddRows = LongStream.range(0, 100).mapToObj(i -> new Row(Map.of("key", i * 2 + 1))).toList();
-        String file1 = writeFileForPartition("root", evenRows);
-        String file2 = writeFileForPartition("root", oddRows);
-        // And the files are split one level down, so they are referenced on L, which is not a leaf
-        update(stateStore).splitFileReferences(List.of(
-                SplitFileReferenceRequest.splitFileToChildPartitions(getRootFileReference(file1), "L", "R"),
-                SplitFileReferenceRequest.splitFileToChildPartitions(getRootFileReference(file2), "L", "R")));
-        CompactionJob job = createCompactionForPartition("test-job", "L", List.of(file1, file2));
-
-        // When
-        runTask(job);
-
-        // Then the output only holds the rows in L, keys 0 to 99
-        List<Row> expected = LongStream.range(0, 100).mapToObj(i -> new Row(Map.of("key", i))).toList();
-        assertThat(stateStore.getPartition("L").isLeafPartition()).isFalse();
-        assertThat(getRowsProcessed(job)).isEqualTo(new RowsProcessed(100, 100));
-        assertThat(readDataFile(job.getOutputFile()))
-                .isEqualTo(expected);
-        assertThat(SketchesDeciles.from(readSketches(job.getOutputFile())))
-                .isEqualTo(SketchesDeciles.from(tableProperties, expected));
-        assertThat(stateStore.getFileReferences())
-                .filteredOn(file -> file.getPartitionId().equals("L"))
-                .containsExactly(outputFileReference(job, 100));
     }
 
     @Nested
@@ -338,7 +300,7 @@ public class DataFusionCompactionRunnerIT {
             Row row1 = new Row(Map.of("key", "abc\0abc"));
             Row row2 = new Row(Map.of("key", "abc\0ghi"));
             String input = writeFileForPartition("root", List.of(row1, row2));
-            SplitFileReferences.from(stateStore).split();
+            SplitFileReferences.from(stateStore).splitAllToLeaves();
             CompactionJob job = createCompactionForPartition("test-job", "L", List.of(input));
 
             // When
@@ -737,12 +699,6 @@ public class DataFusionCompactionRunnerIT {
         update(stateStore).addFile(FileReferenceFactory.from(stateStore).partitionFile(partitionId, dataFile, rows.size()));
         sketchesStore.saveFileSketches(dataFile, schema, sketches);
         return dataFile;
-    }
-
-    private FileReference getRootFileReference(String filename) {
-        return stateStore.getFileReferences().stream()
-                .filter(file -> file.getFilename().equals(filename) && file.getPartitionId().equals("root"))
-                .findFirst().orElseThrow();
     }
 
     private CompactionJob createCompactionForPartition(String jobId, String partitionId, List<String> filenames) {

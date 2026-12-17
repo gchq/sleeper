@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory;
 
 import sleeper.core.partition.Partition;
 import sleeper.core.partition.PartitionTree;
+import sleeper.core.properties.table.TableProperties;
 import sleeper.core.statestore.transactionlog.transaction.impl.SplitFileReferencesTransaction;
 
 import java.time.Duration;
@@ -31,6 +32,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static java.util.function.Predicate.not;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS;
 
 /**
  * Updates the state store to push references to all files down the partition tree to the leaf partitions.
@@ -62,29 +65,29 @@ public class SplitFileReferences {
      *
      * @throws StateStoreException thrown if the state store fails to update
      */
-    public void split() throws StateStoreException {
+    public void splitAllToLeaves() throws StateStoreException {
         split(0, Duration.ZERO, Instant.now());
     }
 
     /**
-     * Performs splits on file references on non-leaf partitions. File references are split if they are big enough or
-     * old enough. Updates the state store, and replaces each such file reference with references on all the leaf
-     * partitions below its partition.
-     * <p>
-     * A file reference is only split if it has at least the minimum number of rows, or if it was last updated in the
-     * state store longer ago than the maximum age. Other file references stay where they are. With a minimum of 0,
-     * every file reference on a non-leaf partition is split.
+     * Performs splits on file references on partitions that are not leaves, if they meet the criteria configured for
+     * the Sleeper table. Updates the state store, and replaces each such file reference on a partition that is not a
+     * leaf with references on all the leaf partitions below it.
      * <p>
      * The number of rows in each new reference is estimated by assuming the data is split evenly at each level of the
      * partition tree. A leaf partition that is k levels below the original partition gets 1/2^k of the rows.
      *
-     * @param  minRows             the minimum number of rows in a file reference for it to be split
-     * @param  maxAge              the maximum time a file reference with fewer rows than the minimum may stay on its
-     *                             partition before it is split
-     * @param  now                 the current time, to compare against the maximum age
+     * @param  tableProperties     the table properties
+     * @param  now                 the time now
      * @throws StateStoreException thrown if the state store fails to update
      */
-    public void split(long minRows, Duration maxAge, Instant now) throws StateStoreException {
+    public void split(TableProperties tableProperties, Instant now) throws StateStoreException {
+        split(tableProperties.getLong(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS),
+                Duration.ofMinutes(tableProperties.getInt(COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES)),
+                now);
+    }
+
+    private void split(long minRows, Duration maxAge, Instant now) throws StateStoreException {
         Instant splitIfUpdatedBefore = now.minus(maxAge);
         Map<String, List<FileReference>> fileReferencesByPartitionId = stateStore.getFileReferencesWithNoJobId().stream()
                 .filter(fileReference -> shouldSplit(fileReference, minRows, splitIfUpdatedBefore))

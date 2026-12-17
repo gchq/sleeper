@@ -24,9 +24,7 @@ import sleeper.core.properties.table.TableProperties;
 import java.util.List;
 
 /**
- * Creates compaction jobs for the files in one partition. The partition may or may not be a leaf: a partition that is
- * not a leaf is included if it holds file references that have not been split down to the leaves, see
- * `sleeper.table.compaction.file.reference.split.min.rows`.
+ * Creates compaction jobs for the files in one partition.
  */
 public interface PartitionCompactionStrategy {
 

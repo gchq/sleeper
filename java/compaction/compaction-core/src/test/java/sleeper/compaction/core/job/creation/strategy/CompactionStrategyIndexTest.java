@@ -15,8 +15,6 @@
  */
 package sleeper.compaction.core.job.creation.strategy;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import sleeper.compaction.core.job.creation.strategy.CompactionStrategyIndex.FilesInPartition;
@@ -36,68 +34,64 @@ public class CompactionStrategyIndexTest {
     private final TableStatus tableStatus = TableStatus.uniqueIdAndName("test-table-id", "test-table", true);
     private final Schema schema = createSchemaWithKey("test");
 
-    @Nested
-    @DisplayName("Unassigned files")
-    class UnassignedFiles {
-        @Test
-        void shouldIndexOneLeafPartitionWithMultipleFiles() {
-            // Given
-            PartitionsBuilder partitionsBuilder = new PartitionsBuilder(schema)
-                    .rootFirst("root");
-            FileReferenceFactory factory = FileReferenceFactory.from(partitionsBuilder.buildTree());
-            FileReference file1 = factory.rootFile("file1.parquet", 456L);
-            FileReference file2 = factory.rootFile("file2.parquet", 789L);
-            FileReference file3 = factory.rootFile("file3.parquet", 123L);
-            List<FileReference> allFileReferences = List.of(file1, file2, file3);
+    @Test
+    void shouldIndexOneLeafPartitionWithMultipleFiles() {
+        // Given
+        PartitionsBuilder partitionsBuilder = new PartitionsBuilder(schema)
+                .rootFirst("root");
+        FileReferenceFactory factory = FileReferenceFactory.from(partitionsBuilder.buildTree());
+        FileReference file1 = factory.rootFile("file1.parquet", 456L);
+        FileReference file2 = factory.rootFile("file2.parquet", 789L);
+        FileReference file3 = factory.rootFile("file3.parquet", 123L);
+        List<FileReference> allFileReferences = List.of(file1, file2, file3);
 
-            // When
-            CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
+        // When
+        CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
 
-            // Then
-            assertThat(index.getFilesInPartitions())
-                    .containsExactly(unassignedFilesInPartition("root", List.of(file3, file1, file2)));
-        }
+        // Then
+        assertThat(index.getFilesInPartitions())
+                .containsExactly(unassignedFilesInPartition("root", List.of(file3, file1, file2)));
+    }
 
-        @Test
-        void shouldIndexMultipleFilesWithSameNumberOfRows() {
-            // Given
-            PartitionsBuilder partitionsBuilder = new PartitionsBuilder(schema)
-                    .rootFirst("root");
-            FileReferenceFactory factory = FileReferenceFactory.from(partitionsBuilder.buildTree());
-            FileReference file1 = factory.rootFile("file1.parquet", 100L);
-            FileReference file2 = factory.rootFile("file2.parquet", 100L);
-            FileReference file3 = factory.rootFile("file3.parquet", 100L);
-            List<FileReference> allFileReferences = List.of(file1, file2, file3);
+    @Test
+    void shouldIndexMultipleFilesWithSameNumberOfRows() {
+        // Given
+        PartitionsBuilder partitionsBuilder = new PartitionsBuilder(schema)
+                .rootFirst("root");
+        FileReferenceFactory factory = FileReferenceFactory.from(partitionsBuilder.buildTree());
+        FileReference file1 = factory.rootFile("file1.parquet", 100L);
+        FileReference file2 = factory.rootFile("file2.parquet", 100L);
+        FileReference file3 = factory.rootFile("file3.parquet", 100L);
+        List<FileReference> allFileReferences = List.of(file1, file2, file3);
 
-            // When
-            CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
+        // When
+        CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
 
-            // Then
-            assertThat(index.getFilesInPartitions())
-                    .containsExactly(unassignedFilesInPartition("root", List.of(file1, file2, file3)));
-        }
+        // Then
+        assertThat(index.getFilesInPartitions())
+                .containsExactly(unassignedFilesInPartition("root", List.of(file1, file2, file3)));
+    }
 
-        @Test
-        void shouldIndexMultipleLeafPartitionsWithMultipleFiles() {
-            // Given
-            PartitionsBuilder partitionsBuilder = new PartitionsBuilder(schema)
-                    .rootFirst("root")
-                    .splitToNewChildren("root", "L", "R", 123L);
-            FileReferenceFactory factory = FileReferenceFactory.from(partitionsBuilder.buildTree());
-            FileReference file1 = factory.partitionFile("L", "file1.parquet", 120L);
-            FileReference file2 = factory.partitionFile("R", "file2.parquet", 456L);
-            FileReference file3 = factory.partitionFile("R", "file3.parquet", 789L);
-            List<FileReference> allFileReferences = List.of(file1, file2, file3);
+    @Test
+    void shouldIndexMultipleLeafPartitionsWithMultipleFiles() {
+        // Given
+        PartitionsBuilder partitionsBuilder = new PartitionsBuilder(schema)
+                .rootFirst("root")
+                .splitToNewChildren("root", "L", "R", 123L);
+        FileReferenceFactory factory = FileReferenceFactory.from(partitionsBuilder.buildTree());
+        FileReference file1 = factory.partitionFile("L", "file1.parquet", 120L);
+        FileReference file2 = factory.partitionFile("R", "file2.parquet", 456L);
+        FileReference file3 = factory.partitionFile("R", "file3.parquet", 789L);
+        List<FileReference> allFileReferences = List.of(file1, file2, file3);
 
-            // When
-            CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
+        // When
+        CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, allFileReferences, partitionsBuilder.buildList());
 
-            // Then
-            assertThat(index.getFilesInPartitions())
-                    .containsExactlyInAnyOrder(
-                            unassignedFilesInPartition("L", List.of(file1)),
-                            unassignedFilesInPartition("R", List.of(file2, file3)));
-        }
+        // Then
+        assertThat(index.getFilesInPartitions())
+                .containsExactlyInAnyOrder(
+                        unassignedFilesInPartition("L", List.of(file1)),
+                        unassignedFilesInPartition("R", List.of(file2, file3)));
     }
 
     @Test
@@ -165,7 +159,7 @@ public class CompactionStrategyIndexTest {
     }
 
     @Test
-    void shouldIndexFilesInNonLeafAndLeafPartitionsSeparately() {
+    void shouldIndexFilesInNonLeafAndLeafPartitions() {
         // Given
         PartitionsBuilder partitionsBuilder = new PartitionsBuilder(schema)
                 .rootFirst("root")
@@ -183,6 +177,23 @@ public class CompactionStrategyIndexTest {
                 .containsExactlyInAnyOrder(
                         unassignedFilesInPartition("root", List.of(rootFile)),
                         unassignedFilesInPartition("L", List.of(leftFile)));
+    }
+
+    @Test
+    void shouldIgnoreFilesOnPartitionNotInTree() {
+        // Given
+        PartitionsBuilder partitionsBuilder = new PartitionsBuilder(schema)
+                .rootFirst("root");
+        FileReferenceFactory factory = FileReferenceFactory.from(partitionsBuilder.buildTree());
+        FileReference file = factory.rootFile("file.parquet", 100L).toBuilder()
+                .partitionId("not-in-tree")
+                .build();
+
+        // When
+        CompactionStrategyIndex index = new CompactionStrategyIndex(tableStatus, List.of(file), partitionsBuilder.buildList());
+
+        // Then
+        assertThat(index.getFilesInPartitions()).isEmpty();
     }
 
     private FilesInPartition unassignedFilesInPartition(String partitionId, List<FileReference> unassignedFiles) {
