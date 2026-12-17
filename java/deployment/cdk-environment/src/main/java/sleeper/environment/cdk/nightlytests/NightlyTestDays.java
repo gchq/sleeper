@@ -44,14 +44,26 @@ public class NightlyTestDays {
     private final List<DayOfWeek> functionalDays;
     private final List<DayOfWeek> performanceDays;
 
-    public NightlyTestDays(List<DayOfWeek> functionalDays, List<DayOfWeek> performanceDays) {
+    private NightlyTestDays(List<DayOfWeek> functionalDays, List<DayOfWeek> performanceDays) {
         Set<DayOfWeek> daysWithBothSuites = new HashSet<>(functionalDays);
         daysWithBothSuites.retainAll(performanceDays);
         if (!daysWithBothSuites.isEmpty()) {
-            throw new IllegalArgumentException("Functional and performance tests cannot run on the same day, found: " + daysWithBothSuites);
+            throw new IllegalArgumentException(
+                    "Expected one test suite per day. Note that the functional suite is a subset of the performance suite. The following days include multiple test suites: " + daysWithBothSuites);
         }
         this.functionalDays = functionalDays;
         this.performanceDays = performanceDays;
+    }
+
+    /**
+     * Creates an instance of this class with the given days for functional and performance test suites.
+     *
+     * @param  functionalDays  the days that should run the functional test suite
+     * @param  performanceDays the days that should run the performance test suite
+     * @return                 the settings
+     */
+    public static NightlyTestDays functionalAndPerformanceDays(List<DayOfWeek> functionalDays, List<DayOfWeek> performanceDays) {
+        return new NightlyTestDays(functionalDays, performanceDays);
     }
 
     /**

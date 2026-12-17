@@ -104,7 +104,7 @@ class LoadUserDataUtilTest {
                         VPC_ID.value("my-vpc"),
                         NIGHTLY_TEST_SUBNETS.value("subnet-1", "subnet-2"),
                         NIGHTLY_TEST_BUCKET.value("my-bucket")))
-                .nightlyTestDays(new NightlyTestDays(List.of(MONDAY, FRIDAY), List.of(SATURDAY)))
+                .nightlyTestDays(NightlyTestDays.functionalAndPerformanceDays(List.of(MONDAY, FRIDAY), List.of(SATURDAY)))
                 .build());
 
         assertThat(crontab.lines().filter(line -> !line.isBlank() && !line.startsWith("#")))

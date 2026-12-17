@@ -31,28 +31,28 @@ public class NightlyTestDaysTest {
 
     @Test
     void shouldFormatFunctionalTestDays() {
-        NightlyTestDays days = new NightlyTestDays(List.of(MONDAY, FRIDAY), List.of(SATURDAY));
+        NightlyTestDays days = NightlyTestDays.functionalAndPerformanceDays(List.of(MONDAY, FRIDAY), List.of(SATURDAY));
 
         assertThat(days.functionalCron()).isEqualTo("MON,FRI");
     }
 
     @Test
     void shouldFormatPerformanceTestDays() {
-        NightlyTestDays days = new NightlyTestDays(List.of(MONDAY), List.of(WEDNESDAY, SATURDAY));
+        NightlyTestDays days = NightlyTestDays.functionalAndPerformanceDays(List.of(MONDAY), List.of(WEDNESDAY, SATURDAY));
 
         assertThat(days.performanceCron()).isEqualTo("WED,SAT");
     }
 
     @Test
     void shouldFormatDaysWithAnyTestStartingFromSunday() {
-        NightlyTestDays days = new NightlyTestDays(List.of(SATURDAY, MONDAY), List.of(SUNDAY, WEDNESDAY));
+        NightlyTestDays days = NightlyTestDays.functionalAndPerformanceDays(List.of(SATURDAY, MONDAY), List.of(SUNDAY, WEDNESDAY));
 
         assertThat(days.anyTestCron()).isEqualTo("SUN,MON,WED,SAT");
     }
 
     @Test
     void shouldRefuseMoreThanOneTestSuiteOnTheSameDay() {
-        assertThatThrownBy(() -> new NightlyTestDays(List.of(MONDAY, WEDNESDAY), List.of(WEDNESDAY, FRIDAY)))
+        assertThatThrownBy(() -> NightlyTestDays.functionalAndPerformanceDays(List.of(MONDAY, WEDNESDAY), List.of(WEDNESDAY, FRIDAY)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Functional and performance tests cannot run on the same day, found: [WEDNESDAY]");
     }
