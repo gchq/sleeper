@@ -135,7 +135,7 @@ public class CreateCompactionJobsTest {
     class HandleSplitFileReferences {
 
         @Test
-        public void shouldPreSplitFilesOneLevelDownPartitionTreeBeforeCreatingNoCompactionJobs() throws Exception {
+        public void shouldPreSplitFilesSeveralLevelsDownToLeafPartitionsBeforeCreatingCompactionJobs() throws Exception {
             // Given
             tableProperties.set(COMPACTION_STRATEGY_CLASS, SizeRatioCompactionStrategy.class.getName());
             update(stateStore).initialise(new PartitionsBuilder(schema)
@@ -149,15 +149,48 @@ public class CreateCompactionJobsTest {
             update(stateStore).addFiles(List.of(fileReference1, fileReference2));
 
             // When
-            createJobsWithStrategy(fixJobIds("partition-b-job", "partition-c-job"));
+            createJobsWithStrategy(fixJobIds("job-1", "job-2", "job-3", "job-4"));
 
             // Then
+            assertThat(jobs).containsExactly(
+                    compactionFactory().createCompactionJobWithFilenames("job-1", List.of("file1", "file2"), "B1"),
+                    compactionFactory().createCompactionJobWithFilenames("job-2", List.of("file1", "file2"), "B2"),
+                    compactionFactory().createCompactionJobWithFilenames("job-3", List.of("file1", "file2"), "C1"),
+                    compactionFactory().createCompactionJobWithFilenames("job-4", List.of("file1", "file2"), "C2"));
+            assertThat(stateStore.getFileReferences()).containsExactlyInAnyOrder(
+                    withJobId("job-1", splitFileToLeaf(fileReference1, "B1", 50L)),
+                    withJobId("job-1", splitFileToLeaf(fileReference2, "B1", 50L)),
+                    withJobId("job-2", splitFileToLeaf(fileReference1, "B2", 50L)),
+                    withJobId("job-2", splitFileToLeaf(fileReference2, "B2", 50L)),
+                    withJobId("job-3", splitFileToLeaf(fileReference1, "C1", 50L)),
+                    withJobId("job-3", splitFileToLeaf(fileReference2, "C1", 50L)),
+                    withJobId("job-4", splitFileToLeaf(fileReference1, "C2", 50L)),
+                    withJobId("job-4", splitFileToLeaf(fileReference2, "C2", 50L)));
+        }
+
+        @Test
+        public void shouldPreSplitFilesToLeafPartitionsBeforeCreatingNoCompactionJobs() throws Exception {
+            // Given a file on the root partition, two levels above the leaves
+            tableProperties.set(COMPACTION_STRATEGY_CLASS, SizeRatioCompactionStrategy.class.getName());
+            update(stateStore).initialise(new PartitionsBuilder(schema)
+                    .rootFirst("A")
+                    .splitToNewChildren("A", "B", "C", "ddd")
+                    .splitToNewChildren("B", "B1", "B2", "aaa")
+                    .splitToNewChildren("C", "C1", "C2", "fff")
+                    .buildList());
+            FileReference fileReference = fileFactory().partitionFile("A", "file1", 200L);
+            update(stateStore).addFile(fileReference);
+
+            // When
+            createJobsWithStrategy(fixJobIds());
+
+            // Then the file is split to the leaves, but there is only one file on each leaf so no jobs are created
             assertThat(jobs).isEmpty();
             assertThat(stateStore.getFileReferences()).containsExactlyInAnyOrder(
-                    splitFile(fileReference1, "B"),
-                    splitFile(fileReference2, "B"),
-                    splitFile(fileReference1, "C"),
-                    splitFile(fileReference2, "C"));
+                    splitFileToLeaf(fileReference, "B1", 50L),
+                    splitFileToLeaf(fileReference, "B2", 50L),
+                    splitFileToLeaf(fileReference, "C1", 50L),
+                    splitFileToLeaf(fileReference, "C2", 50L));
         }
 
         @Test
@@ -329,6 +362,37 @@ public class CreateCompactionJobsTest {
             // Then a compaction job will be created for the files skipped by the BasicCompactionStrategy
             assertThat(jobs).containsExactly(
                     compactionFactory().createCompactionJob("test-job", List.of(fileReference1), "L"));
+        }
+
+        @Test
+        void shouldSplitFileSeveralLevelsDownAndCreateJobOnEachLeafWhenCompactingAllFiles() throws Exception {
+            // Given we use the BasicCompactionStrategy with a batch size of 3
+            tableProperties.set(COMPACTION_STRATEGY_CLASS, BasicCompactionStrategy.class.getName());
+            tableProperties.set(COMPACTION_FILES_BATCH_SIZE, "3");
+            update(stateStore).initialise(new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", "ddd")
+                    .splitToNewChildren("L", "LL", "LR", "aaa")
+                    .splitToNewChildren("R", "RL", "RR", "fff")
+                    .buildList());
+            // And we have 1 file on the root partition, two levels above the leaves
+            FileReference rootFile = fileFactory().rootFile("file1", 200L);
+            update(stateStore).addFile(rootFile);
+
+            // When we force create jobs
+            createJobWithForceAllFiles(fixJobIds("job-1", "job-2", "job-3", "job-4"));
+
+            // Then the file is split straight to the leaves, and a job is created on each leaf in the same run
+            assertThat(jobs).containsExactly(
+                    compactionFactory().createCompactionJobWithFilenames("job-1", List.of("file1"), "LL"),
+                    compactionFactory().createCompactionJobWithFilenames("job-2", List.of("file1"), "LR"),
+                    compactionFactory().createCompactionJobWithFilenames("job-3", List.of("file1"), "RL"),
+                    compactionFactory().createCompactionJobWithFilenames("job-4", List.of("file1"), "RR"));
+            assertThat(stateStore.getFileReferences()).containsExactlyInAnyOrder(
+                    withJobId("job-1", splitFileToLeaf(rootFile, "LL", 50L)),
+                    withJobId("job-2", splitFileToLeaf(rootFile, "LR", 50L)),
+                    withJobId("job-3", splitFileToLeaf(rootFile, "RL", 50L)),
+                    withJobId("job-4", splitFileToLeaf(rootFile, "RR", 50L)));
         }
     }
 
@@ -527,6 +591,11 @@ public class CreateCompactionJobsTest {
             jobs.addAll(batch);
             bucketAndKeyToJobs.put(bucketName + "/" + key, batch);
         };
+    }
+
+    private FileReference splitFileToLeaf(FileReference file, String leafPartitionId, long numberOfRows) {
+        return referenceForChildPartition(file, leafPartitionId, numberOfRows)
+                .toBuilder().lastStateStoreUpdateTime(DEFAULT_UPDATE_TIME).build();
     }
 
     private GenerateJobId fixJobIds(String... jobIds) {

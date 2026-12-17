@@ -107,7 +107,7 @@
         <!-- Hadoop declares an old version of dnsjava with vulnerabilities. -->
         <dnsjava.version>3.7.1</dnsjava.version>
         <!-- Spark (via Avro) declares an old version of XZ with vulnerabilities. -->
-        <xz.version>1.12</xz.version>
+        <xz.version>1.13</xz.version>
         <!-- Spark Platform declares an old version of OkHttp with vulnerabilities. -->
         <okhttp3.version>5.5.1</okhttp3.version>
         <!--
@@ -159,7 +159,7 @@
         <aws-lambda-java-events.version>3.16.1</aws-lambda-java-events.version>
         <aws-lambda-java-core.version>1.4.0</aws-lambda-java-core.version>
         <aws-lambda-java-runtime-interface-client.version>2.12.2</aws-lambda-java-runtime-interface-client.version>
-        <aws-lambda-powertools.version>2.11.0</aws-lambda-powertools.version>
+        <aws-lambda-powertools.version>2.12.0</aws-lambda-powertools.version>
         <commons-lang3.version>3.22.0</commons-lang3.version>
         <commons-codec.version>1.23.0</commons-codec.version>
         <commons-io.version>2.22.0</commons-io.version>
@@ -178,24 +178,24 @@
         <jline.version>4.7.1</jline.version>
         <jetbrains-annotations.version>26.1.0</jetbrains-annotations.version>
         <paranamer.version>2.8.3</paranamer.version>
-        <zstd-jni.version>1.6.0-1</zstd-jni.version>
+        <zstd-jni.version>1.6.0-2</zstd-jni.version>
         <airlift.units.version>1.10</airlift.units.version>
         <airlift.slice.version>2.3</airlift.slice.version>
         <!-- Trino and its dependencies declare different versions of Airlift. -->
         <airlift.version>241</airlift.version>
         <!-- Trino and its dependencies declare different versions of OpenTelemetry. -->
-        <opentelemetry.version>1.68.0</opentelemetry.version>
+        <opentelemetry.version>1.69.0</opentelemetry.version>
         <guice.version>7.0.0</guice.version>
         <jol.version>0.17</jol.version>
         <zookeeper.version>3.10.0</zookeeper.version>
-        <jackson.version>2.23.0</jackson.version>
+        <jackson.version>2.23.1</jackson.version>
         <jackson.annotations.version>2.23</jackson.annotations.version>
         <!-- Trino integration uses a different version of JJWT, this is the version used in the build module -->
         <jjwt.build.version>0.13.0</jjwt.build.version>
         <!-- Facebook Collections brings in a vulnerable version of Guava, so we manage this -->
         <guava.version>33.8.0-jre</guava.version>
         <google.errorprone.version>2.53.0</google.errorprone.version>
-        <google.http-client.version>2.2.0</google.http-client.version>
+        <google.http-client.version>2.2.1</google.http-client.version>
         <google.grpc.version>1.86.0</google.grpc.version>
         <google.j2objc.version>3.1</google.j2objc.version>
         <cdk.version>2.278.0</cdk.version>
@@ -267,8 +267,8 @@
         <!-- Maven plugins -->
         <checkstyle.plugin.version>3.6.0</checkstyle.plugin.version>
         <release.plugin.version>3.3.1</release.plugin.version>
-        <surefire.plugin.version>3.6.1</surefire.plugin.version>
-        <failsafe.plugin.version>3.6.1</failsafe.plugin.version>
+        <surefire.plugin.version>3.7.0</surefire.plugin.version>
+        <failsafe.plugin.version>3.7.0</failsafe.plugin.version>
         <surefire.report.plugin.version>${surefire.plugin.version}</surefire.report.plugin.version>
         <aspectj.plugin.version>1.14.1</aspectj.plugin.version>
         <shade.plugin.version>3.6.2</shade.plugin.version>
