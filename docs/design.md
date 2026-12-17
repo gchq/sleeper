@@ -279,7 +279,7 @@ files contain rows sorted by key and sort fields, and are filtered so that only 
 read. The data for an input file that exists within a specific partition can be represented by a file reference.
 The output from the job is a sorted file. As the filtered input files are sorted, it is simple to write out a sorted
 file containing their data. The output file will be written to the same partition that the input files were in.
-Note that the input files for a compaction job must be in the same leaf partition.
+Note that the input files for a compaction job must be in the same partition.
 
 When a compaction job finishes, it needs to update the state store to remove the references representing the input
 files in that partition, create a new reference to the output file, and update the relevant file reference counts.
@@ -292,21 +292,27 @@ simple streaming merge that requires negligible amounts of memory. The input fil
 
 There are two separate stages: the creation of compaction jobs, and the execution of those jobs. Compaction jobs
 are created by a lambda that runs the class `sleeper.compaction.job.creation.lambda.CreateCompactionJobsLambda`. This
-lambda is triggered periodically by a Cloudwatch rule. For each online table, it performs a pre-splitting operation
-on file references in the state store. This involves looking for file references that exist within non-leaf partitions,
-and atomically removing the original reference and creating new references in all the leaf partitions below it. This
-moves file references to the bottom of the tree in a single execution of the lambda. The number of rows in each new
-reference is estimated by assuming the data is split evenly at each level of the tree.
+lambda is triggered periodically by a Cloudwatch rule.
 
 ![Compaction job creation design diagram](design/compaction-job-creation.png)
+
+For each online table, the compaction creation lambda performs a pre-splitting operation on file references in the state
+store. This involves looking for file references that exist within non-leaf partitions, and atomically removing the
+original reference and creating new references in all the leaf partitions below it. This moves file references to the
+bottom of the tree in a single execution of the lambda. The number of rows in each new reference is estimated by
+assuming the data is split evenly at each level of the tree. A table can be configured to leave small, recent file
+references in non-leaf partitions, to be compacted there instead.
 
 The lambda then queries the state store for information about the partitions and the file
 references that do not have a job id (if a file reference has a job id it means that a compaction job has already been
 created for that file). It then uses a compaction strategy to decide what compaction jobs should be created.
-The compaction strategy can be configured independently for each table. The current compaction strategies will only
-create compaction jobs for files that are in leaf partitions at the time of creation (meaning a partition split could
-happen after a job has been created, but before the job has run). Jobs that are created by the strategy are sent
-to an SQS queue.
+The compaction strategy can be configured independently for each table. The compaction strategies create compaction
+jobs for files in any partition that holds file references after pre-splitting of the references. Note that partitions
+can be split at any point, including after a job has been created but before it has run.
+
+Jobs that are created by the strategy are sent to an SQS queue. Because this can be a large number of jobs, this is
+parallelised over batches of pending compaction jobs, which are sent by a compaction dispatch lambda. The dispatcher
+also checks that the input files are locked to the compaction jobs before sending them.
 
 Compaction jobs are executed in ECS tasks running on either Fargate tasks or EC2 instances. These tasks
 retrieve compaction jobs from the SQS queue and execute them. Executing them involves a streaming merge of the

@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory;
 import sleeper.compaction.core.job.CompactionJob;
 import sleeper.compaction.core.job.CompactionJobFactory;
 import sleeper.compaction.core.job.creation.strategy.CompactionStrategyIndex.FilesInPartition;
-import sleeper.compaction.core.job.creation.strategy.LeafPartitionCompactionStrategy;
+import sleeper.compaction.core.job.creation.strategy.PartitionCompactionStrategy;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.statestore.FileReference;
@@ -33,8 +33,8 @@ import java.util.stream.Collectors;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_FILES_BATCH_SIZE;
 import static sleeper.core.properties.table.TableProperty.SIZE_RATIO_COMPACTION_STRATEGY_RATIO;
 
-public class SizeRatioLeafStrategy implements LeafPartitionCompactionStrategy {
-    private static final Logger LOGGER = LoggerFactory.getLogger(SizeRatioLeafStrategy.class);
+public class SizeRatioPartitionStrategy implements PartitionCompactionStrategy {
+    private static final Logger LOGGER = LoggerFactory.getLogger(SizeRatioPartitionStrategy.class);
 
     private int ratio;
     private int compactionFilesBatchSize;
@@ -48,7 +48,7 @@ public class SizeRatioLeafStrategy implements LeafPartitionCompactionStrategy {
     }
 
     @Override
-    public List<CompactionJob> createJobsForLeafPartition(FilesInPartition filesInPartition) {
+    public List<CompactionJob> createJobsForPartition(FilesInPartition filesInPartition) {
         // Find files that meet criteria, i.e. sum of file sizes excluding largest
         // is >= ratio * largest file size.
         List<FileReference> filesThatMeetCriteria = getListOfFilesThatMeetsCriteria(

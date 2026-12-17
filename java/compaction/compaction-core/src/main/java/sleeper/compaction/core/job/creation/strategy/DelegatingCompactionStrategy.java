@@ -29,45 +29,45 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * A wrapper containing behaviour common to compaction strategies. Delegates to {@link LeafPartitionCompactionStrategy}
+ * A wrapper containing behaviour common to compaction strategies. Delegates to {@link PartitionCompactionStrategy}
  * and {@link ShouldCreateJobsStrategy}.
  */
 public class DelegatingCompactionStrategy implements CompactionStrategy {
     private static final Logger LOGGER = LoggerFactory.getLogger(DelegatingCompactionStrategy.class);
 
-    private final LeafPartitionCompactionStrategy leafStrategy;
+    private final PartitionCompactionStrategy partitionStrategy;
     private final ShouldCreateJobsStrategy shouldCreateJobsStrategy;
 
-    public DelegatingCompactionStrategy(LeafPartitionCompactionStrategy leafStrategy) {
-        this.leafStrategy = leafStrategy;
+    public DelegatingCompactionStrategy(PartitionCompactionStrategy partitionStrategy) {
+        this.partitionStrategy = partitionStrategy;
         this.shouldCreateJobsStrategy = ShouldCreateJobsStrategy.yes();
     }
 
     public DelegatingCompactionStrategy(
-            LeafPartitionCompactionStrategy leafStrategy, ShouldCreateJobsStrategy shouldCreateJobsStrategy) {
-        this.leafStrategy = leafStrategy;
+            PartitionCompactionStrategy partitionStrategy, ShouldCreateJobsStrategy shouldCreateJobsStrategy) {
+        this.partitionStrategy = partitionStrategy;
         this.shouldCreateJobsStrategy = shouldCreateJobsStrategy;
     }
 
     public List<CompactionJob> createCompactionJobs(InstanceProperties instanceProperties, TableProperties tableProperties,
             CompactionJobFactory factory, CompactionStrategyIndex index) {
-        leafStrategy.init(instanceProperties, tableProperties, factory);
+        partitionStrategy.init(instanceProperties, tableProperties, factory);
         shouldCreateJobsStrategy.init(instanceProperties, tableProperties);
 
         List<CompactionJob> compactionJobs = new ArrayList<>();
-        for (FilesInPartition filesInPartition : index.getFilesInLeafPartitions()) {
-            compactionJobs.addAll(createJobsForLeafPartition(filesInPartition));
+        for (FilesInPartition filesInPartition : index.getFilesInPartitions()) {
+            compactionJobs.addAll(createJobsForPartition(filesInPartition));
         }
         return compactionJobs;
     }
 
-    private List<CompactionJob> createJobsForLeafPartition(FilesInPartition filesInPartition) {
+    private List<CompactionJob> createJobsForPartition(FilesInPartition filesInPartition) {
         long maxNumberOfJobsToCreate = shouldCreateJobsStrategy.maxCompactionJobsToCreate(filesInPartition);
         if (maxNumberOfJobsToCreate < 1) {
             return Collections.emptyList();
         }
         LOGGER.debug("Max jobs to create = {}", maxNumberOfJobsToCreate);
-        List<CompactionJob> jobs = leafStrategy.createJobsForLeafPartition(filesInPartition);
+        List<CompactionJob> jobs = partitionStrategy.createJobsForPartition(filesInPartition);
         LOGGER.debug("Defined {} compaction job{} for partition {}, table {}",
                 jobs.size(), 1 == jobs.size() ? "" : "s", filesInPartition.getPartitionId(), filesInPartition.getTableStatus());
         while (jobs.size() > maxNumberOfJobsToCreate) {

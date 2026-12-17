@@ -243,7 +243,7 @@ public class TransactionLogFileReferenceStoreTest extends InMemoryTransactionLog
             update(store).addFile(file);
 
             // When
-            SplitFileReferences.from(store).split();
+            SplitFileReferences.from(store).splitAllToLeaves();
 
             // Then
             List<FileReference> expectedReferences = List.of(splitFile(file, "L"), splitFile(file, "R"));
@@ -262,7 +262,7 @@ public class TransactionLogFileReferenceStoreTest extends InMemoryTransactionLog
             update(store).addFiles(List.of(file1, file2));
 
             // When
-            SplitFileReferences.from(store).split();
+            SplitFileReferences.from(store).splitAllToLeaves();
 
             // Then
             List<FileReference> expectedReferences = List.of(
@@ -288,7 +288,7 @@ public class TransactionLogFileReferenceStoreTest extends InMemoryTransactionLog
             update(store).addFiles(List.of(leftFile, rightFile));
 
             // When
-            SplitFileReferences.from(store).split();
+            SplitFileReferences.from(store).splitAllToLeaves();
 
             // Then
             List<FileReference> expectedReferences = List.of(
@@ -313,7 +313,7 @@ public class TransactionLogFileReferenceStoreTest extends InMemoryTransactionLog
             update(store).addFiles(List.of(file1, file2));
 
             // When
-            SplitFileReferences.from(store).split();
+            SplitFileReferences.from(store).splitAllToLeaves();
 
             // Then
             List<FileReference> expectedReferences = List.of(
@@ -337,7 +337,7 @@ public class TransactionLogFileReferenceStoreTest extends InMemoryTransactionLog
             update(store).addFile(file);
 
             // When
-            SplitFileReferences.from(store).split();
+            SplitFileReferences.from(store).splitAllToLeaves();
 
             // Then
             List<FileReference> expectedReferences = List.of(
@@ -359,7 +359,7 @@ public class TransactionLogFileReferenceStoreTest extends InMemoryTransactionLog
             update(store).addFile(file);
 
             // When
-            SplitFileReferences.from(store).split();
+            SplitFileReferences.from(store).splitAllToLeaves();
 
             // Then
             assertThat(store.getFileReferences())
@@ -374,7 +374,7 @@ public class TransactionLogFileReferenceStoreTest extends InMemoryTransactionLog
             splitPartition("root", "L", "R", 5);
 
             // When
-            SplitFileReferences.from(store).split();
+            SplitFileReferences.from(store).splitAllToLeaves();
 
             // Then
             assertThat(store.getFileReferences()).isEmpty();
@@ -431,7 +431,7 @@ public class TransactionLogFileReferenceStoreTest extends InMemoryTransactionLog
             update(store).splitFileReferences(List.of(new SplitFileReferenceRequest(file, List.of(leftFile, nestedFile))));
 
             // When / Then
-            assertThatThrownBy(() -> SplitFileReferences.from(store).split())
+            assertThatThrownBy(() -> SplitFileReferences.from(store).splitAllToLeaves())
                     .isInstanceOf(SplitRequestsFailedException.class)
                     .hasCauseInstanceOf(FileReferenceAlreadyExistsException.class);
             List<FileReference> expectedReferences = List.of(leftFile, nestedFile);

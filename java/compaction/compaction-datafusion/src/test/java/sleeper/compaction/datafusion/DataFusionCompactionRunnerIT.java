@@ -300,7 +300,7 @@ public class DataFusionCompactionRunnerIT {
             Row row1 = new Row(Map.of("key", "abc\0abc"));
             Row row2 = new Row(Map.of("key", "abc\0ghi"));
             String input = writeFileForPartition("root", List.of(row1, row2));
-            SplitFileReferences.from(stateStore).split();
+            SplitFileReferences.from(stateStore).splitAllToLeaves();
             CompactionJob job = createCompactionForPartition("test-job", "L", List.of(input));
 
             // When

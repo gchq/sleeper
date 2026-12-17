@@ -34,6 +34,8 @@ import java.util.Objects;
 import static sleeper.core.properties.instance.CommonProperty.DEFAULT_RETAIN_TABLE_AFTER_REMOVAL;
 import static sleeper.core.properties.instance.CommonProperty.DEFAULT_TABLE_REUSE_EXISTING;
 import static sleeper.core.properties.instance.CompactionProperty.DEFAULT_COMPACTION_FILES_BATCH_SIZE;
+import static sleeper.core.properties.instance.CompactionProperty.DEFAULT_COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES;
+import static sleeper.core.properties.instance.CompactionProperty.DEFAULT_COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.instance.CompactionProperty.DEFAULT_COMPACTION_JOB_CREATION_LIMIT;
 import static sleeper.core.properties.instance.CompactionProperty.DEFAULT_COMPACTION_JOB_SEND_BATCH_SIZE;
 import static sleeper.core.properties.instance.CompactionProperty.DEFAULT_COMPACTION_JOB_SEND_RETRY_DELAY_SECS;
@@ -403,6 +405,25 @@ public interface TableProperty extends SleeperProperty, TablePropertyComputeValu
                     "Also note that this many files may need to be open simultaneously. The value of " +
                     "'sleeper.fs.s3a.max-connections' must be at least the value of this plus one. The extra one is " +
                     "for the output file.")
+            .propertyGroup(TablePropertyGroup.COMPACTION)
+            .build();
+    TableProperty COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS = Index.propertyBuilder("sleeper.table.compaction.file.reference.split.min.rows")
+            .defaultProperty(DEFAULT_COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS)
+            .description("The minimum number of rows for a file reference on a non-leaf partition to be split down to " +
+                    "the leaf partitions below it. A reference with fewer rows than this stays where it is, unless " +
+                    "it is older than the maximum age set in `sleeper.table.compaction.file.reference.max.age.minutes`.\n" +
+                    "A reference that is split is split straight to all the leaf partitions below its partition. " +
+                    "With the default of 0, every reference on a non-leaf partition is split.")
+            .propertyGroup(TablePropertyGroup.COMPACTION)
+            .build();
+    TableProperty COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES = Index.propertyBuilder("sleeper.table.compaction.file.reference.max.age.minutes")
+            .defaultProperty(DEFAULT_COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES)
+            .description("The maximum time in minutes a file reference may stay on a non-leaf partition, " +
+                    "when it has fewer rows than the minimum set in " +
+                    "`sleeper.table.compaction.file.reference.split.min.rows`. Once a reference is older than this, " +
+                    "it is split straight to all the leaf partitions below its partition, whatever its size. The " +
+                    "age is measured from the last time the reference was updated in the state store.\n" +
+                    "This only has an effect when the minimum rows is above 0.")
             .propertyGroup(TablePropertyGroup.COMPACTION)
             .build();
     TableProperty COMPACTION_JOB_CREATION_LIMIT = Index.propertyBuilder("sleeper.table.compaction.job.creation.limit")

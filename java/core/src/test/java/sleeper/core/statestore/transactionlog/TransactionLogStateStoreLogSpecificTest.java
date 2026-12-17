@@ -396,7 +396,7 @@ public class TransactionLogStateStoreLogSpecificTest extends InMemoryTransaction
             long transactionNumberBefore = filesLogStore.getLastTransactionNumber();
 
             // When
-            SplitFileReferences.from(store).split();
+            SplitFileReferences.from(store).splitAllToLeaves();
 
             // Then
             assertThat(filesLogStore.getLastTransactionNumber()).isEqualTo(transactionNumberBefore);

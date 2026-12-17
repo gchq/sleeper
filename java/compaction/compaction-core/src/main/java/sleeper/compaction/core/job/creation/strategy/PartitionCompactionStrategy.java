@@ -23,9 +23,25 @@ import sleeper.core.properties.table.TableProperties;
 
 import java.util.List;
 
-public interface LeafPartitionCompactionStrategy {
+/**
+ * Creates compaction jobs for the files in one partition.
+ */
+public interface PartitionCompactionStrategy {
 
+    /**
+     * Initialises the strategy for a Sleeper table.
+     *
+     * @param instanceProperties the instance properties
+     * @param tableProperties    the table properties
+     * @param factory            the factory to create compaction jobs
+     */
     void init(InstanceProperties instanceProperties, TableProperties tableProperties, CompactionJobFactory factory);
 
-    List<CompactionJob> createJobsForLeafPartition(FilesInPartition filesInPartition);
+    /**
+     * Creates compaction jobs for the files in one partition.
+     *
+     * @param  filesInPartition the files in the partition
+     * @return                  the compaction jobs
+     */
+    List<CompactionJob> createJobsForPartition(FilesInPartition filesInPartition);
 }

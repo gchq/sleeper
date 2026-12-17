@@ -46,6 +46,15 @@ class SleeperPropertyValueUtilsTest {
         }
 
         @Test
+        void shouldCheckNonNegativeLong() {
+            // When/Then
+            assertThat(SleeperPropertyValueUtils.isNonNegativeLong("0")).isTrue();
+            assertThat(SleeperPropertyValueUtils.isNonNegativeLong("" + Long.MAX_VALUE)).isTrue();
+            assertThat(SleeperPropertyValueUtils.isNonNegativeLong("-1")).isFalse();
+            assertThat(SleeperPropertyValueUtils.isNonNegativeLong("ABC")).isFalse();
+        }
+
+        @Test
         void shouldNotThrowExceptionDuringPositiveDoubleCheck() {
             // When/Then
             assertThat(SleeperPropertyValueUtils.isPositiveDouble("123"))

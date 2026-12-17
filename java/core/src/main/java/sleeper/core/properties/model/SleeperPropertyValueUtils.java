@@ -118,6 +118,16 @@ public class SleeperPropertyValueUtils {
     }
 
     /**
+     * Checks if a property value is a long integer greater than or equal to 0.
+     *
+     * @param  value the value
+     * @return       true if the value meets the requirement
+     */
+    public static boolean isNonNegativeLong(String value) {
+        return parseAndCheckLong(value, num -> num >= 0);
+    }
+
+    /**
      * Checks if a property value is a long integer.
      *
      * @param  value the value

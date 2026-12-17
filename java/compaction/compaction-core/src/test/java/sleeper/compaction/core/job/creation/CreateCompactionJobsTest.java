@@ -56,6 +56,8 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.DATA_BUCKET;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_FILES_BATCH_SIZE;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES;
+import static sleeper.core.properties.table.TableProperty.COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_JOB_CREATION_LIMIT;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_JOB_ID_ASSIGNMENT_COMMIT_ASYNC;
 import static sleeper.core.properties.table.TableProperty.COMPACTION_JOB_SEND_BATCH_SIZE;
@@ -314,6 +316,52 @@ public class CreateCompactionJobsTest {
                     // We still assert on the input files and partition ID.
                     .usingRecursiveFieldByFieldElementComparatorIgnoringFields("jobId", "outputFile")
                     .isSubsetOf(job1, job2);
+        }
+    }
+
+    @Nested
+    @DisplayName("Compact small files on non-leaf partitions")
+    class CompactOnNonLeafPartitions {
+
+        @Test
+        void shouldSplitBigAndOldFilesToLeavesAndCompactNewSmallFilesOnNonLeafPartition() throws Exception {
+            // Given file references with fewer than 1000 rows can stay on a non-leaf partition for up to an hour
+            tableProperties.set(COMPACTION_STRATEGY_CLASS, BasicCompactionStrategy.class.getName());
+            tableProperties.setNumber(COMPACTION_FILES_BATCH_SIZE, 2);
+            tableProperties.setNumber(COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS, 1000);
+            tableProperties.setNumber(COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES, 60);
+            update(stateStore).initialise(new PartitionsBuilder(schema)
+                    .rootFirst("root")
+                    .splitToNewChildren("root", "L", "R", "ddd")
+                    .buildList());
+            // And an old small file on the root partition
+            FileReference oldFile = fileFactory().rootFile("old", 100L);
+            update(stateStore).addFile(oldFile);
+            // And a new big file and two new small files on the root partition
+            Instant now = Instant.now();
+            stateStore.fixFileUpdateTime(now);
+            FileReferenceFactory newFileFactory = FileReferenceFactory.fromUpdatedAt(stateStore, now);
+            FileReference bigFile = newFileFactory.rootFile("big", 1000L);
+            FileReference newFile1 = newFileFactory.rootFile("new1", 100L);
+            FileReference newFile2 = newFileFactory.rootFile("new2", 100L);
+            update(stateStore).addFiles(List.of(bigFile, newFile1, newFile2));
+
+            // When
+            createJobsWithStrategy(fixJobIds("L-job", "R-job", "root-job"));
+
+            // Then the big and old files are split to the leaves and compacted there, and the new small files are
+            // compacted on the root partition
+            assertThat(jobs).containsExactly(
+                    compactionFactory().createCompactionJobWithFilenames("L-job", List.of("old", "big"), "L"),
+                    compactionFactory().createCompactionJobWithFilenames("R-job", List.of("old", "big"), "R"),
+                    compactionFactory().createCompactionJobWithFilenames("root-job", List.of("new1", "new2"), "root"));
+            assertThat(stateStore.getFileReferences()).containsExactlyInAnyOrder(
+                    withJobId("L-job", splitFileToLeaf(oldFile, "L", 50L, now)),
+                    withJobId("L-job", splitFileToLeaf(bigFile, "L", 500L, now)),
+                    withJobId("R-job", splitFileToLeaf(oldFile, "R", 50L, now)),
+                    withJobId("R-job", splitFileToLeaf(bigFile, "R", 500L, now)),
+                    withJobId("root-job", newFile1),
+                    withJobId("root-job", newFile2));
         }
     }
 
@@ -594,8 +642,12 @@ public class CreateCompactionJobsTest {
     }
 
     private FileReference splitFileToLeaf(FileReference file, String leafPartitionId, long numberOfRows) {
+        return splitFileToLeaf(file, leafPartitionId, numberOfRows, DEFAULT_UPDATE_TIME);
+    }
+
+    private FileReference splitFileToLeaf(FileReference file, String leafPartitionId, long numberOfRows, Instant updateTime) {
         return referenceForChildPartition(file, leafPartitionId, numberOfRows)
-                .toBuilder().lastStateStoreUpdateTime(DEFAULT_UPDATE_TIME).build();
+                .toBuilder().lastStateStoreUpdateTime(updateTime).build();
     }
 
     private GenerateJobId fixJobIds(String... jobIds) {
