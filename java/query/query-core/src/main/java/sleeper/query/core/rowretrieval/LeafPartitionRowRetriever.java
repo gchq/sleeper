@@ -71,7 +71,8 @@ public interface LeafPartitionRowRetriever {
 
     /**
      * Indicates if this implementation can write the results of a subquery directly to a file, without returning
-     * the rows to the caller.
+     * the rows to the caller. An implementation that supports this must apply the filters and aggregations of the
+     * Sleeper table itself when it writes the file, as the rows are not returned to Java.
      *
      * @return true if {@link #writeRowsToFile(LeafPartitionQuery, String, Schema, TableProperties)} is supported
      */

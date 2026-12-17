@@ -46,6 +46,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static sleeper.core.properties.table.TableProperty.ITERATOR_CLASS_NAME;
+
 /**
  * Executes a sub-query for a leaf partition, retrieving and processing rows.
  * This class orchestrates the retrieval of rows from a leaf partition
@@ -146,24 +148,22 @@ public class LeafPartitionQueryExecutor {
     }
 
     /**
-     * Checks whether the results of a subquery can be written directly to a file by the row retriever.
+     * Checks whether the results of a subquery can be written directly to a file by the row retriever. This is the
+     * case when the query has SQL, the row retriever can write a results file, and neither the query nor the table
+     * has a Java iterator.
      *
      * @param  leafPartitionQuery the subquery
      * @return                    true if the results can be written directly to a file
      */
     public boolean canWriteDirectToFile(LeafPartitionQuery leafPartitionQuery) {
-        IteratorConfig tableConfig = IteratorConfig.from(tableProperties);
-        boolean hasSql = leafPartitionQuery.getSqlQuery() != null;
-        boolean hasJavaIterator = leafPartitionQuery.getQueryTimeIteratorClassName() != null
-                || tableConfig.getIteratorClassName() != null;
-        boolean hasFiltersOrAggregations = !tableConfig.getFilters().isEmpty() || !tableConfig.getAggregations().isEmpty();
-        // Filters and aggregations are applied in Java unless the row retriever applies them itself
-        boolean filtersOrAggregationsAppliedInJava = hasFiltersOrAggregations && !retriever.supportsFiltersAndAggregations();
-
-        return hasSql
+        return leafPartitionQuery.getSqlQuery() != null
                 && retriever.supportsDirectFileOutput()
-                && !hasJavaIterator
-                && !filtersOrAggregationsAppliedInJava;
+                && !hasJavaIterator(leafPartitionQuery);
+    }
+
+    private boolean hasJavaIterator(LeafPartitionQuery leafPartitionQuery) {
+        return leafPartitionQuery.getQueryTimeIteratorClassName() != null
+                || tableProperties.get(ITERATOR_CLASS_NAME) != null;
     }
 
     /**

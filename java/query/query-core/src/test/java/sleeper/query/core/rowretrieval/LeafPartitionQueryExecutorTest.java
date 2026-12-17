@@ -126,34 +126,13 @@ class LeafPartitionQueryExecutorTest {
         }
 
         @Test
-        void shouldWriteDirectToFileWhenRowRetrieverAppliesFilterAndAggregationOfTable() {
+        void shouldWriteDirectToFileWhenTableHasFilterAndAggregation() {
             // Given
             tableProperties.set(FILTERING_CONFIG, "ageOff(value1, 1000)");
             tableProperties.set(AGGREGATION_CONFIG, "sum(value1),sum(value2)");
-            retriever.supportsFiltersAndAggregations = true;
 
             // When / Then
             assertThat(executor().canWriteDirectToFile(queryWithSql())).isTrue();
-        }
-
-        @Test
-        void shouldNotWriteDirectToFileWhenFilterOfTableWouldNotBeApplied() {
-            // Given
-            tableProperties.set(FILTERING_CONFIG, "ageOff(value1, 1000)");
-            retriever.supportsFiltersAndAggregations = false;
-
-            // When / Then
-            assertThat(executor().canWriteDirectToFile(queryWithSql())).isFalse();
-        }
-
-        @Test
-        void shouldNotWriteDirectToFileWhenAggregationOfTableWouldNotBeApplied() {
-            // Given
-            tableProperties.set(AGGREGATION_CONFIG, "sum(value1),sum(value2)");
-            retriever.supportsFiltersAndAggregations = false;
-
-            // When / Then
-            assertThat(executor().canWriteDirectToFile(queryWithSql())).isFalse();
         }
     }
 
@@ -393,7 +372,6 @@ class LeafPartitionQueryExecutorTest {
     private static class FileWritingRowRetriever implements LeafPartitionRowRetriever {
         private final List<FileWrite> calls = new ArrayList<>();
         private boolean supportsDirectFileOutput = true;
-        private boolean supportsFiltersAndAggregations = true;
         private RowsProcessed rowsProcessed = new RowsProcessed(0, 0);
         private RowRetrievalException failure;
         private List<Row> rowsToReturn = List.of();
@@ -441,7 +419,7 @@ class LeafPartitionQueryExecutorTest {
 
         @Override
         public boolean supportsFiltersAndAggregations() {
-            return supportsFiltersAndAggregations;
+            return true;
         }
 
         @Override
