@@ -18,7 +18,12 @@ package sleeper.query.lambda;
 import org.apache.arrow.memory.BufferAllocator;
 import org.apache.arrow.memory.RootAllocator;
 import org.apache.hadoop.conf.Configuration;
+import org.apache.parquet.hadoop.ParquetFileReader;
+import org.apache.parquet.hadoop.ParquetReader;
+import org.apache.parquet.hadoop.metadata.CompressionCodecName;
+import org.apache.parquet.hadoop.util.HadoopInputFile;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,6 +53,7 @@ import sleeper.query.core.model.LeafPartitionQuery;
 import sleeper.query.core.model.Query;
 import sleeper.query.core.model.QueryProcessingConfig;
 import sleeper.query.core.output.ResultsOutput;
+import sleeper.query.core.rowretrieval.LeafPartitionRowRetrieverProvider;
 import sleeper.query.core.rowretrieval.QueryPlanner;
 import sleeper.query.core.tracker.InMemoryQueryTracker;
 import sleeper.query.core.tracker.QueryState;
@@ -55,6 +61,7 @@ import sleeper.query.core.tracker.TrackedQuery;
 import sleeper.query.datafusion.DataFusionLeafPartitionRowRetriever;
 import sleeper.query.datafusion.DataFusionQueryFunctions;
 import sleeper.query.runner.output.S3ResultsOutput;
+import sleeper.query.runner.rowretrieval.LeafPartitionRowRetrieverImpl;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -63,6 +70,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
@@ -74,6 +83,7 @@ import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.QUERY_
 import static sleeper.core.properties.instance.CommonProperty.FILE_SYSTEM;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_DATA_ENGINE;
 import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_INGEST_PARTITION_FILE_WRITER_TYPE;
+import static sleeper.core.properties.table.TableProperty.COMPRESSION_CODEC;
 import static sleeper.core.properties.table.TableProperty.TABLE_NAME;
 import static sleeper.core.properties.testutils.InstancePropertiesTestHelper.createTestInstanceProperties;
 import static sleeper.core.properties.testutils.TablePropertiesTestHelper.createTestTableProperties;
@@ -88,6 +98,8 @@ public class SqsLeafPartitionQueryProcessorDataFusionIT {
 
     @TempDir
     public Path tempDir;
+    @AutoClose("shutdown")
+    private final ExecutorService queryThreads = Executors.newSingleThreadExecutor();
 
     private final InstanceProperties instanceProperties = createTestInstanceProperties();
     private final Schema schema = Schema.builder()
@@ -183,6 +195,97 @@ public class SqsLeafPartitionQueryProcessorDataFusionIT {
                 .startsWith(new Row(Map.of("key", 1L, "value1", 10L, "value2", 100L)));
     }
 
+    @Test
+    void shouldWriteSameResultsOfQueryWithNoSqlAsWhenRowsArePublishedFromJava() throws Exception {
+        // Given
+        Query query = queryWithConfig(QueryProcessingConfig.none());
+        Query javaQuery = Query.builder()
+                .queryId("java-query")
+                .tableName(tableProperties.get(TABLE_NAME))
+                .regions(query.getRegions())
+                .build();
+
+        // When
+        processQuery(query);
+        processQuery(javaQuery, new LeafPartitionRowRetrieverImpl.Provider(queryThreads, TableHadoopConfigurationProvider.fixed(new Configuration())));
+
+        // Then
+        assertThat(readResults(query)).hasSize(10).isEqualTo(readResults(javaQuery));
+        assertThat(readResultsWithTableSchema(query)).isEqualTo(readResultsWithTableSchema(javaQuery));
+    }
+
+    @Test
+    void shouldWriteOnlyRequestedValueFieldsOfQueryWithNoSql() throws Exception {
+        // Given
+        Query query = Query.builder()
+                .queryId("test-query")
+                .tableName(tableProperties.get(TABLE_NAME))
+                .regions(List.of(new Region(new RangeFactory(schema).createRange("key", 9L, 100L))))
+                .processingConfig(QueryProcessingConfig.builder().requestedValueFields(List.of("value2")).build())
+                .build();
+
+        // When
+        processQuery(query);
+
+        // Then
+        assertThat(readResults(query)).containsExactly(
+                new Row(Map.of("key", 9L, "value2", 900L)),
+                new Row(Map.of("key", 10L, "value2", 1000L)));
+    }
+
+    @Test
+    void shouldWriteFileWithNoRowsWhenQueryHasNoResults() throws Exception {
+        // Given
+        Query query = Query.builder()
+                .queryId("test-query")
+                .tableName(tableProperties.get(TABLE_NAME))
+                .regions(List.of(new Region(new RangeFactory(schema).createRange("key", 1000L, 2000L))))
+                .build();
+
+        // When
+        processQuery(query);
+
+        // Then
+        assertThat(queryTracker.getAllUpdates())
+                .extracting(TrackedQuery::getLastKnownState, TrackedQuery::getRowCount, TrackedQuery::getErrorMessage)
+                .containsExactly(
+                        tuple(QueryState.IN_PROGRESS, 0L, null),
+                        tuple(QueryState.COMPLETED, 0L, null));
+        assertThat(resultsFiles(query)).hasSize(1);
+        assertThat(readResults(query)).isEmpty();
+    }
+
+    @Test
+    void shouldWriteFileWithCompressionCodecSetInResultsPublisherConfig() throws Exception {
+        // Given
+        tableProperties.set(COMPRESSION_CODEC, "zstd");
+        Query query = queryWithConfig(QueryProcessingConfig.builder()
+                .resultsPublisherConfig(Map.of(
+                        ResultsOutput.DESTINATION, S3ResultsOutput.S3,
+                        S3ResultsOutput.COMPRESSION_CODEC, "gzip"))
+                .build());
+
+        // When
+        processQuery(query);
+
+        // Then
+        assertThat(resultsFiles(query)).singleElement().satisfies(file -> assertThat(compressionCodec(file)).isEqualTo(CompressionCodecName.GZIP));
+        assertThat(readResults(query)).hasSize(10);
+    }
+
+    @Test
+    void shouldWriteFileWithCompressionCodecOfTableByDefault() throws Exception {
+        // Given
+        tableProperties.set(COMPRESSION_CODEC, "snappy");
+        Query query = queryWithConfig(QueryProcessingConfig.none());
+
+        // When
+        processQuery(query);
+
+        // Then
+        assertThat(resultsFiles(query)).singleElement().satisfies(file -> assertThat(compressionCodec(file)).isEqualTo(CompressionCodecName.SNAPPY));
+    }
+
     private Query queryWithConfig(QueryProcessingConfig config) {
         return Query.builder()
                 .queryId("test-query")
@@ -193,12 +296,15 @@ public class SqsLeafPartitionQueryProcessorDataFusionIT {
     }
 
     private void processQuery(Query query) throws Exception {
+        // DataFusion spends time trying to auth with AWS unless you override it
+        processQuery(query, new DataFusionLeafPartitionRowRetriever.Provider(DataFusionAwsConfig.overrideEndpoint("dummy"), ALLOCATOR, CONTEXT));
+    }
+
+    private void processQuery(Query query, LeafPartitionRowRetrieverProvider rowRetrieverProvider) throws Exception {
         QueryPlanner planner = new QueryPlanner(tableProperties, stateStore, Instant.now());
         planner.init();
         SqsLeafPartitionQueryProcessor processor = new SqsLeafPartitionQueryProcessor(
-                new FixedTablePropertiesProvider(tableProperties),
-                // DataFusion spends time trying to auth with AWS unless you override it
-                new DataFusionLeafPartitionRowRetriever.Provider(DataFusionAwsConfig.overrideEndpoint("dummy"), ALLOCATOR, CONTEXT),
+                new FixedTablePropertiesProvider(tableProperties), rowRetrieverProvider,
                 new AwsResultsOutputProvider(instanceProperties, TableHadoopConfigurationProvider.fixed(new Configuration()), null),
                 ObjectFactory.noUserJars(), queryTracker);
         for (LeafPartitionQuery leafQuery : planner.splitIntoLeafPartitionQueries(query)) {
@@ -206,15 +312,37 @@ public class SqsLeafPartitionQueryProcessorDataFusionIT {
         }
     }
 
+    private List<Path> resultsFiles(Query query) throws IOException {
+        try (Stream<Path> stream = Files.list(resultsDir.resolve("query-" + query.getQueryId()))) {
+            return stream.filter(file -> file.toString().endsWith(".parquet")).toList();
+        }
+    }
+
+    private CompressionCodecName compressionCodec(Path file) throws IOException {
+        try (ParquetFileReader reader = ParquetFileReader.open(
+                HadoopInputFile.fromPath(new org.apache.hadoop.fs.Path(file.toString()), new Configuration()))) {
+            return reader.getFooter().getBlocks().get(0).getColumns().get(0).getCodec();
+        }
+    }
+
+    private List<Row> readResultsWithTableSchema(Query query) throws IOException {
+        List<Row> rows = new ArrayList<>();
+        for (Path file : resultsFiles(query)) {
+            try (ParquetReader<Row> reader = ParquetRowReaderFactory.parquetRowReaderBuilder(
+                    new org.apache.hadoop.fs.Path(file.toString()), schema).build()) {
+                for (Row row = reader.read(); row != null; row = reader.read()) {
+                    rows.add(new Row(row));
+                }
+            }
+        }
+        return rows;
+    }
+
     // Reads the results from files under the prefix for a query, using the generic reader as the results may not match
     // the table schema.
     private List<Row> readResults(Query query) throws IOException {
-        List<Path> files;
-        try (Stream<Path> stream = Files.list(resultsDir.resolve("query-" + query.getQueryId()))) {
-            files = stream.filter(file -> file.toString().endsWith(".parquet")).toList();
-        }
         List<Row> rows = new ArrayList<>();
-        for (Path file : files) {
+        for (Path file : resultsFiles(query)) {
             try (CloseableIterator<Row> iterator = ParquetRowReaderFactory.parquetGenericRowIterator(
                     new org.apache.hadoop.fs.Path(file.toString()), new Configuration())) {
                 iterator.forEachRemaining(rows::add);

@@ -60,7 +60,11 @@ import sleeper.parquet.row.ParquetRowReaderFactory;
 import sleeper.parquet.row.RowReadSupport;
 import sleeper.query.core.model.LeafPartitionQuery;
 import sleeper.query.core.model.Query;
+import sleeper.query.core.model.QueryOrLeafPartitionQuery;
 import sleeper.query.core.model.QueryProcessingConfig;
+import sleeper.query.core.output.ResultsFileOutput;
+import sleeper.query.core.output.ResultsOutputInfo;
+import sleeper.query.core.output.ResultsOutputLocation;
 import sleeper.query.core.rowretrieval.LeafPartitionQueryExecutor;
 import sleeper.query.core.rowretrieval.LeafPartitionRowRetriever;
 import sleeper.query.core.rowretrieval.LeafPartitionRowRetrieverProvider;
@@ -1299,11 +1303,11 @@ public class DataFusionLeafPartitionRowRetrieverIT {
 
             // When
             boolean canWriteDirectToFile = executor.canWriteDirectToFile(query);
-            RowsProcessed rowsProcessed = executor.writeRowsToFile(query, outputFile);
+            ResultsOutputInfo outputInfo = executor.publishResults(query, new ResultsFile(outputFile));
 
             // Then
             assertThat(canWriteDirectToFile).isTrue();
-            assertThat(rowsProcessed.getRowsWritten()).isEqualTo(2);
+            assertThat(outputInfo.getRowCount()).isEqualTo(2);
             List<Row> rowsInFile = new ArrayList<>();
             try (CloseableIterator<Row> iterator = ParquetRowReaderFactory.parquetGenericRowIterator(
                     new org.apache.hadoop.fs.Path(outputFile), new Configuration())) {
@@ -2091,13 +2095,39 @@ public class DataFusionLeafPartitionRowRetrieverIT {
     private List<Row> executeSqlToFile(String sql) throws Exception {
         String outputFile = TableFilePaths.buildDataFilePathPrefix(instanceProperties, tableProperties)
                 .constructPartitionParquetFilePath("output", "result.parquet");
-        leafQueryExecutor().writeRowsToFile(leafQueryWithSql(sql), outputFile);
+        leafQueryExecutor().publishResults(leafQueryWithSql(sql), new ResultsFile(outputFile));
         List<Row> rows = new ArrayList<>();
         try (CloseableIterator<Row> iterator = ParquetRowReaderFactory.parquetGenericRowIterator(
                 new org.apache.hadoop.fs.Path(outputFile), new Configuration())) {
             iterator.forEachRemaining(rows::add);
         }
         return rows;
+    }
+
+    /**
+     * A results output that has DataFusion write to one file. Fails if rows are returned to Java to be published.
+     */
+    private class ResultsFile implements ResultsFileOutput {
+        private final String outputFile;
+
+        ResultsFile(String outputFile) {
+            this.outputFile = outputFile;
+        }
+
+        @Override
+        public ResultsOutputLocation newResultsFile(QueryOrLeafPartitionQuery query) {
+            return new ResultsOutputLocation("file", outputFile);
+        }
+
+        @Override
+        public TableProperties getResultsFileProperties() {
+            return tableProperties;
+        }
+
+        @Override
+        public ResultsOutputInfo publish(QueryOrLeafPartitionQuery query, CloseableIterator<Row> results) {
+            throw new IllegalStateException("Expected results to be written directly to a file");
+        }
     }
 
     private LeafPartitionQuery leafQueryWithSql(String sql) throws Exception {

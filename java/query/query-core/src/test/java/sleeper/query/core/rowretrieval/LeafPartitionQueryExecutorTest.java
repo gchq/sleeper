@@ -84,7 +84,7 @@ class LeafPartitionQueryExecutorTest {
         }
 
         @Test
-        void shouldNotWriteDirectToFileWhenQueryHasNoSql() {
+        void shouldWriteDirectToFileWhenQueryHasNoSql() {
             // Given
             LeafPartitionQuery query = query(QueryProcessingConfig.none());
 
@@ -92,7 +92,7 @@ class LeafPartitionQueryExecutorTest {
             boolean canWriteDirectToFile = executor().canWriteDirectToFile(query);
 
             // Then
-            assertThat(canWriteDirectToFile).isFalse();
+            assertThat(canWriteDirectToFile).isTrue();
         }
 
         @Test
@@ -137,69 +137,6 @@ class LeafPartitionQueryExecutorTest {
     }
 
     @Nested
-    @DisplayName("Write results directly to a file")
-    class WriteRowsToFile {
-
-        @Test
-        void shouldWriteResultsToFileWithRowRetriever() throws Exception {
-            // Given
-            LeafPartitionQuery query = queryWithSql();
-            retriever.rowsProcessed = new RowsProcessed(10, 1);
-
-            // When
-            RowsProcessed rowsProcessed = executor().writeRowsToFile(query, OUTPUT_FILE);
-
-            // Then
-            assertThat(rowsProcessed).isEqualTo(new RowsProcessed(10, 1));
-            assertThat(retriever.calls).containsExactly(
-                    new FileWrite(query, OUTPUT_FILE, schema, tableProperties));
-        }
-
-        @Test
-        void shouldReadOnlyValueFieldsRequestedByQuery() throws Exception {
-            // Given
-            LeafPartitionQuery query = query(QueryProcessingConfig.builder()
-                    .sqlQuery(SQL)
-                    .requestedValueFields(List.of("value2"))
-                    .build());
-
-            // When
-            executor().writeRowsToFile(query, OUTPUT_FILE);
-
-            // Then
-            assertThat(retriever.calls).extracting(FileWrite::dataReadSchema).containsExactly(
-                    Schema.builder()
-                            .rowKeyFields(new Field("key", new LongType()))
-                            .valueFields(new Field("value2", new LongType()))
-                            .build());
-        }
-
-        @Test
-        void shouldRefuseToWriteFileWhenResultsCannotBeWrittenDirectly() {
-            // Given
-            LeafPartitionQuery query = query(QueryProcessingConfig.none());
-
-            // When / Then
-            assertThatThrownBy(() -> executor().writeRowsToFile(query, OUTPUT_FILE))
-                    .isInstanceOf(QueryException.class)
-                    .hasMessageContaining("cannot be written directly to a file");
-            assertThat(retriever.calls).isEmpty();
-        }
-
-        @Test
-        void shouldReportFailureOfRowRetriever() {
-            // Given
-            RowRetrievalException failure = new RowRetrievalException("Failed writing file");
-            retriever.failure = failure;
-
-            // When / Then
-            assertThatThrownBy(() -> executor().writeRowsToFile(queryWithSql(), OUTPUT_FILE))
-                    .isInstanceOf(QueryException.class)
-                    .hasCause(failure);
-        }
-    }
-
-    @Nested
     @DisplayName("Send results to an output")
     class PublishResults {
         private final FileResultsOutput fileOutput = new FileResultsOutput();
@@ -215,9 +152,9 @@ class LeafPartitionQueryExecutorTest {
             ResultsOutputInfo info = executor().publishResults(query, fileOutput);
 
             // Then
-            // - The row retriever wrote to the file chosen by the output
+            // - The row retriever wrote to the file chosen by the output, with the properties set by the output
             assertThat(retriever.calls).containsExactly(
-                    new FileWrite(query, "results/test-query/file-1.parquet", schema, tableProperties));
+                    new FileWrite(query, "results/test-query/file-1.parquet", schema, fileOutput.fileProperties));
             // - No rows were returned to be published
             assertThat(retriever.timesRowsRetrieved).isZero();
             assertThat(fileOutput.published).isEmpty();
@@ -226,6 +163,25 @@ class LeafPartitionQueryExecutorTest {
             assertThat(info.getLocations()).containsExactly(
                     new ResultsOutputLocation("file", "results/test-query/file-1.parquet"));
             assertThat(info.getError()).isNull();
+        }
+
+        @Test
+        void shouldReadOnlyValueFieldsRequestedByQueryWhenRowRetrieverWritesResultsFile() throws Exception {
+            // Given
+            LeafPartitionQuery query = query(QueryProcessingConfig.builder()
+                    .sqlQuery(SQL)
+                    .requestedValueFields(List.of("value2"))
+                    .build());
+
+            // When
+            executor().publishResults(query, fileOutput);
+
+            // Then
+            assertThat(retriever.calls).extracting(FileWrite::dataReadSchema).containsExactly(
+                    Schema.builder()
+                            .rowKeyFields(new Field("key", new LongType()))
+                            .valueFields(new Field("value2", new LongType()))
+                            .build());
         }
 
         @Test
@@ -261,19 +217,20 @@ class LeafPartitionQueryExecutorTest {
         }
 
         @Test
-        void shouldPublishRowsWhenQueryHasNoSql() throws Exception {
+        void shouldHaveRowRetrieverWriteResultsFileWhenQueryHasNoSql() throws Exception {
             // Given
             LeafPartitionQuery query = query(QueryProcessingConfig.none());
-            Row row = new Row(Map.of("key", 1L, "value1", 10L, "value2", 100L));
-            retriever.rowsToReturn = List.of(row);
+            retriever.rowsProcessed = new RowsProcessed(1, 1);
 
             // When
-            executor().publishResults(query, fileOutput);
+            ResultsOutputInfo info = executor().publishResults(query, fileOutput);
 
             // Then
-            assertThat(retriever.calls).isEmpty();
-            assertThat(fileOutput.locationsChosen).isZero();
-            assertThat(fileOutput.published).containsExactly(row);
+            assertThat(retriever.calls).containsExactly(
+                    new FileWrite(query, "results/test-query/file-1.parquet", schema, fileOutput.fileProperties));
+            assertThat(retriever.timesRowsRetrieved).isZero();
+            assertThat(fileOutput.published).isEmpty();
+            assertThat(info.getRowCount()).isEqualTo(1);
         }
 
         @Test
@@ -434,7 +391,13 @@ class LeafPartitionQueryExecutorTest {
      */
     private static class FileResultsOutput implements ResultsFileOutput {
         private final List<Row> published = new ArrayList<>();
+        private final TableProperties fileProperties = new TableProperties(new InstanceProperties());
         private int locationsChosen = 0;
+
+        @Override
+        public TableProperties getResultsFileProperties() {
+            return fileProperties;
+        }
 
         @Override
         public ResultsOutputInfo publish(QueryOrLeafPartitionQuery query, CloseableIterator<Row> results) {

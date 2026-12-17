@@ -321,7 +321,13 @@ public class SqsLeafPartitionQueryProcessorTest {
      */
     private static class FileResultsOutput implements ResultsFileOutput, ResultsOutputProvider {
         private final List<Row> published = new ArrayList<>();
+        private final TableProperties fileProperties = new TableProperties(new InstanceProperties());
         private int locationsChosen = 0;
+
+        @Override
+        public TableProperties getResultsFileProperties() {
+            return fileProperties;
+        }
 
         @Override
         public ResultsOutputInfo publish(QueryOrLeafPartitionQuery query, CloseableIterator<Row> results) {

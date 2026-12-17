@@ -15,6 +15,7 @@
  */
 package sleeper.query.core.output;
 
+import sleeper.core.properties.table.TableProperties;
 import sleeper.query.core.model.QueryOrLeafPartitionQuery;
 
 /**
@@ -29,4 +30,12 @@ public interface ResultsFileOutput extends ResultsOutput {
      * @return       the location of the file to write
      */
     ResultsOutputLocation newResultsFile(QueryOrLeafPartitionQuery query);
+
+    /**
+     * Retrieves the properties to write a results file with. These are the properties of the Sleeper table, with any
+     * changes to the Parquet settings that this output makes for results files.
+     *
+     * @return the table properties to write a results file with
+     */
+    TableProperties getResultsFileProperties();
 }

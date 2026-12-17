@@ -28,6 +28,7 @@ import sleeper.core.iterator.closeable.CloseableIterator;
 import sleeper.core.iterator.closeable.WrappedIterator;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.table.TableProperties;
+import sleeper.core.properties.table.TableProperty;
 import sleeper.core.row.Row;
 import sleeper.core.schema.Field;
 import sleeper.core.schema.Schema;
@@ -65,6 +66,7 @@ import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.QUERY_
 import static sleeper.core.properties.instance.CommonProperty.FILE_SYSTEM;
 import static sleeper.core.properties.instance.QueryProperty.DEFAULT_RESULTS_PAGE_SIZE;
 import static sleeper.core.properties.instance.QueryProperty.DEFAULT_RESULTS_ROW_GROUP_SIZE;
+import static sleeper.query.runner.output.S3ResultsOutput.COMPRESSION_CODEC;
 import static sleeper.query.runner.output.S3ResultsOutput.PAGE_SIZE;
 import static sleeper.query.runner.output.S3ResultsOutput.ROW_GROUP_SIZE;
 
@@ -161,6 +163,40 @@ class S3ResultsOutputIT {
         assertThat(location1).isNotEqualTo(location2);
         // - No file created until the results are written
         assertThat(Paths.get(location1.getLocation())).doesNotExist();
+    }
+
+    @Test
+    void shouldSetPageSizeAndCompressionCodecFromConfigForFileWrittenDirectly() {
+        // Given
+        tableProperties.set(TableProperty.COMPRESSION_CODEC, "zstd");
+        Map<String, String> config = new HashMap<>();
+        config.put(PAGE_SIZE, "1024");
+        config.put(COMPRESSION_CODEC, "gzip");
+        S3ResultsOutput resultsOutput = new S3ResultsOutput(instanceProperties, tableProperties, new Configuration(), config);
+
+        // When
+        TableProperties fileProperties = resultsOutput.getResultsFileProperties();
+
+        // Then
+        assertThat(fileProperties.getInt(TableProperty.PAGE_SIZE)).isEqualTo(1024);
+        assertThat(fileProperties.get(TableProperty.COMPRESSION_CODEC)).isEqualTo("gzip");
+        // - The properties of the table are not changed
+        assertThat(tableProperties.get(TableProperty.COMPRESSION_CODEC)).isEqualTo("zstd");
+    }
+
+    @Test
+    void shouldSetDefaultResultsPageSizeAndCompressionCodecOfTableForFileWrittenDirectly() {
+        // Given
+        instanceProperties.set(DEFAULT_RESULTS_PAGE_SIZE, "2048");
+        tableProperties.set(TableProperty.COMPRESSION_CODEC, "snappy");
+        S3ResultsOutput resultsOutput = new S3ResultsOutput(instanceProperties, tableProperties, new Configuration(), new HashMap<>());
+
+        // When
+        TableProperties fileProperties = resultsOutput.getResultsFileProperties();
+
+        // Then
+        assertThat(fileProperties.getInt(TableProperty.PAGE_SIZE)).isEqualTo(2048);
+        assertThat(fileProperties.get(TableProperty.COMPRESSION_CODEC)).isEqualTo("snappy");
     }
 
     @Test

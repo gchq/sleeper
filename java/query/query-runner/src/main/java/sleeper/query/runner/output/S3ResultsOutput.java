@@ -24,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import sleeper.core.iterator.closeable.CloseableIterator;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.table.TableProperties;
+import sleeper.core.properties.table.TableProperty;
 import sleeper.core.row.Row;
 import sleeper.core.schema.Schema;
 import sleeper.core.util.LoggedDuration;
@@ -36,11 +37,9 @@ import sleeper.query.core.output.ResultsOutputLocation;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 import static sleeper.core.properties.instance.CdkDefinedInstanceProperty.QUERY_RESULTS_BUCKET;
 import static sleeper.core.properties.instance.CommonProperty.FILE_SYSTEM;
@@ -110,13 +109,29 @@ public class S3ResultsOutput implements ResultsFileOutput {
 
     @Override
     public ResultsOutputLocation newResultsFile(QueryOrLeafPartitionQuery query) {
-        // See item 3 of https://github.com/gchq/sleeper/issues/1392
-        List<String> writerSettings = Stream.of(ROW_GROUP_SIZE, PAGE_SIZE, COMPRESSION_CODEC).filter(config::containsKey).toList();
-        if (!writerSettings.isEmpty()) {
-            LOGGER.warn("Results of query {} are written directly to a file, with the Parquet settings of the Sleeper table. " +
-                    "Ignoring settings in the results publisher config: {}", query.getQueryId(), writerSettings);
+        if (config.containsKey(ROW_GROUP_SIZE)) {
+            // See item 3 of https://github.com/gchq/sleeper/issues/1392
+            // The row group size here is in bytes, but a file written directly by DataFusion limits row group size
+            // by thw number of rows.
+            LOGGER.warn("Results of query {} are written directly to a file, with the maximum rows in a row group set in the Sleeper table. " +
+                    "Ignoring setting in the results publisher config: {}", query.getQueryId(), ROW_GROUP_SIZE);
         }
         return newOutputLocation(query);
+    }
+
+    @Override
+    public TableProperties getResultsFileProperties() {
+        String pageSizeFromPublisherConfig = config.get(PAGE_SIZE);
+        String defaultPageSizeForResults = instanceProperties.get(DEFAULT_RESULTS_PAGE_SIZE);
+        String pageSize = pageSizeFromPublisherConfig != null ? pageSizeFromPublisherConfig : defaultPageSizeForResults;
+        String compressionCodecFromPublisherConfig = config.get(COMPRESSION_CODEC);
+
+        TableProperties fileProperties = TableProperties.copyOf(tableProperties);
+        fileProperties.set(TableProperty.PAGE_SIZE, pageSize);
+        if (compressionCodecFromPublisherConfig != null) {
+            fileProperties.set(TableProperty.COMPRESSION_CODEC, compressionCodecFromPublisherConfig);
+        }
+        return fileProperties;
     }
 
     private ResultsOutputLocation newOutputLocation(QueryOrLeafPartitionQuery query) {

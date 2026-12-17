@@ -117,8 +117,9 @@ public class LeafPartitionQueryExecutor {
 
     /**
      * Runs a subquery and sends the results to an output. If the output holds results in files and the row retriever
-     * can write the results file itself, the rows are written directly without being returned to Java. Otherwise the
-     * rows are retrieved and published to the output.
+     * can write the results file itself, the rows are written directly to a Parquet file without being returned to
+     * Java, with the properties the output sets for a results file. Any SQL in the query is applied before the rows
+     * are written. Otherwise the rows are retrieved and published to the output.
      *
      * @param  leafPartitionQuery the subquery
      * @param  resultsOutput      the output to send the results to
@@ -131,7 +132,7 @@ public class LeafPartitionQueryExecutor {
         if (resultsOutput instanceof ResultsFileOutput fileOutput && canWriteDirectToFile(leafPartitionQuery)) {
             // The row retriever writes the results directly to file
             ResultsOutputLocation location = fileOutput.newResultsFile(query);
-            RowsProcessed rowsProcessed = writeRowsToFile(leafPartitionQuery, location.getLocation());
+            RowsProcessed rowsProcessed = writeRowsToFile(leafPartitionQuery, location.getLocation(), fileOutput.getResultsFileProperties());
             return new ResultsOutputInfo(rowsProcessed.getRowsWritten(), List.of(location));
         }
         ResultsOutputInfo outputInfo = null;
@@ -149,15 +150,13 @@ public class LeafPartitionQueryExecutor {
 
     /**
      * Checks whether the results of a subquery can be written directly to a file by the row retriever. This is the
-     * case when the query has SQL, the row retriever can write a results file, and neither the query nor the table
-     * has a Java iterator.
+     * case when the row retriever can write a results file, and neither the query nor the table has a Java iterator.
      *
      * @param  leafPartitionQuery the subquery
      * @return                    true if the results can be written directly to a file
      */
     public boolean canWriteDirectToFile(LeafPartitionQuery leafPartitionQuery) {
-        return leafPartitionQuery.getSqlQuery() != null
-                && retriever.supportsDirectFileOutput()
+        return retriever.supportsDirectFileOutput()
                 && !hasJavaIterator(leafPartitionQuery);
     }
 
@@ -166,23 +165,11 @@ public class LeafPartitionQueryExecutor {
                 || tableProperties.get(ITERATOR_CLASS_NAME) != null;
     }
 
-    /**
-     * Retrieves the rows from a subquery and writes them directly to a Parquet file, without returning them to
-     * Java. Any SQL in the query is applied before the rows are written.
-     *
-     * @param  leafPartitionQuery the subquery
-     * @param  outputFile         the path of the file to write the results to
-     * @return                    the number of rows read and written
-     * @throws QueryException     if the results of this query cannot be written directly to a file, or if that failed
-     */
-    public RowsProcessed writeRowsToFile(LeafPartitionQuery leafPartitionQuery, String outputFile) throws QueryException {
+    private RowsProcessed writeRowsToFile(LeafPartitionQuery leafPartitionQuery, String outputFile, TableProperties fileProperties) throws QueryException {
         LOGGER.info("Writing rows to file {} for LeafPartitionQuery {}", outputFile, leafPartitionQuery);
-        if (!canWriteDirectToFile(leafPartitionQuery)) {
-            throw new QueryException("Results of this query cannot be written directly to a file by query results retriever: " + retriever.getClass().getName());
-        }
         Schema dataReadSchema = createSchemaForDataRead(leafPartitionQuery, tableProperties.getSchema(), null, null);
         try {
-            return retriever.writeRowsToFile(leafPartitionQuery, outputFile, dataReadSchema, tableProperties);
+            return retriever.writeRowsToFile(leafPartitionQuery, outputFile, dataReadSchema, fileProperties);
         } catch (RowRetrievalException e) {
             throw new QueryException("QueryException writing rows to file for LeafPartitionQuery", e);
         }
