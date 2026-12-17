@@ -64,6 +64,15 @@ sleeper environment deploy <environment-id> -c deployEc2=false
 sleeper environment deploy <environment-id> -c vpcId=[vpc-id]
 ```
 
+The EC2 is a `t3.2xlarge` by default, or an `r6i.2xlarge` if nightly system tests are enabled, as these need more
+memory. You can choose a different instance type like this:
+
+```bash
+sleeper environment deploy <environment-id> -c buildInstanceType=r6i.2xlarge
+```
+
+Changing the instance type of an existing environment will stop and restart the EC2.
+
 You can apply tags to every resource created for the environment with a comma-separated list of
 `key,value` pairs. Entries are read in order as alternating keys and values, so there must be an even
 number of them (a value for every key):
