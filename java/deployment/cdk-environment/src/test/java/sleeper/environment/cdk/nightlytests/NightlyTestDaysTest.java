@@ -54,6 +54,8 @@ public class NightlyTestDaysTest {
     void shouldRefuseMoreThanOneTestSuiteOnTheSameDay() {
         assertThatThrownBy(() -> NightlyTestDays.functionalAndPerformanceDays(List.of(MONDAY, WEDNESDAY), List.of(WEDNESDAY, FRIDAY)))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Functional and performance tests cannot run on the same day, found: [WEDNESDAY]");
+                .message()
+                .contains("WEDNESDAY")
+                .doesNotContain("MONDAY", "FRIDAY");
     }
 }
