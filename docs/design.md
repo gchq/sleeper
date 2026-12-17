@@ -296,20 +296,23 @@ lambda is triggered periodically by a Cloudwatch rule.
 
 ![Compaction job creation design diagram](design/compaction-job-creation.png)
 
-For each online table, it performs a pre-splitting operation on file references in the state store. This involves
-looking for file references that exist within non-leaf partitions, and atomically removing the original reference and
-creating new references in all the leaf partitions below it. This moves file references to the bottom of the tree in a
-single execution of the lambda. The number of rows in each new reference is estimated by assuming the data is split
-evenly at each level of the tree. A table can be configured to leave small, recent file references in non-leaf
-partitions, to be compacted there instead.
+For each online table, the compaction creation lambda performs a pre-splitting operation on file references in the state
+store. This involves looking for file references that exist within non-leaf partitions, and atomically removing the
+original reference and creating new references in all the leaf partitions below it. This moves file references to the
+bottom of the tree in a single execution of the lambda. The number of rows in each new reference is estimated by
+assuming the data is split evenly at each level of the tree. A table can be configured to leave small, recent file
+references in non-leaf partitions, to be compacted there instead.
 
 The lambda then queries the state store for information about the partitions and the file
 references that do not have a job id (if a file reference has a job id it means that a compaction job has already been
 created for that file). It then uses a compaction strategy to decide what compaction jobs should be created.
 The compaction strategy can be configured independently for each table. The compaction strategies create compaction
-jobs for files in any partition that holds file references after pre-splitting of the references. Jobs that are created
-by the strategy are sent to an SQS queue. Note that partitions can be split at any point, including after a job has been
-created but before it has run.
+jobs for files in any partition that holds file references after pre-splitting of the references. Note that partitions
+can be split at any point, including after a job has been created but before it has run.
+
+Jobs that are created by the strategy are sent to an SQS queue. Because this can be a large number of jobs, this is
+parallelised over batches of pending compaction jobs, which are sent by a compaction dispatch lambda. The dispatcher
+also checks that the input files are locked to the compaction jobs before sending them.
 
 Compaction jobs are executed in ECS tasks running on either Fargate tasks or EC2 instances. These tasks
 retrieve compaction jobs from the SQS queue and execute them. Executing them involves a streaming merge of the
