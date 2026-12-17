@@ -31,7 +31,13 @@ import sleeper.core.tracker.job.run.RowsProcessed;
 import sleeper.core.util.ObjectFactory;
 import sleeper.query.core.model.LeafPartitionQuery;
 import sleeper.query.core.model.QueryException;
+import sleeper.query.core.model.QueryOrLeafPartitionQuery;
+import sleeper.query.core.output.ResultsFileOutput;
+import sleeper.query.core.output.ResultsOutput;
+import sleeper.query.core.output.ResultsOutputInfo;
+import sleeper.query.core.output.ResultsOutputLocation;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -105,6 +111,38 @@ public class LeafPartitionQueryExecutor {
         } catch (RowRetrievalException e) {
             throw new QueryException("QueryException retrieving rows for LeafPartitionQuery", e);
         }
+    }
+
+    /**
+     * Runs a subquery and sends the results to an output. If the output holds results in files and the row retriever
+     * can write the results file itself, the rows are written directly without being returned to Java. Otherwise the
+     * rows are retrieved and published to the output.
+     *
+     * @param  leafPartitionQuery the subquery
+     * @param  resultsOutput      the output to send the results to
+     * @return                    a report of the results that were output
+     * @throws QueryException     if an exception occurred retrieving the rows or writing them to a file
+     * @throws IOException        if the rows could not be closed after publishing them failed
+     */
+    public ResultsOutputInfo publishResults(LeafPartitionQuery leafPartitionQuery, ResultsOutput resultsOutput) throws QueryException, IOException {
+        QueryOrLeafPartitionQuery query = new QueryOrLeafPartitionQuery(leafPartitionQuery);
+        if (resultsOutput instanceof ResultsFileOutput fileOutput && canWriteDirectToFile(leafPartitionQuery)) {
+            // The row retriever writes the results directly to file
+            ResultsOutputLocation location = fileOutput.newResultsFile(query);
+            RowsProcessed rowsProcessed = writeRowsToFile(leafPartitionQuery, location.getLocation());
+            return new ResultsOutputInfo(rowsProcessed.getRowsWritten(), List.of(location));
+        }
+        ResultsOutputInfo outputInfo = null;
+        try (CloseableIterator<Row> results = getRows(leafPartitionQuery)) {
+            outputInfo = resultsOutput.publish(query, results);
+        } catch (IOException | RuntimeException e) {
+            if (outputInfo == null) {
+                throw e;
+            }
+            // The results were published, but the rows failed to close afterwards
+            return outputInfo.withError(e);
+        }
+        return outputInfo;
     }
 
     /**

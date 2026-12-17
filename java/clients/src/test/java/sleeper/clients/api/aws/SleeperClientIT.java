@@ -51,7 +51,6 @@ import sleeper.local.aws.test.LocalAwsTestBase;
 import sleeper.parquet.row.ParquetRowWriterFactory;
 import sleeper.query.core.model.LeafPartitionQuery;
 import sleeper.query.core.model.Query;
-import sleeper.query.core.model.QueryOrLeafPartitionQuery;
 import sleeper.query.core.model.QueryProcessingConfig;
 import sleeper.query.core.output.ResultsOutputInfo;
 import sleeper.query.core.rowretrieval.LeafPartitionQueryExecutor;
@@ -478,8 +477,7 @@ public class SleeperClientIT extends LocalAwsTestBase {
             QueryPlanner planner = QueryPlanner.initialiseNow(tableProperties, sleeperClient.getStateStore(query.getTableName()));
             for (LeafPartitionQuery leafQuery : planner.splitIntoLeafPartitionQueries(query)) {
                 assertThat(executor.canWriteDirectToFile(leafQuery)).isTrue();
-                String file = resultsOutput.newResultsFile(new QueryOrLeafPartitionQuery(leafQuery)).getLocation();
-                executor.writeRowsToFile(leafQuery, file);
+                executor.publishResults(leafQuery, resultsOutput);
             }
         }
     }

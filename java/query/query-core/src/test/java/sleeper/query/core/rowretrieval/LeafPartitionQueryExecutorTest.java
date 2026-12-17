@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import sleeper.core.iterator.closeable.CloseableIterator;
+import sleeper.core.iterator.testutil.LimitingConfigStringIterator;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.partition.PartitionsBuilder;
 import sleeper.core.properties.instance.InstanceProperties;
@@ -33,10 +34,16 @@ import sleeper.core.util.ObjectFactory;
 import sleeper.example.iterator.AdditionIterator;
 import sleeper.query.core.model.LeafPartitionQuery;
 import sleeper.query.core.model.QueryException;
+import sleeper.query.core.model.QueryOrLeafPartitionQuery;
 import sleeper.query.core.model.QueryProcessingConfig;
+import sleeper.query.core.output.ResultsFileOutput;
+import sleeper.query.core.output.ResultsOutputInfo;
+import sleeper.query.core.output.ResultsOutputLocation;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -213,6 +220,136 @@ class LeafPartitionQueryExecutorTest {
         }
     }
 
+    @Nested
+    @DisplayName("Send results to an output")
+    class PublishResults {
+        private final FileResultsOutput fileOutput = new FileResultsOutput();
+        private final InMemoryResultsOutput rowsOutput = new InMemoryResultsOutput();
+
+        @Test
+        void shouldHaveRowRetrieverWriteResultsFileWhenOutputHoldsResultsInFiles() throws Exception {
+            // Given
+            LeafPartitionQuery query = queryWithSql();
+            retriever.rowsProcessed = new RowsProcessed(10, 3);
+
+            // When
+            ResultsOutputInfo info = executor().publishResults(query, fileOutput);
+
+            // Then
+            // - The row retriever wrote to the file chosen by the output
+            assertThat(retriever.calls).containsExactly(
+                    new FileWrite(query, "results/test-query/file-1.parquet", schema, tableProperties));
+            // - No rows were returned to be published
+            assertThat(retriever.timesRowsRetrieved).isZero();
+            assertThat(fileOutput.published).isEmpty();
+            // - The output is reported with the number of rows written
+            assertThat(info.getRowCount()).isEqualTo(3);
+            assertThat(info.getLocations()).containsExactly(
+                    new ResultsOutputLocation("file", "results/test-query/file-1.parquet"));
+            assertThat(info.getError()).isNull();
+        }
+
+        @Test
+        void shouldPublishRowsWhenOutputDoesNotHoldResultsInFiles() throws Exception {
+            // Given
+            LeafPartitionQuery query = queryWithSql();
+            retriever.rowsToReturn = List.of(new Row(Map.of("count", 1L)));
+
+            // When
+            ResultsOutputInfo info = executor().publishResults(query, rowsOutput);
+
+            // Then
+            assertThat(retriever.calls).isEmpty();
+            assertThat(rowsOutput.streamPublishedResults()).containsExactly(new Row(Map.of("count", 1L)));
+            assertThat(info.getRowCount()).isEqualTo(1);
+        }
+
+        @Test
+        void shouldPublishRowsWhenRowRetrieverCannotWriteResultsFile() throws Exception {
+            // Given
+            LeafPartitionQuery query = queryWithSql();
+            retriever.supportsDirectFileOutput = false;
+            retriever.rowsToReturn = List.of(new Row(Map.of("count", 1L)));
+
+            // When
+            ResultsOutputInfo info = executor().publishResults(query, fileOutput);
+
+            // Then
+            assertThat(retriever.calls).isEmpty();
+            assertThat(fileOutput.locationsChosen).isZero();
+            assertThat(fileOutput.published).containsExactly(new Row(Map.of("count", 1L)));
+            assertThat(info.getRowCount()).isEqualTo(1);
+        }
+
+        @Test
+        void shouldPublishRowsWhenQueryHasNoSql() throws Exception {
+            // Given
+            LeafPartitionQuery query = query(QueryProcessingConfig.none());
+            Row row = new Row(Map.of("key", 1L, "value1", 10L, "value2", 100L));
+            retriever.rowsToReturn = List.of(row);
+
+            // When
+            executor().publishResults(query, fileOutput);
+
+            // Then
+            assertThat(retriever.calls).isEmpty();
+            assertThat(fileOutput.locationsChosen).isZero();
+            assertThat(fileOutput.published).containsExactly(row);
+        }
+
+        @Test
+        void shouldPublishRowsWhenQueryHasAnIteratorToApplyInJava() throws Exception {
+            // Given
+            // - A query time iterator that keeps the first row
+            LeafPartitionQuery query = query(QueryProcessingConfig.builder()
+                    .sqlQuery("SELECT key FROM query_results")
+                    .queryTimeIteratorClassName(LimitingConfigStringIterator.class.getName())
+                    .queryTimeIteratorConfig("1")
+                    .build());
+            retriever.rowsToReturn = List.of(new Row(Map.of("key", 1L)), new Row(Map.of("key", 2L)));
+
+            // When
+            executor().publishResults(query, fileOutput);
+
+            // Then
+            // - The iterator was applied to the rows before they were published
+            assertThat(retriever.calls).isEmpty();
+            assertThat(fileOutput.locationsChosen).isZero();
+            assertThat(fileOutput.published).containsExactly(new Row(Map.of("key", 1L)));
+        }
+
+        @Test
+        void shouldReportResultsWithErrorWhenRowsFailToCloseAfterPublishing() throws Exception {
+            // Given
+            LeafPartitionQuery query = query(QueryProcessingConfig.none());
+            Row row = new Row(Map.of("key", 1L, "value1", 10L, "value2", 100L));
+            retriever.rowsToReturn = List.of(row);
+            RuntimeException failure = new RuntimeException("Rows failed to close");
+            retriever.failureClosingRows = failure;
+
+            // When
+            ResultsOutputInfo info = executor().publishResults(query, rowsOutput);
+
+            // Then
+            assertThat(rowsOutput.streamPublishedResults()).containsExactly(row);
+            assertThat(info.getRowCount()).isEqualTo(1);
+            assertThat(info.getError()).isSameAs(failure);
+        }
+
+        @Test
+        void shouldReportFailureOfRowRetrieverWritingResultsFile() {
+            // Given
+            RowRetrievalException failure = new RowRetrievalException("Failed writing file");
+            retriever.failure = failure;
+
+            // When / Then
+            assertThatThrownBy(() -> executor().publishResults(queryWithSql(), fileOutput))
+                    .isInstanceOf(QueryException.class)
+                    .hasCause(failure);
+            assertThat(fileOutput.published).isEmpty();
+        }
+    }
+
     @Test
     void shouldRefuseToWriteFileByDefaultInRowRetriever() {
         // Given
@@ -250,7 +387,8 @@ class LeafPartitionQueryExecutorTest {
     }
 
     /**
-     * A row retriever that records requests to write results to a file.
+     * A row retriever that records requests to write results to a file, and returns fixed rows when they are
+     * retrieved to Java.
      */
     private static class FileWritingRowRetriever implements LeafPartitionRowRetriever {
         private final List<FileWrite> calls = new ArrayList<>();
@@ -258,15 +396,37 @@ class LeafPartitionQueryExecutorTest {
         private boolean supportsFiltersAndAggregations = true;
         private RowsProcessed rowsProcessed = new RowsProcessed(0, 0);
         private RowRetrievalException failure;
+        private List<Row> rowsToReturn = List.of();
+        private RuntimeException failureClosingRows;
+        private int timesRowsRetrieved = 0;
 
         @Override
         public CloseableIterator<Row> getRows(LeafPartitionQuery leafPartitionQuery, Schema dataReadSchema, TableProperties tableProperties) {
-            throw new UnsupportedOperationException("Not expecting rows to be returned to Java");
+            timesRowsRetrieved++;
+            Iterator<Row> rows = rowsToReturn.iterator();
+            return new CloseableIterator<Row>() {
+                @Override
+                public boolean hasNext() {
+                    return rows.hasNext();
+                }
+
+                @Override
+                public Row next() {
+                    return rows.next();
+                }
+
+                @Override
+                public void close() {
+                    if (failureClosingRows != null) {
+                        throw failureClosingRows;
+                    }
+                }
+            };
         }
 
         @Override
-        public RowsProcessed writeRowsToFile(
-                LeafPartitionQuery leafPartitionQuery, String outputFile, Schema dataReadSchema, TableProperties tableProperties) throws RowRetrievalException {
+        public RowsProcessed writeRowsToFile(LeafPartitionQuery leafPartitionQuery, String outputFile, Schema dataReadSchema,
+                TableProperties tableProperties) throws RowRetrievalException {
             if (failure != null) {
                 throw failure;
             }
@@ -287,6 +447,27 @@ class LeafPartitionQueryExecutorTest {
         @Override
         public boolean supportsSqlFiltering() {
             return true;
+        }
+    }
+
+    /**
+     * A results output that holds results in files. Records the rows published to it, and how many times it was
+     * asked for a file to be written directly.
+     */
+    private static class FileResultsOutput implements ResultsFileOutput {
+        private final List<Row> published = new ArrayList<>();
+        private int locationsChosen = 0;
+
+        @Override
+        public ResultsOutputInfo publish(QueryOrLeafPartitionQuery query, CloseableIterator<Row> results) {
+            results.forEachRemaining(published::add);
+            return new ResultsOutputInfo(published.size(), List.of(new ResultsOutputLocation("file", "published")));
+        }
+
+        @Override
+        public ResultsOutputLocation newResultsFile(QueryOrLeafPartitionQuery query) {
+            locationsChosen++;
+            return new ResultsOutputLocation("file", "results/" + query.getQueryId() + "/file-" + locationsChosen + ".parquet");
         }
     }
 }

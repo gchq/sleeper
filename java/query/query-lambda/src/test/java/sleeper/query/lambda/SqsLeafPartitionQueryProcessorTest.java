@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 
 import sleeper.core.iterator.closeable.CloseableIterator;
 import sleeper.core.iterator.closeable.WrappedIterator;
-import sleeper.core.iterator.testutil.LimitingConfigStringIterator;
 import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.testutils.FixedTablePropertiesProvider;
@@ -170,8 +169,8 @@ public class SqsLeafPartitionQueryProcessorTest {
     }
 
     @Nested
-    @DisplayName("Query with SQL")
-    class QueryWithSql {
+    @DisplayName("Track query when results are written directly to a file")
+    class TrackResultsWrittenDirectlyToFile {
         private final SqlRowRetriever sqlRetriever = new SqlRowRetriever();
         private final FileResultsOutput fileOutput = new FileResultsOutput();
 
@@ -202,69 +201,6 @@ public class SqsLeafPartitionQueryProcessorTest {
         }
 
         @Test
-        void shouldPublishRowsWhenOutputDoesNotHoldResultsInFiles() {
-            // Given
-            ingest.write(List.of(new Row(Map.of("key", "test"))));
-            sqlRetriever.rowsToReturn = List.of(new Row(Map.of("total", 1L)));
-
-            // When
-            executeQuery(sqlQuery("SELECT count(*) AS total FROM query_results"), sqlRetriever, resultsOutput);
-
-            // Then
-            assertThat(sqlRetriever.filesWritten).isEmpty();
-            assertThat(resultsOutput.streamPublishedResults()).containsExactly(new Row(Map.of("total", 1L)));
-            assertThat(queryTracker.getAllUpdates()).containsExactly(
-                    trackedQueryBuilder(1, 1)
-                            .lastKnownState(QueryState.IN_PROGRESS)
-                            .build(),
-                    trackedQueryBuilder(1, 2)
-                            .lastKnownState(QueryState.COMPLETED)
-                            .rowCount(1L)
-                            .build());
-        }
-
-        @Test
-        void shouldPublishRowsWhenRowRetrieverCannotWriteResultsFile() {
-            // Given
-            ingest.write(List.of(new Row(Map.of("key", "test"))));
-            sqlRetriever.supportsDirectFileOutput = false;
-            sqlRetriever.rowsToReturn = List.of(new Row(Map.of("total", 1L)));
-
-            // When
-            executeQuery(sqlQuery("SELECT count(*) AS total FROM query_results"), sqlRetriever, fileOutput);
-
-            // Then
-            assertThat(sqlRetriever.filesWritten).isEmpty();
-            assertThat(fileOutput.locationsChosen).isZero();
-            assertThat(fileOutput.published).containsExactly(new Row(Map.of("total", 1L)));
-        }
-
-        @Test
-        void shouldPublishRowsWhenQueryHasAnIteratorToApplyInJava() {
-            // Given
-            // - A query time iterator that keeps the first row
-            ingest.write(List.of(new Row(Map.of("key", "test"))));
-            sqlRetriever.rowsToReturn = List.of(new Row(Map.of("key", "a")), new Row(Map.of("key", "b")));
-            Query query = queryBuilderForTable()
-                    .regions(regionsCoveringAllValues("key"))
-                    .processingConfig(QueryProcessingConfig.builder()
-                            .sqlQuery("SELECT key FROM query_results")
-                            .queryTimeIteratorClassName(LimitingConfigStringIterator.class.getName())
-                            .queryTimeIteratorConfig("1")
-                            .build())
-                    .build();
-
-            // When
-            executeQuery(query, sqlRetriever, fileOutput);
-
-            // Then
-            // - The iterator was applied to the rows before they were published
-            assertThat(sqlRetriever.filesWritten).isEmpty();
-            assertThat(fileOutput.locationsChosen).isZero();
-            assertThat(fileOutput.published).containsExactly(new Row(Map.of("key", "a")));
-        }
-
-        @Test
         void shouldTrackFailureWhenRowRetrieverFailsToWriteResultsFile() {
             // Given
             ingest.write(List.of(new Row(Map.of("key", "test"))));
@@ -291,26 +227,6 @@ public class SqsLeafPartitionQueryProcessorTest {
                     .processingConfig(QueryProcessingConfig.builder().sqlQuery(sql).build())
                     .build();
         }
-    }
-
-    @Test
-    void shouldPublishRowsOfQueryWithNoSqlWhenRowRetrieverCanWriteResultsFile() {
-        // Given
-        Row row = new Row(Map.of("key", "test"));
-        ingest.write(List.of(row));
-        SqlRowRetriever sqlRetriever = new SqlRowRetriever();
-        sqlRetriever.rowsToReturn = List.of(row);
-        FileResultsOutput fileOutput = new FileResultsOutput();
-
-        // When
-        executeQuery(queryBuilderForTable()
-                .regions(regionsCoveringAllValues("key"))
-                .build(), sqlRetriever, fileOutput);
-
-        // Then
-        assertThat(sqlRetriever.filesWritten).isEmpty();
-        assertThat(fileOutput.locationsChosen).isZero();
-        assertThat(fileOutput.published).containsExactly(row);
     }
 
     private void executeQuery(Query query) {
@@ -353,21 +269,19 @@ public class SqsLeafPartitionQueryProcessorTest {
     }
 
     /**
-     * A fake row retriever that accepts SQL, as the DataFusion row retriever does. Returns fixed rows, and records
+     * A fake row retriever that accepts SQL and writes results files, as the DataFusion row retriever does. Records
      * the results files it is asked to write.
      */
     private static class SqlRowRetriever implements LeafPartitionRowRetriever, LeafPartitionRowRetrieverProvider {
         private final List<String> filesWritten = new ArrayList<>();
-        private List<Row> rowsToReturn = List.of();
         private RowsProcessed rowsProcessedWritingFile = new RowsProcessed(0, 0);
         private RowRetrievalException failureWritingFile;
-        private boolean supportsDirectFileOutput = true;
         private int timesRowsRetrieved = 0;
 
         @Override
         public CloseableIterator<Row> getRows(LeafPartitionQuery leafPartitionQuery, Schema dataReadSchema, TableProperties tableProperties) {
             timesRowsRetrieved++;
-            return new WrappedIterator<>(rowsToReturn.iterator());
+            return new WrappedIterator<>(List.<Row>of().iterator());
         }
 
         @Override
@@ -382,7 +296,7 @@ public class SqsLeafPartitionQueryProcessorTest {
 
         @Override
         public boolean supportsDirectFileOutput() {
-            return supportsDirectFileOutput;
+            return true;
         }
 
         @Override
