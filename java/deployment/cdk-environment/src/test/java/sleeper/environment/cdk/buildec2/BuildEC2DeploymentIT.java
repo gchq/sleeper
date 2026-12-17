@@ -34,7 +34,7 @@ import static sleeper.environment.cdk.config.AppParameters.INSTANCE_ID;
 import static sleeper.environment.cdk.config.AppParameters.NIGHTLY_TEST_DEPLOY_ID;
 import static sleeper.environment.cdk.config.AppParameters.NIGHTLY_TEST_RUN_ENABLED;
 
-class BuildEC2DeploymentTest {
+class BuildEC2DeploymentIT {
 
     @Test
     void shouldDeployDefaultInstanceType() {
