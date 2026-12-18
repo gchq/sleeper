@@ -6,6 +6,73 @@ are available [here](docs/development/system-tests.md#performance-benchmarks). A
 available [here](docs/development/roadmap.md).
 
 
+## Version 0.39.2
+
+### TBC
+
+*Note: this may be a breaking change if you have set `sleeper.statestore.snapshot.creation.lambda.timeout.seconds` to
+600 seconds or less, see below under State store.*
+
+This lets a table with a large transaction log recover by creating snapshots part way through the log. It also adds a
+bulk import strategy to write to fewer partitions, compactions in non-leaf partitions, and an option to stream the
+compaction job status report to save memory.
+
+Bulk import:
+- A bulk import job can now write to fewer partitions, to avoid writing many small files when it has little data
+  compared to the number of leaf partitions in the table. Set the table property
+  `sleeper.table.bulk.import.partitions.strategy` to `level_by_level`, and a target number of partitions in
+  `sleeper.table.bulk.import.partitions.level.by.level.target`. The default strategy `leaf_partitions` writes one file
+  per leaf partition as before. See the documentation on [bulk import](docs/usage/bulk-import.md).
+
+Query:
+- Results of SQL queries run directly, e.g. with `query.sh`, are now converted to the right Java types when the SQL
+  returns types that are not in the table schema, e.g. a date is read as a `LocalDate`. Previously some values were read
+  wrongly, e.g. an unsigned 8 bit integer of 255 was read as -1, and a date as a number of days. See the documentation
+  on [data retrieval](docs/usage/data-retrieval.md).
+
+Compaction:
+- File references in non-leaf partitions are now split to the leaf partitions below them in one step. Previously they
+  moved down one level of the partition tree each time compaction jobs were created.
+- Compaction jobs can now be created in non-leaf partitions. A table can leave small, recent file references in a
+  non-leaf partition to be compacted there, instead of splitting them to the leaf partitions, with the table properties
+  `sleeper.table.compaction.file.reference.split.min.rows` and
+  `sleeper.table.compaction.file.reference.max.age.minutes`. This can reduce the number of compaction jobs after bulk
+  imports that write to non-leaf partitions. By default every file reference in a non-leaf partition is split as
+  before. See the [table properties](docs/usage/properties/table/compaction.md).
+
+Reporting:
+- `scripts/report/compactionJobStatusReport.sh` has a new option `--stream`, which writes each job as soon as it is
+  read instead of holding all jobs in memory. This uses much less memory for a large number of jobs, but each field in
+  the table has a preset width. The JSON format now always writes each job as it is read. The summary of the standard
+  report is now printed below the table instead of above it.
+
+State store:
+- Snapshot creation now stops reading transactions after a time limit, and saves a snapshot at the last transaction it
+  read. The next snapshot continues from there. Previously a table with too many transactions to read before the
+  snapshot creation lambda timed out would never get a new snapshot, which made loading its state slow.
+  The limit is set in the table property `sleeper.table.statestore.transactionlog.snapshot.creation.max.read.seconds`,
+  with a default of 600 seconds. The instance default must now be less than
+  `sleeper.statestore.snapshot.creation.lambda.timeout.seconds`. If you have set that timeout to 600 seconds or less,
+  you must also lower `sleeper.default.table.statestore.transactionlog.snapshot.creation.max.read.seconds`, or the
+  instance properties will fail validation. See the [table properties](docs/usage/properties/table/metadata.md).
+
+Deployment:
+- The ECR repositories for Sleeper Docker images now keep the newest 2 tagged images, and delete untagged images after
+  7 days. Previously images were kept for a year, and untagged images for a day. See
+  [deployment with the CDK](docs/deployment/deploy-with-cdk.md).
+- The instance type of the build EC2 in an environment deployment can now be set with
+  `sleeper environment deploy <environment-id> -c buildInstanceType=<type>`. By default it is a `t3.2xlarge`, or an
+  `r6i.2xlarge` if nightly system tests are enabled. See the documentation on the
+  [environment tool](docs/deployment/environment-tool.md).
+
+Build:
+- `scripts/build/build.sh` now reads the Sleeper version from `java/pom.xml` instead of running Maven, which could fail
+  if Maven could not download something from Maven Central.
+
+Bugfixes:
+- Loading the native library for DataFusion no longer logs a warning and stack trace for the library built for the
+  other CPU architecture.
+
 ## Version 0.39.1
 
 ### 11th December 2026
