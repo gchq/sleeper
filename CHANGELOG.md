@@ -23,9 +23,9 @@ Bulk import:
   [table properties](docs/usage/properties/table/bulk_import.md).
 
 Query:
-- SQL applied to query results can now return fields and types that are not in the table schema, such as computed
-  decimals, dates and timestamps. Previously any SQL that changed the schema failed. See the documentation on
-  [data retrieval](docs/usage/data-retrieval.md) for how each type is returned to Java, and which SQL is not supported.
+- For direct queries not using the lambda or web socket, SQL queries can now return fields and types that are not in the
+  table schema, such as computed decimals, dates and timestamps. Previously any SQL that changed the schema failed. Also
+  see [data retrieval](docs/usage/data-retrieval.md).
 
 Compaction:
 - File references in non-leaf partitions are now split straight down to the leaf partitions below them. Previously
