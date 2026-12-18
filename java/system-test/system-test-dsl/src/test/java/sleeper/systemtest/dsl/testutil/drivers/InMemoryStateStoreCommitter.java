@@ -131,6 +131,13 @@ public class InMemoryStateStoreCommitter {
             committerPaused = false;
             runCommitter();
         }
+
+        @Override
+        public Map<String, Integer> getQueueMessageCount() {
+            return Map.of(
+                    "visible", 0,
+                    "inFlight", 0);
+        }
     }
 
     private static class FakeLogs implements StateStoreCommitterLogs {
