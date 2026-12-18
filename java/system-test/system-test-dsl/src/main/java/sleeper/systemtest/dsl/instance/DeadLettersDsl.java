@@ -15,6 +15,8 @@
  */
 package sleeper.systemtest.dsl.instance;
 
+import io.qameta.allure.Step;
+
 import java.time.Duration;
 import java.util.List;
 
@@ -34,30 +36,37 @@ public class DeadLettersDsl {
         this.driver = driver;
     }
 
+    @Step("Drain {expectedMessages} message(s) from the compaction commit dead letter queue")
     public List<String> drainCompactionCommitDLQForWholeInstance(int expectedMessages, Duration initialWait) {
         return driver.drainQueueForWholeInstance(expectedMessages, initialWait, COMPACTION_COMMIT_DLQ_URL);
     }
 
+    @Step("Drain {expectedMessages} message(s) from the compaction job creation dead letter queue")
     public List<String> drainCompactionCreationTriggerDLQForWholeInstance(int expectedMessages, Duration initialWait) {
         return driver.drainQueueForWholeInstance(expectedMessages, initialWait, COMPACTION_JOB_CREATION_DLQ_URL);
     }
 
+    @Step("Drain {expectedMessages} message(s) from the garbage collection dead letter queue")
     public List<String> drainGarbageCollectionTriggerDLQForWholeInstance(int expectedMessages, Duration initialWait) {
         return driver.drainQueueForWholeInstance(expectedMessages, initialWait, GARBAGE_COLLECTOR_DLQ_URL);
     }
 
+    @Step("Drain {expectedMessages} message(s) from the snapshot creation dead letter queue")
     public List<String> drainSnapshotCreationTriggerDLQForWholeInstance(int expectedMessages, Duration initialWait) {
         return driver.drainQueueForWholeInstance(expectedMessages, initialWait, TRANSACTION_LOG_SNAPSHOT_CREATION_DLQ_URL);
     }
 
+    @Step("Drain {expectedMessages} message(s) from the snapshot deletion dead letter queue")
     public List<String> drainSnapshotDeletionTriggerDLQForWholeInstance(int expectedMessages, Duration initialWait) {
         return driver.drainQueueForWholeInstance(expectedMessages, initialWait, TRANSACTION_LOG_SNAPSHOT_DELETION_DLQ_URL);
     }
 
+    @Step("Drain {expectedMessages} message(s) from the transaction deletion dead letter queue")
     public List<String> drainTransactionDeletionTriggerDLQForWholeInstance(int expectedMessages, Duration initialWait) {
         return driver.drainQueueForWholeInstance(expectedMessages, initialWait, TRANSACTION_LOG_TRANSACTION_DELETION_DLQ_URL);
     }
 
+    @Step("Drain {expectedMessages} message(s) from the table metrics dead letter queue")
     public List<String> drainTableMetricsDLQForWholeInstance(int expectedMessages, Duration initialWait) {
         return driver.drainQueueForWholeInstance(expectedMessages, initialWait, TABLE_METRICS_DLQ_URL);
     }

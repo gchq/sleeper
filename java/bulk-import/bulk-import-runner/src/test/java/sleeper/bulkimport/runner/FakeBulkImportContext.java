@@ -42,6 +42,11 @@ public record FakeBulkImportContext(
     }
 
     @Override
+    public List<Partition> getPartitions() {
+        return partitions;
+    }
+
+    @Override
     public void close() {
         closeContext.accept(this);
     }

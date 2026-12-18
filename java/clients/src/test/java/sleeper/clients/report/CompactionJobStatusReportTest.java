@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import sleeper.clients.report.CompactionJobStatusReport.Arguments;
 import sleeper.clients.report.compaction.job.JsonCompactionJobStatusReporter;
 import sleeper.clients.report.compaction.job.StandardCompactionJobStatusReporter;
+import sleeper.clients.report.compaction.job.TableWidthMode;
 import sleeper.clients.report.job.query.AllJobsQuery;
 import sleeper.clients.report.job.query.DetailedJobsQuery;
 import sleeper.clients.report.job.query.JobQuery;
@@ -58,13 +59,33 @@ public class CompactionJobStatusReportTest {
             // Then
             assertThat(args.instanceId()).isEqualTo("my-instance");
             assertThat(args.tableName()).isEqualTo("my-table");
-            assertThat(args.reporter()).isInstanceOf(StandardCompactionJobStatusReporter.class);
+            assertThat(args.reporter()).isInstanceOf(StandardCompactionJobStatusReporter.class)
+                    .extracting("tableWidthMode").isEqualTo(TableWidthMode.AUTO);
         }
 
         @Test
         void shouldReadReportTypeJson() {
             // When
             Arguments args = readArguments("json-instance", "json-table", "--format", "json", "--all");
+
+            // Then
+            assertThat(args.reporter()).isInstanceOf(JsonCompactionJobStatusReporter.class);
+        }
+
+        @Test
+        void shouldReadStreamFlag() {
+            // When
+            Arguments args = readArguments("my-instance", "my-table", "--stream", "--all");
+
+            // Then
+            assertThat(args.reporter()).isInstanceOf(StandardCompactionJobStatusReporter.class)
+                    .extracting("tableWidthMode").isEqualTo(TableWidthMode.FIXED);
+        }
+
+        @Test
+        void shouldAcceptStreamFlagForJsonFormat() {
+            // When
+            Arguments args = readArguments("my-instance", "my-table", "--format", "json", "--stream", "--all");
 
             // Then
             assertThat(args.reporter()).isInstanceOf(JsonCompactionJobStatusReporter.class);

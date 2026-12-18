@@ -214,7 +214,7 @@ class InMemoryCompactionJobTrackerTest {
             CompactionJobCreatedEvent job1 = addCreatedJob("job-1", time3);
 
             // When / Then
-            assertThat(tracker.getAllJobs(tableId))
+            assertThat(tracker.streamAllJobs(tableId))
                     .containsExactly(
                             compactionJobCreated(job1, time3),
                             compactionJobCreated(job2, time1),
@@ -223,7 +223,7 @@ class InMemoryCompactionJobTrackerTest {
 
         @Test
         void shouldGetNoJobs() {
-            assertThat(tracker.getAllJobs("no-jobs-table"))
+            assertThat(tracker.streamAllJobs("no-jobs-table"))
                     .isEmpty();
         }
     }
@@ -248,7 +248,7 @@ class InMemoryCompactionJobTrackerTest {
                     taskId2);
 
             // When / Then
-            assertThat(tracker.getUnfinishedJobs(tableId))
+            assertThat(tracker.streamUnfinishedJobs(tableId))
                     .containsExactly(
                             jobStatusFrom(records().fromUpdates(
                                     forJobRunOnTask(job1.getJobId(), defaultCreatedStatus(createdTime1)),
@@ -266,12 +266,12 @@ class InMemoryCompactionJobTrackerTest {
                     "test-task");
 
             // When / Then
-            assertThat(tracker.getUnfinishedJobs(tableId)).isEmpty();
+            assertThat(tracker.streamUnfinishedJobs(tableId)).isEmpty();
         }
 
         @Test
         void shouldGetNoJobsWhenNonePresent() {
-            assertThat(tracker.getUnfinishedJobs(tableId)).isEmpty();
+            assertThat(tracker.streamUnfinishedJobs(tableId)).isEmpty();
         }
     }
 
@@ -292,7 +292,7 @@ class InMemoryCompactionJobTrackerTest {
             addStartedJob(createdTime2, startedTime2, taskId2);
 
             // When / Then
-            assertThat(tracker.getJobsByTaskId(tableId, taskId1))
+            assertThat(tracker.streamJobsByTaskId(tableId, taskId1))
                     .containsExactly(
                             jobStatusFrom(records().fromUpdates(
                                     forJobRunOnTask(job1.getJobId(), defaultCreatedStatus(createdTime1)),
@@ -309,12 +309,12 @@ class InMemoryCompactionJobTrackerTest {
                     "test-task");
 
             // When / Then
-            assertThat(tracker.getJobsByTaskId(tableId, "other-task")).isEmpty();
+            assertThat(tracker.streamJobsByTaskId(tableId, "other-task")).isEmpty();
         }
 
         @Test
         void shouldGetNoJobsWhenNonePresent() {
-            assertThat(tracker.getJobsByTaskId(tableId, "some-task")).isEmpty();
+            assertThat(tracker.streamJobsByTaskId(tableId, "some-task")).isEmpty();
         }
     }
 
@@ -335,7 +335,7 @@ class InMemoryCompactionJobTrackerTest {
             addStartedJob(createdTime2, startedTime2, taskId2);
 
             // When / Then
-            assertThat(tracker.getJobsInTimePeriod(tableId,
+            assertThat(tracker.streamJobsInTimePeriod(tableId,
                     Instant.parse("2023-03-29T12:00:00Z"),
                     Instant.parse("2023-03-29T13:00:00Z")))
                     .containsExactly(
@@ -370,7 +370,7 @@ class InMemoryCompactionJobTrackerTest {
             tracker.jobCommitted(compactionCommittedEvent(run1, committedTime1));
 
             // When / Then
-            assertThat(tracker.getJobsInTimePeriod(tableId,
+            assertThat(tracker.streamJobsInTimePeriod(tableId,
                     Instant.parse("2024-07-01T10:42:30Z"),
                     Instant.parse("2024-07-01T11:00:00Z")))
                     .containsExactly(
@@ -396,14 +396,14 @@ class InMemoryCompactionJobTrackerTest {
                     "test-task");
 
             // When / Then
-            assertThat(tracker.getJobsInTimePeriod(tableId,
+            assertThat(tracker.streamJobsInTimePeriod(tableId,
                     Instant.parse("2023-03-29T14:00:00Z"),
                     Instant.parse("2023-03-29T15:00:00Z"))).isEmpty();
         }
 
         @Test
         void shouldGetNoJobsWhenNonePresent() {
-            assertThat(tracker.getJobsInTimePeriod(tableId,
+            assertThat(tracker.streamJobsInTimePeriod(tableId,
                     Instant.parse("2023-03-29T14:00:00Z"),
                     Instant.parse("2023-03-29T15:00:00Z"))).isEmpty();
         }

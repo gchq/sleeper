@@ -417,6 +417,28 @@ public interface CompactionProperty {
             .defaultValue("12")
             .validationPredicate(SleeperPropertyValueUtils::isPositiveInteger)
             .propertyGroup(InstancePropertyGroup.COMPACTION).build();
+    UserDefinedInstanceProperty DEFAULT_COMPACTION_FILE_REFERENCE_SPLIT_MIN_ROWS = Index.propertyBuilder("sleeper.default.table.compaction.file.reference.split.min.rows")
+            .description("The minimum number of rows for a file reference on a non-leaf partition to be split down to " +
+                    "the leaf partitions below it. A reference with fewer rows than this stays where it is, unless " +
+                    "it is older than the maximum age set in " +
+                    "`sleeper.default.table.compaction.file.reference.max.age.minutes`.\n" +
+                    "A reference that is split is split straight to all the leaf partitions below its partition. " +
+                    "With the default of 0, every reference on a partition that is not a leaf is split.\n" +
+                    "This is a default value and will be used if not specified in the table properties.")
+            .defaultValue("0")
+            .validationPredicate(SleeperPropertyValueUtils::isNonNegativeLong)
+            .propertyGroup(InstancePropertyGroup.COMPACTION).build();
+    UserDefinedInstanceProperty DEFAULT_COMPACTION_FILE_REFERENCE_MAX_AGE_MINUTES = Index.propertyBuilder("sleeper.default.table.compaction.file.reference.max.age.minutes")
+            .description("The maximum time in minutes a file reference may stay on a non-leaf partition, " +
+                    "when it has fewer rows than the minimum set in " +
+                    "`sleeper.default.table.compaction.file.reference.split.min.rows`. Once a reference is older " +
+                    "than this, it is split straight to all the leaf partitions below its partition, whatever its " +
+                    "size. The age is measured from the last time the reference was updated in the state store.\n" +
+                    "This only has an effect when the minimum rows is above 0.\n" +
+                    "This is a default value and will be used if not specified in the table properties.")
+            .defaultValue("1440")
+            .validationPredicate(SleeperPropertyValueUtils::isNonNegativeInteger)
+            .propertyGroup(InstancePropertyGroup.COMPACTION).build();
     UserDefinedInstanceProperty DEFAULT_COMPACTION_JOB_SEND_BATCH_SIZE = Index.propertyBuilder("sleeper.default.table.compaction.job.send.batch.size")
             .description("The number of compaction jobs to send in a single batch.\n" +
                     "When compaction jobs are created, there is no limit on how many jobs can be created at once. " +

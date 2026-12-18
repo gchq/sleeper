@@ -20,6 +20,7 @@ import sleeper.core.partition.PartitionTree;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.statestore.StateStore;
 import sleeper.core.statestore.StateStoreException;
+import sleeper.core.statestore.exception.StateStoreValidationException;
 import sleeper.core.statestore.transactionlog.AddTransactionRequest;
 import sleeper.core.statestore.transactionlog.state.StateStorePartitions;
 import sleeper.core.statestore.transactionlog.transaction.PartitionTransaction;
@@ -49,8 +50,9 @@ public class SplitPartitionTransaction implements PartitionTransaction {
      * Commit this transaction directly to the state store without going to the commit queue. This will throw any
      * validation exceptions immediately, even if they wouldn't be as part of an asynchronous commit.
      *
-     * @param  stateStore          the state store
-     * @throws StateStoreException if the split is not valid or the update fails
+     * @param  stateStore                    the state store
+     * @throws StateStoreValidationException if the split is not valid
+     * @throws StateStoreException           if the update fails for another reason
      */
     public void synchronousCommit(StateStore stateStore) {
         stateStore.addPartitionsTransaction(AddTransactionRequest.withTransaction(this).build());
@@ -59,29 +61,29 @@ public class SplitPartitionTransaction implements PartitionTransaction {
     @Override
     public void validate(StateStorePartitions stateStorePartitions, TableProperties tableProperties) throws StateStoreException {
         Partition existingParent = stateStorePartitions.byId(parent.getId())
-                .orElseThrow(() -> new StateStoreException("Parent partition not found"));
+                .orElseThrow(() -> new StateStoreValidationException("Parent partition not found"));
         if (!existingParent.isLeafPartition()) {
-            throw new StateStoreException("Parent should be a leaf partition");
+            throw new StateStoreValidationException("Parent should be a leaf partition");
         }
         if (parent.isLeafPartition()) {
-            throw new StateStoreException("Parent should not be a leaf partition after split");
+            throw new StateStoreValidationException("Parent should not be a leaf partition after split");
         }
 
         try {
             PartitionTree.validateSplit(parent, newChildren, tableProperties.getSchema());
         } catch (RuntimeException e) {
-            throw new StateStoreException("Failed to validate partition split", e);
+            throw new StateStoreValidationException("Failed to validate partition split", e);
         }
 
         for (Partition child : newChildren) {
             if (stateStorePartitions.byId(child.getId()).isPresent()) {
-                throw new StateStoreException("Child partition should not be present");
+                throw new StateStoreValidationException("Child partition should not be present");
             }
             if (!child.getParentPartitionId().equals(parent.getId())) {
-                throw new StateStoreException("Parent ID does not match on child: " + child.getId());
+                throw new StateStoreValidationException("Parent ID does not match on child: " + child.getId());
             }
             if (!child.isLeafPartition()) {
-                throw new StateStoreException("Child should be a leaf partition: " + child.getId());
+                throw new StateStoreValidationException("Child should be a leaf partition: " + child.getId());
             }
         }
     }

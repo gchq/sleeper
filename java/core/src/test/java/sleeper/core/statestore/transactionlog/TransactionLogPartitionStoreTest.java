@@ -33,8 +33,8 @@ import sleeper.core.schema.type.ByteArrayType;
 import sleeper.core.schema.type.IntType;
 import sleeper.core.schema.type.LongType;
 import sleeper.core.schema.type.StringType;
-import sleeper.core.statestore.StateStoreException;
 import sleeper.core.statestore.exception.InitialiseWithFilesPresentException;
+import sleeper.core.statestore.exception.StateStoreValidationException;
 import sleeper.core.statestore.testutils.InMemoryTransactionLogStateStoreTestBase;
 import sleeper.core.statestore.transactionlog.transaction.impl.ExtendPartitionTreeTransaction;
 import sleeper.core.statestore.transactionlog.transaction.impl.SplitPartitionTransaction;
@@ -302,7 +302,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
                     tree.getPartition("root"),
                     tree.getPartition("leftChild"),
                     tree.getPartition("rightChild")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -321,7 +321,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
                     tree.getPartition("root"),
                     tree.getPartition("LL"),
                     tree.getPartition("LR")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -361,7 +361,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
                     parent,
                     tree.getPartition("L"),
                     tree.getPartition("R")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -379,7 +379,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -399,7 +399,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
                     parent,
                     tree.getPartition("L"),
                     tree.getPartition("R")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -419,7 +419,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
 
             // When / Then
             assertThatThrownBy(() -> update(store).atomicallyUpdatePartitionAndCreateNewOnes(parent, left, right))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -442,7 +442,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
                     parentTree.getPartition("root"),
                     childrenTree.getPartition("child1"),
                     childrenTree.getPartition("child2")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -461,7 +461,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
                     tree.getPartition("root"),
                     tree.getPartition("L"), // Not a leaf
                     tree.getPartition("R")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
 
         @Test
@@ -480,7 +480,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
                     parent,
                     tree.getPartition("L"),
                     tree.getPartition("R")))
-                    .isInstanceOf(StateStoreException.class);
+                    .isInstanceOf(StateStoreValidationException.class);
         }
     }
 
@@ -571,7 +571,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Attempted to update a partition which does not exist: new");
         }
 
@@ -591,7 +591,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Attempted to update a partition which has already been split: root");
         }
 
@@ -612,7 +612,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Attempted to add a partition which already exists: B");
         }
 
@@ -626,7 +626,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Attempted to update a partition without splitting it: root");
         }
 
@@ -642,7 +642,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Update results in invalid partition tree")
                     .cause().isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("There should be exactly one root partition, found 2");
@@ -663,7 +663,7 @@ public class TransactionLogPartitionStoreTest extends InMemoryTransactionLogStat
 
             // When / Then
             assertThatThrownBy(() -> transaction.synchronousCommit(store))
-                    .isInstanceOf(StateStoreException.class)
+                    .isInstanceOf(StateStoreValidationException.class)
                     .hasMessage("Update results in invalid partition tree")
                     .cause().isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Child partitions do not meet at a split point on dimension 0 set in parent partition root");

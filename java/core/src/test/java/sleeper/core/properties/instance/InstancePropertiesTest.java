@@ -33,6 +33,7 @@ import java.util.Properties;
 
 import static java.nio.file.Files.createTempDirectory;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static sleeper.core.properties.PropertiesUtils.loadProperties;
 import static sleeper.core.properties.instance.ArrayListIngestProperty.MAX_IN_MEMORY_BATCH_SIZE;
@@ -102,6 +103,8 @@ import static sleeper.core.properties.instance.QueryProperty.QUERY_PROCESSING_LA
 import static sleeper.core.properties.instance.QueryProperty.QUERY_PROCESSOR_LAMBDA_MEMORY_IN_MB;
 import static sleeper.core.properties.instance.QueryProperty.QUERY_PROCESSOR_LAMBDA_TIMEOUT_IN_SECONDS;
 import static sleeper.core.properties.instance.QueryProperty.QUERY_RESULTS_QUEUE_VISIBILITY_TIMEOUT_IN_SECONDS;
+import static sleeper.core.properties.instance.TableDefaultProperty.DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS;
+import static sleeper.core.properties.instance.TableStateProperty.SNAPSHOT_CREATION_LAMBDA_TIMEOUT_IN_SECONDS;
 import static sleeper.core.properties.testutils.InstancePropertiesTestHelper.createTestInstanceProperties;
 
 class InstancePropertiesTest {
@@ -256,6 +259,32 @@ class InstancePropertiesTest {
         assertThatThrownBy(() -> properties.validate())
                 .isInstanceOf(SleeperPropertiesInvalidException.class)
                 .hasMessageContaining("-62");
+    }
+
+    @Test
+    void shouldValidateWhenSnapshotCreationTimeLimitLessThanLambdaTimeout() {
+        // Given
+        InstanceProperties properties = createTestInstanceProperties();
+        properties.setNumber(DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS, 59);
+        properties.setNumber(SNAPSHOT_CREATION_LAMBDA_TIMEOUT_IN_SECONDS, 60);
+
+        // When / Then
+        assertThatCode(() -> properties.validate()).doesNotThrowAnyException();
+    }
+
+    @Test
+    void shouldFailValidationWhenSnapshotCreationTimeLimitEqualToLambdaTimeout() {
+        // Given
+        InstanceProperties properties = createTestInstanceProperties();
+        properties.setNumber(DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS, 60);
+        properties.setNumber(SNAPSHOT_CREATION_LAMBDA_TIMEOUT_IN_SECONDS, 60);
+
+        // When / Then
+        assertThatThrownBy(() -> properties.validate())
+                .isInstanceOfSatisfying(SleeperPropertiesInvalidException.class, e -> assertThat(e.getInvalidValues())
+                        .isEqualTo(Map.of(
+                                DEFAULT_SNAPSHOT_CREATION_MAX_READ_SECS, "60",
+                                SNAPSHOT_CREATION_LAMBDA_TIMEOUT_IN_SECONDS, "60")));
     }
 
     @Test

@@ -128,22 +128,35 @@ public class SleeperArtefactRepositories {
         return Repository.Builder.create(scope, "Repository-" + imageName)
                 .repositoryName(SleeperArtefactsLocation.getDefaultEcrRepositoryPrefix(deploymentId) + "/" + imageName)
                 .removalPolicy(RemovalPolicy.DESTROY)
-                .lifecycleRules(List.of(
-                        LifecycleRule.builder()
-                                .description("Delete untagged images")
-                                .tagStatus(TagStatus.UNTAGGED)
-                                .maxImageAge(Duration.days(1))
-                                .rulePriority(1)
-                                .build(),
-
-                        LifecycleRule.builder()
-                                .description("Keep images for 365 days")
-                                .tagStatus(TagStatus.ANY)
-                                .maxImageAge(Duration.days(365))
-                                .rulePriority(2)
-                                .build()))
+                .lifecycleRules(lifecycleRules())
                 .emptyOnDelete(true)
                 .build();
+    }
+
+    /**
+     * Creates lifecycle rules for an ECR repository of Sleeper Docker images. We keep the newest 2 tagged images, so
+     * the previous version is still available if a deployment fails after new images are uploaded. We limit by count
+     * rather than age so the image an instance uses is never deleted. Untagged images are kept for 7 days, as an
+     * instance may still use one until it is redeployed. See the AWS documentation:
+     * https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html#lp_evaluation_rules
+     *
+     * @return the lifecycle rules
+     */
+    public static List<LifecycleRule> lifecycleRules() {
+        return List.of(
+                LifecycleRule.builder()
+                        .description("Delete untagged images after 7 days")
+                        .tagStatus(TagStatus.UNTAGGED)
+                        .maxImageAge(Duration.days(7))
+                        .rulePriority(1)
+                        .build(),
+                LifecycleRule.builder()
+                        .description("Keep the newest 2 tagged images")
+                        .tagStatus(TagStatus.TAGGED)
+                        .tagPatternList(List.of("*"))
+                        .maxImageCount(2)
+                        .rulePriority(2)
+                        .build());
     }
 
     public static class Builder {

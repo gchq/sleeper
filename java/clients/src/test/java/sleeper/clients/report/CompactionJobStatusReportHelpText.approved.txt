@@ -1,11 +1,13 @@
 Usage: <instance-id> <table-name>
-Available options: --help, --all, --detailed, --end-time, --format, --recent, --start-time, --unfinished
+Available options: --help, --all, --detailed, --end-time, --format, --recent, --start-time, --stream, --unfinished
 
 A report on compaction jobs within a Sleeper instance.
 
 The jobs to report on are chosen with one of the query type options. Only one may be set at a time. If none is set, you will be prompted to choose one.
 
 Note that further information on compaction jobs is available in the file status report, which can show the current file assignments for compactions in the state store.
+
+For a large number of jobs, use --stream to avoid holding all jobs in memory.
 
 When run with compactionJobStatusReport.sh, the following options are passed to the JVM rather than the report:
 
@@ -34,6 +36,9 @@ Reports on all jobs in the last 4 hours.
 --start-time <yyyyMMddHHmmss>
 Start of the period to report on, in the format yyyyMMddHHmmss.
 Can be combined with --end-time. Defaults to 4 hours before --end-time, or 4 hours before the current time if --end-time is not set.
+
+--stream
+For the STANDARD format, writes each job as soon as it is read, instead of reading all jobs into memory first to size the table. This uses much less memory for a large number of jobs, but each field in the table has a preset width, so a value that is longer than its field will put the rest of its row out of line. The JSON format always writes each job as soon as it is read, so this has no effect on it.
 
 --unfinished, -u
 Reports on all unfinished jobs.

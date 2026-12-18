@@ -23,6 +23,7 @@ import sleeper.core.tracker.ingest.job.query.IngestJobStatus;
 import sleeper.core.util.cli.CommandOption;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * A query to generate a report on jobs in a job tracker that were rejected as invalid.
@@ -44,8 +45,8 @@ public class RejectedJobsQuery implements JobQuery {
     }
 
     @Override
-    public List<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId) {
-        return List.of(); // not implemented
+    public Stream<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId) {
+        return Stream.empty(); // not implemented
     }
 
     @Override

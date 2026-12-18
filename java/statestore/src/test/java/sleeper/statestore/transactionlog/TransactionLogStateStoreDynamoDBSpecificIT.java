@@ -42,6 +42,7 @@ import sleeper.statestore.transactionlog.snapshots.DynamoDBTransactionLogSnapsho
 import sleeper.statestore.transactionlog.snapshots.DynamoDBTransactionLogSnapshotMetadataStore;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -283,7 +284,7 @@ public class TransactionLogStateStoreDynamoDBSpecificIT extends TransactionLogSt
                     instanceProperties, tableProperties,
                     snapshotSetup.getFilesLog(), snapshotSetup.getPartitionsLog(), snapshotSetup.getTransactionBodyStore(),
                     s3Client, s3TransferManager,
-                    snapshotStore::getLatestSnapshots, snapshotStore::saveSnapshot)
+                    snapshotStore::getLatestSnapshots, snapshotStore::saveSnapshot, Instant::now)
                     .createSnapshot();
         }
     }

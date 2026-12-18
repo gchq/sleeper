@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.partitioning;
 
+import io.qameta.allure.Step;
+
 import sleeper.core.partition.Partition;
 import sleeper.core.partition.PartitionTree;
 import sleeper.core.statestore.StateStore;
@@ -46,6 +48,7 @@ public class PartitioningDsl {
         pollDriver = drivers.pollWithRetries();
     }
 
+    @Step("Trigger partition splitting and wait for it to finish")
     public void split() {
         WaitForPartitionSplitting wait = WaitForPartitionSplitting.forCurrentPartitionsNeedingSplitting(instance);
         splittingDriver.splitPartitions();
@@ -57,10 +60,12 @@ public class PartitioningDsl {
         }
     }
 
+    @Step("Get partition tree")
     public PartitionTree tree() {
         return tree(instance.getStateStore());
     }
 
+    @Step("Get partition trees by table")
     public Map<String, PartitionTree> treeByTable() {
         return instance.streamTableProperties()
                 .map(properties -> entry(
@@ -77,6 +82,7 @@ public class PartitioningDsl {
         return stateStore.getAllPartitions();
     }
 
+    @Step("Set partition tree")
     public void setPartitions(PartitionTree tree) {
         instance.getStateStore().addTransaction(AddTransactionRequest.withTransaction(
                 new InitialisePartitionsTransaction(tree.getAllPartitions())).build());

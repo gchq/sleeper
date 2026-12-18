@@ -453,7 +453,7 @@ public class SleeperTableFilesAndBatchesIT extends SleeperTableITBase {
         }
 
         private void splitFileReferences() {
-            SplitFileReferences.from(tableStateStore).split();
+            SplitFileReferences.from(tableStateStore).splitAllToLeaves();
         }
 
         private List<String> partitionsWithFileReferences() {

@@ -53,8 +53,10 @@ import static sleeper.core.properties.table.TableProperty.TABLE_NAME;
 
 /**
  * Creates compaction job definitions and posts them to an SQS queue. This is done as follows:
+ * <p>- Splits file references on partitions that are not leaves down to the leaf partitions, if they are big enough
+ * or old enough (see {@link SplitFileReferences}). Smaller references stay where they are, to be compacted there.
  * <p>- Queries the {@link StateStore} for file references which do not have a job ID.
- * <p>- Groups these by partition.
+ * <p>- Groups these by partition. This includes partitions that are not leaves, if they hold file references.
  * <p>- For each partition, uses the configurable {@link CompactionStrategy} to decide what compaction jobs to create.
  * <p>- These compaction jobs are then sent to SQS.
  */
@@ -92,7 +94,11 @@ public class CreateCompactionJobs {
         StateStore stateStore = stateStoreProvider.getStateStore(table);
         LOGGER.info("Performing pre-splits on files in table {}", table.getStatus());
         Instant preSplitStartTime = Instant.now();
-        SplitFileReferences.from(stateStore).split();
+        if (forceAllFiles) {
+            SplitFileReferences.from(stateStore).splitAllToLeaves();
+        } else {
+            SplitFileReferences.from(stateStore).split(table, preSplitStartTime);
+        }
         LOGGER.info("Pre-split files in partitions, took {}", LoggedDuration.withShortOutput(preSplitStartTime, Instant.now()));
         Instant finishTime = createJobsForTable(table, stateStore, forceAllFiles);
         LOGGER.info("Overall, pre-splitting files and creating compaction jobs took {}", LoggedDuration.withShortOutput(preSplitStartTime, finishTime));

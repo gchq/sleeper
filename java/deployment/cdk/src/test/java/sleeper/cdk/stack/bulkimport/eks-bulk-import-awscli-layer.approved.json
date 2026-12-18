@@ -1782,9 +1782,6 @@
                           ]
                         ]
                       }
-                    },
-                    "StringEquals": {
-                      "aws:SourceAccount": "test-account"
                     }
                   },
                   "Effect": "Allow",
@@ -2207,13 +2204,16 @@
             "Timeout": 900,
             "Environment": {
               "Variables": {
-                "AWS_STS_REGIONAL_ENDPOINTS": "regional"
+                "AWS_STS_REGIONAL_ENDPOINTS": "regional",
+                "AWS_URL_SUFFIX": {
+                  "Ref": "AWS::URLSuffix"
+                }
               }
             },
             "Handler": "index.handler",
             "Code": {
               "S3Bucket": "cdk-hnb659fds-assets-test-account-test-region",
-              "S3Key": "d1f0dc4bbd7f19a0c9d47ff23ed15d3972cdb7bd292c1c20c0f442d0021d9eb8.zip"
+              "S3Key": "a818a359ed7e28446cd7d05f3575fa3bd279093dfe4c78a72924f19f63ab2e13.zip"
             },
             "Layers": [
               "arn:aws:lambda:test-region:123456789012:layer:AWSCLI:1",
