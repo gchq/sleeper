@@ -35,6 +35,14 @@ import static sleeper.core.properties.table.TableProperty.INGEST_FILE_WRITING_ST
 import static sleeper.core.properties.table.TableProperty.TABLE_ONLINE;
 import static sleeper.systemtest.dsl.util.SystemTestSchema.DEFAULT_SCHEMA;
 
+/**
+ * Provides operations for running configurable multi-table scale tests
+ * against a Sleeper instance.
+ *
+ * upports table and partition creation, optional initial data seeding,
+ * random ingestion workloads, throughput monitoring, and checking whether
+ * the system settles after the workload completes.
+ */
 public class SystemScaleDsl {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SystemScaleDsl.class);
@@ -45,6 +53,12 @@ public class SystemScaleDsl {
         this.sleeper = sleeper;
     }
 
+    /**
+     * Creates tables for a multi-table scale test, configured to support
+     * ingestion and state store commit activity.
+     *
+     * @param tableCount the number of tables to create
+     */
     @CompositeStep
     @Step("Create {tableCount} tables for system scale test")
     public void createTables(int tableCount) {
@@ -59,6 +73,13 @@ public class SystemScaleDsl {
         }
     }
 
+    /**
+     * Creates and assigns a partition tree for each table in the scale test.
+     * Each tree contains the requested number of leaf partitions.
+     *
+     * @param tableCount     the number of tables to configure
+     * @param leafPartitions the number of leaf partitions per table
+     */
     @CompositeStep
     @Step("Create {leafPartitions} leaf partitions across {tableCount} tables")
     public void createPartitions(int tableCount, int leafPartitions) {
@@ -99,6 +120,14 @@ public class SystemScaleDsl {
         }
     }
 
+    /**
+     * Optionally seeds tables with initial data before the scale test workload.
+     * No data is seeded when the requested number of rows is zero or negative.
+     *
+     * @param tableCount             the number of tables to seed
+     * @param leafPartitionsPerTable the number of leaf partitions per table
+     * @param initialRowsPerLeaf     the number of initial rows per leaf partition
+     */
     @CompositeStep
     @Step("Seed {initialRowsPerLeaf} initial rows per leaf partition across {tableCount} tables")
     public void seedFiles(int tableCount, int leafPartitionsPerTable, int initialRowsPerLeaf) {
@@ -126,6 +155,13 @@ public class SystemScaleDsl {
         }
     }
 
+    /**
+     * Submits an ingestion job containing data for a randomly selected
+     * leaf partition in the specified table.
+     *
+     * @param tableName              the name of the table to ingest into
+     * @param leafPartitionsPerTable the number of leaf partitions in the table
+     */
     @CompositeStep
     @Step("Submit random ingest for {tableName} across {leafPartitionsPerTable} leaf partitions")
     public void runRandomIngest(String tableName, int leafPartitionsPerTable) {
@@ -154,6 +190,12 @@ public class SystemScaleDsl {
                 .sendSourceFiles(filename);
     }
 
+    /**
+     * Records state store commit throughput for each table at regular
+     * intervals during the ingestion workload.
+     *
+     * @param cycle the current ingestion workload cycle
+     */
     @CompositeStep
     @Step("Record state store commit throughput at cycle {cycle}")
     public void runPeriodicActions(int cycle) {
@@ -168,6 +210,15 @@ public class SystemScaleDsl {
         }
     }
 
+    /**
+     * Runs a multi-table ingestion workload by submitting an ingestion job
+     * for each table during each cycle, with cycles scheduled one minute apart.
+     *
+     * @param  tableCount             the number of tables to ingest into
+     * @param  leafPartitionsPerTable the number of leaf partitions per table
+     * @param  importCycles           the number of ingestion cycles to run
+     * @throws InterruptedException   if interrupted while waiting between cycles
+     */
     @CompositeStep
     @Step("Run system scale ingest workload across {tableCount} tables for {importCycles} cycles")
     public void runIngestWorkload(
@@ -244,6 +295,15 @@ public class SystemScaleDsl {
         return ingestionFailed || compactionFailed;
     }
 
+    /**
+     * Waits for the system to settle after completing the ingestion workload.
+     * Checks that the State Store Committer queue is empty and all ingestion
+     * and compaction jobs have finished. Requires three consecutive successful
+     * checks before considering the system settled.
+     *
+     * @return                      true if the system settles within 30 minutes, false otherwise
+     * @throws InterruptedException if interrupted while waiting for the system to settle
+     */
     @CompositeStep
     @Step("Wait up to 30 minutes for the system scale workload to settle")
     public boolean waitForSystemToSettle() throws InterruptedException {
