@@ -36,6 +36,7 @@ import sleeper.core.properties.table.TablePropertiesProvider;
 import sleeper.core.statestore.StateStore;
 import sleeper.core.statestore.StateStoreProvider;
 import sleeper.core.statestore.commit.StateStoreCommitRequestSerDe;
+import sleeper.core.table.TableNotFoundException;
 import sleeper.sketches.store.S3SketchesStore;
 import sleeper.sketches.store.SketchesStore;
 import sleeper.splitter.core.find.SplitPartitionJobDefinition;
@@ -99,6 +100,8 @@ public class SplitPartitionLambda implements RequestHandler<SQSEvent, SQSBatchRe
         for (SQSEvent.SQSMessage message : event.getRecords()) {
             try {
                 splitPartitionFromJson(message.getBody());
+            } catch (TableNotFoundException e) {
+                LOGGER.warn("Ignoring partition splitting job: {}", e.getMessage());
             } catch (RuntimeException e) {
                 LOGGER.error("Failed partition splitting", e);
                 batchItemFailures.add(new BatchItemFailure(message.getMessageId()));
