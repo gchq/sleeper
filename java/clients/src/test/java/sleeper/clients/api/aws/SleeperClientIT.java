@@ -165,6 +165,45 @@ public class SleeperClientIT extends LocalAwsTestBase {
     }
 
     @Test
+    void shouldReadQueryResultsOfSqlWithFieldsInTheOrderOfTheResultsFile() throws Exception {
+        // Given
+        // - A query with SQL which produces results with fields that are not in the table
+        String tableName = "sql-results-table";
+        TableProperties tableProperties = createTestTableProperties(instanceProperties, schema);
+        tableProperties.set(TABLE_NAME, tableName);
+        sleeperClient.addTable(tableProperties, List.of());
+        createBucket(instanceProperties.get(QUERY_RESULTS_BUCKET));
+        Query query = Query.builder()
+                .tableName(tableName)
+                .queryId("sql-query")
+                .regions(List.of(new Region(new RangeFactory(schema).createRange("key", "A", "C"))))
+                .processingConfig(QueryProcessingConfig.builder()
+                        .sqlQuery("SELECT count(*) AS total, avg(length(key)) AS average, key FROM query_results GROUP BY key")
+                        .build())
+                .build();
+        Schema resultsSchema = Schema.builder()
+                .rowKeyFields(new Field("total", new LongType()))
+                .valueFields(
+                        new Field("average", new LongType()),
+                        new Field("key", new StringType()))
+                .build();
+        writeQueryResults(query, "file-1.parquet", resultsSchema, List.of(
+                new Row(Map.of("total", 3L, "average", 1L, "key", "A")),
+                new Row(Map.of("total", 5L, "average", 2L, "key", "BB"))));
+
+        // When
+        List<String> printedRows = new ArrayList<>();
+        try (CloseableIterator<Row> iterator = sleeperClient.getQueryResults(query)) {
+            iterator.forEachRemaining(row -> printedRows.add(row.toString()));
+        }
+
+        // Then
+        assertThat(printedRows).containsExactly(
+                "Row{values={total=3, average=1, key=A}}",
+                "Row{values={total=5, average=2, key=BB}}");
+    }
+
+    @Test
     void shouldReadQueryResultsFromS3InParallel() throws Exception {
         // Given a client configured to read results files in parallel, and a query with multiple results files
         String tableName = "parallel-query-table";

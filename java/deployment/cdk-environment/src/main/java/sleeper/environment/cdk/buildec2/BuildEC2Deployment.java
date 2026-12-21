@@ -20,8 +20,6 @@ import software.amazon.awscdk.CfnOutput;
 import software.amazon.awscdk.services.ec2.IInstance;
 import software.amazon.awscdk.services.ec2.IVpc;
 import software.amazon.awscdk.services.ec2.Instance;
-import software.amazon.awscdk.services.ec2.InstanceClass;
-import software.amazon.awscdk.services.ec2.InstanceSize;
 import software.amazon.awscdk.services.ec2.InstanceType;
 import software.amazon.awscdk.services.ec2.SecurityGroup;
 import software.amazon.awscdk.services.ec2.SubnetSelection;
@@ -60,7 +58,7 @@ public class BuildEC2Deployment {
                 .vpc(vpc)
                 .securityGroup(securityGroup)
                 .machineImage(image.machineImage())
-                .instanceType(InstanceType.of(InstanceClass.T3, InstanceSize.XLARGE2))
+                .instanceType(new InstanceType(params.instanceType()))
                 .vpcSubnets(SubnetSelection.builder().subnetType(SubnetType.PRIVATE_WITH_EGRESS).build())
                 .userData(UserData.custom(LoadUserDataUtil.userData(params, securityGroup.getSecurityGroupId())))
                 .userDataCausesReplacement(true)

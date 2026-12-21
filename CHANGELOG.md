@@ -6,6 +6,58 @@ are available [here](docs/development/system-tests.md#performance-benchmarks). A
 available [here](docs/development/roadmap.md).
 
 
+## Version 0.40.0
+
+### 21st December 2026
+
+*Note: this may be a breaking change if you have set `sleeper.statestore.snapshot.creation.lambda.timeout.seconds` to
+600 seconds or less, see below under State store.*
+
+This adds compaction in non-leaf partitions, and a choice of which partitions a bulk import job writes to, so that
+small imports into large tables can write fewer files. It also lets state store snapshot creation make progress on
+tables with too many transactions to read in one go, and makes progress on SQL queries where the SQL changes the schema.
+
+Bulk import:
+- Bulk import jobs can now write to partitions higher up the tree instead of every leaf partition. See the
+  documentation on [bulk import](docs/usage/bulk-import.md) and the
+  [table properties](docs/usage/properties/table/bulk_import.md).
+
+Query:
+- For direct queries not using the lambda or web socket, SQL queries can now return fields and types that are not in the
+  table schema, such as computed decimals, dates and timestamps. Previously any SQL that changed the schema failed. Also
+  see [data retrieval](docs/usage/data-retrieval.md).
+
+Compaction:
+- File references in non-leaf partitions are now split straight down to the leaf partitions below them. Previously
+  they moved down one level each time compaction jobs were created.
+- Small, recent file references can now be left in non-leaf partitions and compacted there. This can be set to avoid
+  many small compaction jobs if bulk import is set to import higher up the tree. By default every reference is split as
+  before. See the [table properties](docs/usage/properties/table/compaction.md).
+
+Reporting:
+- The compaction job status report has a new option to lay out the table with fixed column widths, which streams jobs
+  without holding them all in memory. See the script's help text and the documentation on
+  [checking the status of the system](docs/usage/status.md).
+- The JSON compaction job status report now writes each job as it is read, using less memory.
+- The standard compaction job status report now prints its summary below the table instead of above it.
+
+State store:
+- Transaction log snapshot creation now stops reading transactions after a time limit and saves a snapshot at the last
+  transaction read, continuing from there next time. Previously a table with too many transactions could time out on
+  every attempt and never get a new snapshot. Also see the [table properties](docs/usage/properties/table/metadata.md).
+  This can be a breaking change if you've set the lambda timeout to be less than the default time limit to stop reading
+  transactions, which would make the instance properties invalid.
+
+Deployment:
+- The ECR repositories for an instance now keep the newest 2 tagged images and delete untagged images after 7 days.
+  See [deployment with the CDK](docs/deployment/deploy-with-cdk.md).
+- The environment tool can now set the instance type of the build EC2 with `-c buildInstanceType=<type>`. See the
+  [environment tool documentation](docs/deployment/environment-tool.md).
+
+Bugfixes:
+- DataFusion compactions no longer log misleading `UnsatisfiedLinkError` stack traces about native libraries when
+  running on Graviton with the ARM architecture.
+
 ## Version 0.39.1
 
 ### 11th December 2026

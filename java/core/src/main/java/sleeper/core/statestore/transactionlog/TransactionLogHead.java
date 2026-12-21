@@ -41,9 +41,11 @@ import sleeper.core.util.ThreadSleep;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Iterator;
 import java.util.Optional;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import static sleeper.core.properties.table.TableProperty.ADD_TRANSACTION_FIRST_RETRY_WAIT_CEILING_MS;
 import static sleeper.core.properties.table.TableProperty.ADD_TRANSACTION_MAX_ATTEMPTS;
@@ -210,7 +212,20 @@ public class TransactionLogHead<T> {
                     state.getClass().getSimpleName(), sleeperTable, nextTransactionCheckTime);
             return;
         }
-        update(startTime, TransactionLogRange.toUpdateLocalStateAt(lastTransactionNumber));
+        update(startTime, TransactionLogRange.toUpdateLocalStateAt(lastTransactionNumber), Optional.empty());
+    }
+
+    /**
+     * Brings the state up to date with the log, but stops reading transactions after the given time. Checks the time
+     * after applying each transaction, so at least one transaction is applied if any are available. Unlike
+     * {@link #update()}, this always checks the log for new transactions.
+     *
+     * @param  deadline            the time after which to stop reading transactions
+     * @throws StateStoreException thrown if there's any failure reading transactions or applying them to the state
+     */
+    public void updateUntil(Instant deadline) throws StateStoreException {
+        update(stateUpdateClock.get(), TransactionLogRange.toUpdateLocalStateAt(lastTransactionNumber),
+                Optional.of(deadline));
     }
 
     private void forceUpdate() throws StateStoreException {
@@ -218,13 +233,13 @@ public class TransactionLogHead<T> {
     }
 
     private void forceUpdate(TransactionLogRange range) throws StateStoreException {
-        update(stateUpdateClock.get(), range);
+        update(stateUpdateClock.get(), range, Optional.empty());
     }
 
-    private void update(Instant startTime, TransactionLogRange range) {
+    private void update(Instant startTime, TransactionLogRange range, Optional<Instant> deadline) {
         try {
             Instant afterSnapshotTime = loadSnapshotIfNeeded(startTime, range);
-            updateFromLog(afterSnapshotTime, range);
+            updateFromLog(afterSnapshotTime, range, deadline);
         } catch (RuntimeException e) {
             throw new StateStoreException("Failed updating state from transactions", e);
         }
@@ -263,12 +278,12 @@ public class TransactionLogHead<T> {
         }
     }
 
-    private void updateFromLog(Instant startTime, TransactionLogRange range) {
+    private void updateFromLog(Instant startTime, TransactionLogRange range, Optional<Instant> deadline) {
         long transactionNumberBeforeLogLoad = lastTransactionNumber;
         LOGGER.debug("Updating {} for table {} from log from transaction {}",
                 state.getClass().getSimpleName(), sleeperTable, lastTransactionNumber);
         range.withMinTransactionNumber(transactionNumberBeforeLogLoad + 1)
-                .ifPresent(readRange -> logStore.readTransactions(readRange).forEach(this::applyTransaction));
+                .ifPresent(readRange -> applyTransactions(logStore.readTransactions(readRange), deadline));
         long readTransactions = lastTransactionNumber - transactionNumberBeforeLogLoad;
         Instant finishTime = stateUpdateClock.get();
         nextTransactionCheckTime = finishTime.plus(Duration.ofMillis(tableProperties.getLong(TIME_BETWEEN_TRANSACTION_CHECKS_MS)));
@@ -283,6 +298,18 @@ public class TransactionLogHead<T> {
                     state.getClass().getSimpleName(), sleeperTable,
                     LoggedDuration.withShortOutput(startTime, finishTime),
                     lastTransactionNumber);
+        }
+    }
+
+    private void applyTransactions(Stream<TransactionLogEntry> entries, Optional<Instant> deadline) {
+        Iterator<TransactionLogEntry> iterator = entries.iterator();
+        while (iterator.hasNext()) {
+            applyTransaction(iterator.next());
+            if (deadline.isPresent() && !stateUpdateClock.get().isBefore(deadline.get())) {
+                LOGGER.info("Stopped updating {} for table {} as deadline {} has passed",
+                        state.getClass().getSimpleName(), sleeperTable, deadline.get());
+                return;
+            }
         }
     }
 

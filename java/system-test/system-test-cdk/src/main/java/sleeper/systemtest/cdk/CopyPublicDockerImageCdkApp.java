@@ -19,19 +19,17 @@ import software.amazon.awscdk.App;
 import software.amazon.awscdk.AppProps;
 import software.amazon.awscdk.CfnOutput;
 import software.amazon.awscdk.CustomResource;
-import software.amazon.awscdk.Duration;
 import software.amazon.awscdk.Environment;
 import software.amazon.awscdk.RemovalPolicy;
 import software.amazon.awscdk.Stack;
 import software.amazon.awscdk.StackProps;
 import software.amazon.awscdk.services.ecr.IRepository;
-import software.amazon.awscdk.services.ecr.LifecycleRule;
 import software.amazon.awscdk.services.ecr.Repository;
-import software.amazon.awscdk.services.ecr.TagStatus;
 import software.amazon.awscdk.services.logs.LogGroup;
 import software.amazon.awscdk.services.logs.RetentionDays;
 import software.constructs.Construct;
 
+import sleeper.cdk.artefacts.SleeperArtefactRepositories;
 import sleeper.cdk.artefacts.containers.CopyContainerImageProvider;
 import sleeper.cdk.artefacts.jars.SleeperJars;
 import sleeper.cdk.artefacts.jars.SleeperJarsFromFileSystem;
@@ -50,19 +48,7 @@ public class CopyPublicDockerImageCdkApp extends Stack {
         IRepository repository = Repository.Builder.create(this, "Repository")
                 .repositoryName(props.deploymentId() + "/test")
                 .removalPolicy(RemovalPolicy.DESTROY)
-                .lifecycleRules(List.of(
-                        LifecycleRule.builder()
-                                .description("Delete untagged images")
-                                .tagStatus(TagStatus.UNTAGGED)
-                                .maxImageAge(Duration.days(1))
-                                .rulePriority(1)
-                                .build(),
-                        LifecycleRule.builder()
-                                .description("Keep images for 365 days")
-                                .tagStatus(TagStatus.ANY)
-                                .maxImageAge(Duration.days(365))
-                                .rulePriority(2)
-                                .build()))
+                .lifecycleRules(SleeperArtefactRepositories.lifecycleRules())
                 .emptyOnDelete(true)
                 .build();
         CopyContainerImageProvider copyImageProvider = CopyContainerImageProvider.Builder.create(this, "CopyContainer")

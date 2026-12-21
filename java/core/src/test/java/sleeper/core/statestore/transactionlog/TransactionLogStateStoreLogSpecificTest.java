@@ -31,6 +31,7 @@ import sleeper.core.statestore.FileReferenceFactory;
 import sleeper.core.statestore.SplitFileReferences;
 import sleeper.core.statestore.StateStore;
 import sleeper.core.statestore.StateStoreException;
+import sleeper.core.statestore.exception.StateStoreValidationException;
 import sleeper.core.statestore.testutils.InMemoryTransactionLogStateStoreTestBase;
 import sleeper.core.statestore.testutils.InMemoryTransactionLogStore.ThrowingRunnable;
 import sleeper.core.statestore.transactionlog.log.DuplicateTransactionNumberException;
@@ -173,6 +174,7 @@ public class TransactionLogStateStoreLogSpecificTest extends InMemoryTransaction
             // When / Then
             assertThatThrownBy(() -> update(store).addFile(file))
                     .isInstanceOf(StateStoreException.class)
+                    .isNotInstanceOf(StateStoreValidationException.class)
                     .hasCauseInstanceOf(DuplicateTransactionNumberException.class);
             assertThat(store.getFileReferences())
                     .containsExactly(otherProcessFile);
@@ -394,7 +396,7 @@ public class TransactionLogStateStoreLogSpecificTest extends InMemoryTransaction
             long transactionNumberBefore = filesLogStore.getLastTransactionNumber();
 
             // When
-            SplitFileReferences.from(store).split();
+            SplitFileReferences.from(store).splitAllToLeaves();
 
             // Then
             assertThat(filesLogStore.getLastTransactionNumber()).isEqualTo(transactionNumberBefore);

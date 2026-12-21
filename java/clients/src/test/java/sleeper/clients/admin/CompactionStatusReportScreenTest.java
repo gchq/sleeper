@@ -85,8 +85,8 @@ class CompactionStatusReportScreenTest extends AdminClientInMemoryTestBase {
                     .endsWith(PROMPT_RETURN_TO_MAIN + CLEAR_CONSOLE + MAIN_SCREEN)
                     .contains("" +
                             "Compaction Job Status Report\n" +
-                            "----------------------------\n" +
-                            "Total jobs: 1\n");
+                            "----------------------------\n")
+                    .contains("-\n\nTotal jobs: 1\n");
 
             verifyWithNumberOfPromptsBeforeExit(4);
         }
@@ -104,8 +104,8 @@ class CompactionStatusReportScreenTest extends AdminClientInMemoryTestBase {
                     .endsWith(PROMPT_RETURN_TO_MAIN + CLEAR_CONSOLE + MAIN_SCREEN)
                     .contains("" +
                             "Compaction Job Status Report\n" +
-                            "----------------------------\n" +
-                            "Total unfinished jobs: 1\n");
+                            "----------------------------\n")
+                    .contains("-\n\nTotal unfinished jobs: 1\n");
 
             verifyWithNumberOfPromptsBeforeExit(4);
         }
@@ -142,8 +142,8 @@ class CompactionStatusReportScreenTest extends AdminClientInMemoryTestBase {
                     .endsWith(PROMPT_RETURN_TO_MAIN + CLEAR_CONSOLE + MAIN_SCREEN)
                     .contains("" +
                             "Compaction Job Status Report\n" +
-                            "----------------------------\n" +
-                            "Total jobs in defined range: 1");
+                            "----------------------------\n")
+                    .contains("-\n\nTotal jobs in defined range: 1\n");
 
             verifyWithNumberOfPromptsBeforeExit(6);
         }

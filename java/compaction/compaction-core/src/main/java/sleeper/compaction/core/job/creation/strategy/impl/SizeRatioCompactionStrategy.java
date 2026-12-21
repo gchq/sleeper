@@ -38,6 +38,6 @@ import sleeper.compaction.core.job.creation.strategy.DelegatingCompactionStrateg
 public class SizeRatioCompactionStrategy extends DelegatingCompactionStrategy {
 
     public SizeRatioCompactionStrategy() {
-        super(new SizeRatioLeafStrategy(), new SizeRatioShouldCreateJobsStrategy());
+        super(new SizeRatioPartitionStrategy(), new SizeRatioShouldCreateJobsStrategy());
     }
 }

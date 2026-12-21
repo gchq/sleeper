@@ -252,7 +252,7 @@ public abstract class CompactionJobStatusReporterTestBase {
             List<CompactionJobStatus> statusList, JobQueryType queryType) {
         ToStringConsoleOutput out = new ToStringConsoleOutput();
         getReporter.apply(out.getPrintStream())
-                .report(statusList, queryType);
+                .report(statusList.stream(), queryType);
         return out.toString();
     }
 }

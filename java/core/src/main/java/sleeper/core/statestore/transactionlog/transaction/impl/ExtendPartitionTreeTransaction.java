@@ -20,6 +20,7 @@ import sleeper.core.partition.PartitionTree;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.statestore.StateStore;
 import sleeper.core.statestore.StateStoreException;
+import sleeper.core.statestore.exception.StateStoreValidationException;
 import sleeper.core.statestore.transactionlog.AddTransactionRequest;
 import sleeper.core.statestore.transactionlog.state.StateStorePartitions;
 import sleeper.core.statestore.transactionlog.transaction.PartitionTransaction;
@@ -51,8 +52,9 @@ public class ExtendPartitionTreeTransaction implements PartitionTransaction {
      * Commit this transaction directly to the state store without going to the commit queue. This will throw any
      * validation exceptions immediately, even if they wouldn't be as part of an asynchronous commit.
      *
-     * @param  stateStore          the state store
-     * @throws StateStoreException if the split is not valid or the update fails
+     * @param  stateStore                    the state store
+     * @throws StateStoreValidationException if the split is not valid
+     * @throws StateStoreException           if the update fails for another reason
      */
     public void synchronousCommit(StateStore stateStore) {
         stateStore.addPartitionsTransaction(AddTransactionRequest.withTransaction(this).build());
@@ -63,18 +65,18 @@ public class ExtendPartitionTreeTransaction implements PartitionTransaction {
         for (Partition partition : updatePartitions) {
             Optional<Partition> existing = state.byId(partition.getId());
             if (existing.isEmpty()) {
-                throw new StateStoreException("Attempted to update a partition which does not exist: " + partition.getId());
+                throw new StateStoreValidationException("Attempted to update a partition which does not exist: " + partition.getId());
             }
             if (!existing.get().isLeafPartition()) {
-                throw new StateStoreException("Attempted to update a partition which has already been split: " + partition.getId());
+                throw new StateStoreValidationException("Attempted to update a partition which has already been split: " + partition.getId());
             }
             if (partition.isLeafPartition()) {
-                throw new StateStoreException("Attempted to update a partition without splitting it: " + partition.getId());
+                throw new StateStoreValidationException("Attempted to update a partition without splitting it: " + partition.getId());
             }
         }
         for (Partition partition : newPartitions) {
             if (state.byId(partition.getId()).isPresent()) {
-                throw new StateStoreException("Attempted to add a partition which already exists: " + partition.getId());
+                throw new StateStoreValidationException("Attempted to add a partition which already exists: " + partition.getId());
             }
         }
         Map<String, Partition> partitionById = state.all().stream().collect(toMap(Partition::getId, Function.identity()));
@@ -83,7 +85,7 @@ public class ExtendPartitionTreeTransaction implements PartitionTransaction {
         try {
             new PartitionTree(partitionById.values()).validate(tableProperties.getSchema());
         } catch (RuntimeException e) {
-            throw new StateStoreException("Update results in invalid partition tree", e);
+            throw new StateStoreValidationException("Update results in invalid partition tree", e);
         }
     }
 

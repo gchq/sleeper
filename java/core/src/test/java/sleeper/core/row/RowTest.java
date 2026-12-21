@@ -17,6 +17,8 @@ package sleeper.core.row;
 
 import org.junit.jupiter.api.Test;
 
+import sleeper.core.schema.type.ByteArray;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class RowTest {
@@ -98,5 +100,63 @@ public class RowTest {
         assertThat(test2).isFalse();
         assertThat(hashCode2).isEqualTo(hashCode1);
         assertThat(hashCode3).isNotEqualTo(hashCode1);
+    }
+
+    @Test
+    void shouldPrintFieldsOfOrderedRowInTheOrderTheyWereSet() {
+        // Given
+        Row row = Row.ordered();
+        row.put("z", 1L);
+        row.put("a", "value");
+        row.put("m", new byte[]{1, 2});
+        row.put("z", 2L);
+
+        // When / Then
+        assertThat(row.toString()).isEqualTo("Row{values={z=2, a=value, m=" + ByteArray.wrap(new byte[]{1, 2}) + "}}");
+    }
+
+    @Test
+    void shouldKeepOrderOfFieldsWhenCopyingAnOrderedRow() {
+        // Given
+        Row row = Row.ordered();
+        row.put("z", 1L);
+        row.put("a", 2L);
+        row.put("m", 3L);
+
+        // When
+        Row copy = new Row(row);
+        copy.put("b", 4L);
+
+        // Then
+        assertThat(copy.toString()).isEqualTo("Row{values={z=1, a=2, m=3, b=4}}");
+    }
+
+    @Test
+    void shouldTreatOrderedRowsAsEqualWhenFieldsWereSetInADifferentOrder() {
+        // Given
+        Row row1 = Row.ordered();
+        row1.put("a", 1L);
+        row1.put("b", 2L);
+        Row row2 = Row.ordered();
+        row2.put("b", 2L);
+        row2.put("a", 1L);
+
+        // When / Then
+        assertThat(row1).isEqualTo(row2).hasSameHashCodeAs(row2);
+    }
+
+    @Test
+    void shouldTreatOrderedRowAsEqualToRowThatIsNotOrdered() {
+        // Given
+        Row ordered = Row.ordered();
+        ordered.put("a", 1L);
+        ordered.put("b", new byte[]{1, 2});
+        Row notOrdered = new Row();
+        notOrdered.put("b", new byte[]{1, 2});
+        notOrdered.put("a", 1L);
+
+        // When / Then
+        assertThat(ordered).isEqualTo(notOrdered).hasSameHashCodeAs(notOrdered);
+        assertThat(notOrdered).isEqualTo(ordered);
     }
 }

@@ -13,19 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package sleeper.compaction.core.job.creation.strategy;
+package sleeper.bulkimport.runner.partitions;
 
-import sleeper.compaction.core.job.CompactionJob;
-import sleeper.compaction.core.job.CompactionJobFactory;
-import sleeper.compaction.core.job.creation.strategy.CompactionStrategyIndex.FilesInPartition;
-import sleeper.core.properties.instance.InstanceProperties;
+import sleeper.bulkimport.core.job.BulkImportJob;
+import sleeper.bulkimport.runner.BulkImportContext;
+import sleeper.core.partition.PartitionTree;
 import sleeper.core.properties.table.TableProperties;
 
-import java.util.List;
+/**
+ * Writes a file in each leaf partition of the Sleeper table.
+ *
+ * @param <C> the type of the context of the bulk import job
+ */
+public class LeafPartitionsStrategy<C extends BulkImportContext<C>> implements BulkImportPartitionsStrategy<C> {
 
-public interface LeafPartitionCompactionStrategy {
+    @Override
+    public PartitionTree partitionsForImport(BulkImportJob job, TableProperties tableProperties, PartitionTree tree, C context) {
+        return tree;
+    }
 
-    void init(InstanceProperties instanceProperties, TableProperties tableProperties, CompactionJobFactory factory);
-
-    List<CompactionJob> createJobsForLeafPartition(FilesInPartition filesInPartition);
 }

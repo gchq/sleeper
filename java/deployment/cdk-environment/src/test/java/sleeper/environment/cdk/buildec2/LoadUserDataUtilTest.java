@@ -18,7 +18,13 @@ package sleeper.environment.cdk.buildec2;
 import org.junit.jupiter.api.Test;
 
 import sleeper.environment.cdk.config.AppContext;
+import sleeper.environment.cdk.nightlytests.NightlyTestDays;
 
+import java.util.List;
+
+import static java.time.DayOfWeek.FRIDAY;
+import static java.time.DayOfWeek.MONDAY;
+import static java.time.DayOfWeek.SATURDAY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static sleeper.environment.cdk.buildec2.BuildEC2Image.LOGIN_USER;
 import static sleeper.environment.cdk.buildec2.BuildEC2Parameters.BRANCH;
@@ -89,16 +95,25 @@ class LoadUserDataUtilTest {
 
     @Test
     void shouldLoadCrontab() {
-        assertThat(LoadUserDataUtil.crontab(BuildEC2Parameters.from(AppContext.of(
-                NIGHTLY_TEST_RUN_ENABLED.value(true),
-                NIGHTLY_TEST_DEPLOY_ID.value("mt"),
-                NIGHTLY_TEST_RUN_HOUR_UTC.value(20),
-                LOGIN_USER.value("my-user"),
-                VPC_ID.value("my-vpc"),
-                NIGHTLY_TEST_SUBNETS.value("subnet-1", "subnet-2"),
-                NIGHTLY_TEST_BUCKET.value("my-bucket")))))
-                .contains("PATH=$PATH:/usr/bin:/home/my-user/.local/bin")
-                .contains("0 20 * * SUN,TUE,THU");
+        String crontab = LoadUserDataUtil.crontab(BuildEC2Parameters.builder()
+                .context(AppContext.of(
+                        NIGHTLY_TEST_RUN_ENABLED.value(true),
+                        NIGHTLY_TEST_DEPLOY_ID.value("mt"),
+                        NIGHTLY_TEST_RUN_HOUR_UTC.value(20),
+                        LOGIN_USER.value("my-user"),
+                        VPC_ID.value("my-vpc"),
+                        NIGHTLY_TEST_SUBNETS.value("subnet-1", "subnet-2"),
+                        NIGHTLY_TEST_BUCKET.value("my-bucket")))
+                .nightlyTestDays(NightlyTestDays.functionalAndPerformanceDays(List.of(MONDAY, FRIDAY), List.of(SATURDAY)))
+                .build());
+
+        assertThat(crontab.lines().filter(line -> !line.isBlank() && !line.startsWith("#")))
+                .containsExactly(
+                        "MAILTO=\"\"",
+                        "SHELL=/usr/bin/bash",
+                        "PATH=$PATH:/usr/bin:/home/my-user/.local/bin",
+                        "0 20 * * MON,FRI /home/my-user/.sleeper/builder/sleeper/scripts/test/nightly/startNightlyTestsFromHost.sh my-user functional",
+                        "0 20 * * SAT /home/my-user/.sleeper/builder/sleeper/scripts/test/nightly/startNightlyTestsFromHost.sh my-user performance");
     }
 
 }

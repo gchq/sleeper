@@ -17,6 +17,7 @@
 package sleeper.clients.report.compaction.job;
 
 import com.google.gson.Gson;
+import com.google.gson.stream.JsonWriter;
 
 import sleeper.clients.report.job.JsonJobRunSummary;
 import sleeper.clients.report.job.JsonJobRunTime;
@@ -28,8 +29,12 @@ import sleeper.core.tracker.job.run.JobRunSummary;
 import sleeper.core.tracker.job.run.JobRunTime;
 import sleeper.core.tracker.job.run.JobRuns;
 
+import java.io.IOException;
 import java.io.PrintStream;
-import java.util.List;
+import java.io.PrintWriter;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.stream.Stream;
 
 import static sleeper.clients.report.job.JsonJobRunReporter.jobRunsJsonSerializer;
 
@@ -53,7 +58,20 @@ public class JsonCompactionJobStatusReporter implements CompactionJobStatusRepor
     }
 
     @Override
-    public void report(List<CompactionJobStatus> statusList, JobQueryType queryType) {
-        out.println(gson.toJson(statusList));
+    public void report(Stream<CompactionJobStatus> jobStatuses, JobQueryType queryType) {
+        PrintWriter writer = new PrintWriter(out, false, StandardCharsets.UTF_8);
+        try {
+            JsonWriter jsonWriter = gson.newJsonWriter(writer);
+            jsonWriter.beginArray();
+            jobStatuses.forEach(job -> {
+                gson.toJson(job, CompactionJobStatus.class, jsonWriter);
+                writer.flush();
+            });
+            jsonWriter.endArray();
+            jsonWriter.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        out.println();
     }
 }

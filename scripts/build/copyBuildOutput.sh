@@ -24,9 +24,9 @@ DOCKER_DIR="$SCRIPTS_DIR/docker"
 TEMPLATES_DIR="$SCRIPTS_DIR/templates"
 VERSION_FILE="$TEMPLATES_DIR/version.txt"
 DEPLOY_CONFIG_FILE="$TEMPLATES_DIR/deployConfig.json"
+VERSION=$(grep -Po '(?<=<version>)[a-zA-Z0-9-.]+(?=</version>)' "$MAVEN_DIR/pom.xml")
 
 pushd "$MAVEN_DIR"
-VERSION=$(./mvnw -q -DforceStdout help:evaluate -Dexpression=project.version)
 SCRIPTS_DISTRIBUTION_DIR="$MAVEN_DIR/distribution/target/distribution-$VERSION-bin/scripts"
 
 mkdir -p "$JARS_DIR"

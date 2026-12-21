@@ -21,6 +21,7 @@ import sleeper.core.tracker.ingest.job.IngestJobTracker;
 import sleeper.core.tracker.ingest.job.query.IngestJobStatus;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * A query to generate a report based on jobs in a job tracker. Different types of query can include jobs based on their
@@ -33,9 +34,9 @@ public interface JobQuery {
      *
      * @param  tracker the job tracker
      * @param  tableId the Sleeper table ID to report on
-     * @return         the jobs
+     * @return         a stream of the jobs
      */
-    List<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId);
+    Stream<CompactionJobStatus> run(CompactionJobTracker tracker, String tableId);
 
     /**
      * Retrieves ingest jobs matching this query.

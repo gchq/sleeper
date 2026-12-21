@@ -16,6 +16,8 @@
 
 package sleeper.systemtest.dsl.ingest;
 
+import io.qameta.allure.Step;
+
 import sleeper.bulkimport.core.job.BulkImportJob;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.util.PollWithRetries;
@@ -50,6 +52,7 @@ public class DirectBulkImportDsl {
         this.waitForJobs = waitForJobs;
     }
 
+    @Step("Send a bulk import job directly to EMR Serverless for files: {files}")
     public DirectBulkImportDsl sendSourceFiles(String... files) {
         String jobId = UUID.randomUUID().toString();
         TableProperties table = instance.getTableProperties();
@@ -63,6 +66,7 @@ public class DirectBulkImportDsl {
         return this;
     }
 
+    @Step("Wait for bulk import jobs sent directly to EMR Serverless to finish")
     public void waitForJobs(PollWithRetries pollWithRetries) {
         waitForJobs.waitForJobs(sentJobs.getJobIds(), pollWithRetries);
     }

@@ -24,7 +24,7 @@ import sleeper.compaction.core.job.creation.strategy.impl.BasicCompactionStrateg
 import sleeper.systemtest.dsl.SleeperDsl;
 import sleeper.systemtest.dsl.compaction.CompactionDsl;
 import sleeper.systemtest.dsl.extension.AfterTestReports;
-import sleeper.systemtest.dsl.query.QueryDsl.BackgroundQueries;
+import sleeper.systemtest.dsl.query.QueryDsl.BackgroundQueriesDsl;
 import sleeper.systemtest.dsl.reporting.SystemTestReports;
 import sleeper.systemtest.suite.testutil.SystemTest;
 
@@ -69,7 +69,7 @@ public class WhileCompactionST {
         }
 
         // When queries are executed and queries are running concurrently
-        BackgroundQueries queries = sleeper.directQuery()
+        BackgroundQueriesDsl queries = sleeper.directQuery()
                 .startContinuousQueries();
 
         try {

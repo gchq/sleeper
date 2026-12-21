@@ -19,12 +19,12 @@ import sleeper.compaction.core.job.creation.strategy.DelegatingCompactionStrateg
 
 /**
  * A simple compaction strategy to compact all files over the batch size. Uses
- * {@link sleeper.compaction.core.job.creation.strategy.impl.BasicLeafStrategy}.
+ * {@link sleeper.compaction.core.job.creation.strategy.impl.BasicPartitionStrategy}.
  */
 public class BasicCompactionStrategy extends DelegatingCompactionStrategy {
 
     public BasicCompactionStrategy() {
-        super(new BasicLeafStrategy());
+        super(new BasicPartitionStrategy());
     }
 
 }

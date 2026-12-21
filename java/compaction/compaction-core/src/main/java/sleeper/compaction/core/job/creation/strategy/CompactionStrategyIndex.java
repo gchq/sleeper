@@ -29,19 +29,21 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Groups the file references in a Sleeper table by partition, for a compaction strategy to create jobs from.
+ */
 public class CompactionStrategyIndex {
-    private final List<FilesInPartition> filesInLeafPartitions;
+    private final List<FilesInPartition> filesInPartitions;
 
     public CompactionStrategyIndex(TableStatus tableStatus, List<FileReference> allFileReferences, List<Partition> allPartitions) {
         Map<String, FilesInAscendingOrder> filesWithNoJobIdByPartition = new HashMap<>();
         Map<String, List<FileReference>> filesWithJobIdByPartition = new HashMap<>();
-        Set<String> leafPartitionIds = allPartitions.stream()
-                .filter(Partition::isLeafPartition)
+        Set<String> partitionIds = allPartitions.stream()
                 .map(Partition::getId)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
         allFileReferences.stream()
-                .filter(file -> leafPartitionIds.contains(file.getPartitionId()))
+                .filter(file -> partitionIds.contains(file.getPartitionId()))
                 .forEach(file -> {
                     String partitionId = file.getPartitionId();
                     if (file.getJobId() == null) {
@@ -50,7 +52,7 @@ public class CompactionStrategyIndex {
                         filesWithJobIdByPartition.computeIfAbsent(partitionId, key -> new ArrayList<>()).add(file);
                     }
                 });
-        this.filesInLeafPartitions = leafPartitionIds.stream()
+        this.filesInPartitions = partitionIds.stream()
                 .filter(filesWithNoJobIdByPartition::containsKey)
                 .map(partition -> new FilesInPartition(tableStatus, partition,
                         filesWithNoJobIdByPartition.get(partition).values(),
@@ -58,8 +60,8 @@ public class CompactionStrategyIndex {
                 .collect(Collectors.toList());
     }
 
-    public List<FilesInPartition> getFilesInLeafPartitions() {
-        return filesInLeafPartitions;
+    public List<FilesInPartition> getFilesInPartitions() {
+        return filesInPartitions;
     }
 
     private static class FilesInAscendingOrder {
