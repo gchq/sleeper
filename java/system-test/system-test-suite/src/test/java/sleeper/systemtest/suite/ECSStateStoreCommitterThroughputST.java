@@ -321,19 +321,21 @@ public class ECSStateStoreCommitterThroughputST {
         return Instant.parse("2024-09-11T13:56:00Z").plus(Duration.ofSeconds(i));
     }
 
+    // These thresholds allow for a slow state in SQS where receiving messages takes much longer.
+    // See https://github.com/gchq/sleeper/issues/7601
     private static Consumer<Double> expectedCommitsPerSecondForTransactionLogOnly() {
         return commitsPerSecond -> assertThat(commitsPerSecond)
-                .isGreaterThan(100.0);
+                .isGreaterThan(10.0);
     }
 
     private static Consumer<Double> expectedCommitsPerSecondForTransactionLogAndTracker() {
         return commitsPerSecond -> assertThat(commitsPerSecond)
-                .isGreaterThan(100.0);
+                .isGreaterThan(5.0);
     }
 
     private static Consumer<Double> expectedCommitsPerSecondForTransactionLogPerTable() {
         return commitsPerSecond -> assertThat(commitsPerSecond)
-                .isGreaterThan(50.00);
+                .isGreaterThan(5.0);
     }
 
     private static Consumer<Double> expectedCommitsPerSecondForTransactionLogWith10kFilesPerCommit() {
