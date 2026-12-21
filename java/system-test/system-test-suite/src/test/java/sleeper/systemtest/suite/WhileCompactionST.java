@@ -101,9 +101,10 @@ public class WhileCompactionST {
 
     @Test
     void shouldAllowIngestsWhileCompactionsAreRunning(SleeperDsl sleeper, AfterTestReports reporting) throws Exception {
-        reporting.reportAlways(reports -> reports
-                .compactionTasksAndJobs()
-                .ingestTasksAndJobs());
+        reporting.reportAlways(reports -> {
+            reports.compactionTasksAndJobs();
+            reports.ingestTasksAndJobs();
+        });
 
         Instant start = Instant.now();
 
