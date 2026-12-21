@@ -19,6 +19,7 @@ package sleeper.systemtest.dsl.reporting;
 import io.qameta.allure.Step;
 
 import sleeper.core.tracker.ingest.job.query.IngestJobStatus;
+import sleeper.core.tracker.job.run.JobRunReport;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -40,6 +41,14 @@ public class IngestJobsReportDsl {
     public List<String> jobIds() {
         return jobs.stream()
                 .map(IngestJobStatus::getJobId)
+                .collect(Collectors.toUnmodifiableList());
+    }
+
+    @Step("List finished ingest job runs")
+    public List<JobRunReport> finishedRuns() {
+        return jobs.stream()
+                .<JobRunReport>flatMap(job -> job.getRunsLatestFirst().stream())
+                .filter(JobRunReport::isFinished)
                 .collect(Collectors.toUnmodifiableList());
     }
 }

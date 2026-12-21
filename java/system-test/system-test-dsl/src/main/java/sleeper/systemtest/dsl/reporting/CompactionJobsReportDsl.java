@@ -19,8 +19,10 @@ package sleeper.systemtest.dsl.reporting;
 import io.qameta.allure.Step;
 
 import sleeper.core.tracker.compaction.job.query.CompactionJobStatus;
+import sleeper.core.tracker.job.run.JobRunReport;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class CompactionJobsReportDsl {
     private final List<CompactionJobStatus> jobs;
@@ -32,5 +34,13 @@ public class CompactionJobsReportDsl {
     @Step("Calculate statistics of finished compaction jobs")
     public JobsFinishedStatistics finishedStatistics() {
         return JobsFinishedStatistics.fromCompactionJobs(jobs);
+    }
+
+    @Step("List finished compaction job runs")
+    public List<JobRunReport> finishedRuns() {
+        return jobs.stream()
+                .<JobRunReport>flatMap(job -> job.getRunsLatestFirst().stream())
+                .filter(JobRunReport::isFinished)
+                .collect(Collectors.toUnmodifiableList());
     }
 }
