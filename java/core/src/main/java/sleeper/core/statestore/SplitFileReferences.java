@@ -105,7 +105,9 @@ public class SplitFileReferences {
                     fileReferences.forEach(fileReference -> splitRequests.add(splitFileToLeaves(fileReference, leaves)));
                 });
         LOGGER.info("Found {} files in non-leaf partitions that need splitting", splitRequests.size());
-        new SplitFileReferencesTransaction(splitRequests).synchronousCommit(stateStore);
+        if (!splitRequests.isEmpty()) {
+            new SplitFileReferencesTransaction(splitRequests).synchronousCommit(stateStore);
+        }
     }
 
     private static boolean shouldSplit(FileReference fileReference, long minRows, Instant splitIfUpdatedBefore) {
