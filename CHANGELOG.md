@@ -8,7 +8,7 @@ available [here](docs/development/roadmap.md).
 
 ## Version 0.40.0
 
-### 18th December 2026
+### 21st December 2026
 
 *Note: this may be a breaking change if you have set `sleeper.statestore.snapshot.creation.lambda.timeout.seconds` to
 600 seconds or less, see below under State store.*
