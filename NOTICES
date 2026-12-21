@@ -315,7 +315,7 @@ Google J2ObjC (com.google.j2objc:j2objc-annotations:3.*)
 
 - Apache License, Version 2.0
 
-ASM (org.ow2.asm:asm:9.*)
+ASM (org.ow2.asm:asm:9.*, org.ow2.asm:asm-*:9.*)
 
 - The 3-Clause BSD License
 
