@@ -25,7 +25,6 @@ Writes to the job summary in GitHub Actions, and adds a warning if anything was 
 import argparse
 import os
 import re
-import sys
 from collections import Counter
 from pathlib import Path
 
@@ -67,24 +66,37 @@ def downloaded_from(file: Path) -> str | None:
     return None
 
 
-def write_summary(downloads: list[tuple[str, str]], central_files: list[str], out):
-    print("### Maven downloads\n", file=out)
-    if not downloads:
-        print("No files downloaded.", file=out)
-    else:
-        print("| Repository | Files |", file=out)
-        print("| --- | --- |", file=out)
-        for repo, count in sorted(Counter(repo for repo, _ in downloads).items()):
-            print(f"| {repo} | {count} |", file=out)
-
+def format_log(counts: dict[str, int], central_files: list[str]) -> str:
+    """
+    Formats the report as plain text for the step log.
+    """
+    if not counts:
+        return "No files downloaded."
+    lines = [f"Downloaded {count} files from {repo}" for repo, count in counts.items()]
     if central_files:
-        print("\nDownloaded from Maven Central:\n", file=out)
-        print("```", file=out)
-        for path in central_files[:MAX_LISTED]:
-            print(path, file=out)
-        if len(central_files) > MAX_LISTED:
-            print(f"... and {len(central_files) - MAX_LISTED} more", file=out)
-        print("```", file=out)
+        lines += ["", "Downloaded from Maven Central:", *truncate(central_files)]
+    return "\n".join(lines)
+
+
+def format_summary(counts: dict[str, int], central_files: list[str]) -> str:
+    """
+    Formats the report as Markdown for the job summary.
+    """
+    lines = ["### Maven downloads", ""]
+    if not counts:
+        lines.append("No files downloaded.")
+    else:
+        lines += ["| Repository | Files |", "| --- | --- |"]
+        lines += [f"| {repo} | {count} |" for repo, count in counts.items()]
+    if central_files:
+        lines += ["", "Downloaded from Maven Central:", "", "```", *truncate(central_files), "```"]
+    return "\n".join(lines) + "\n"
+
+
+def truncate(files: list[str]) -> list[str]:
+    if len(files) <= MAX_LISTED:
+        return files
+    return [*files[:MAX_LISTED], f"... and {len(files) - MAX_LISTED} more"]
 
 
 def main():
@@ -101,17 +113,17 @@ def main():
         if local_repo.is_dir():
             downloads += find_downloads(local_repo, since)
     downloads.sort()
+    counts = dict(sorted(Counter(repo for repo, _ in downloads).items()))
     central_files = [path for repo, path in downloads if repo == "central"]
 
+    print(format_log(counts, central_files))
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a") as out:
-            write_summary(downloads, central_files, out)
-    else:
-        write_summary(downloads, central_files, sys.stdout)
+            out.write(format_summary(counts, central_files))
 
     if central_files:
-        print(f"::warning title=Maven Central fallback::Downloaded {len(central_files)} files from Maven Central instead of Google's mirror. See the job summary.")
+        print(f"::warning title=Maven Central fallback::Downloaded {len(central_files)} files from Maven Central instead of Google's mirror. See the Report Maven downloads step.")
 
 
 if __name__ == "__main__":
