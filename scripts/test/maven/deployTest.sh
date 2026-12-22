@@ -38,19 +38,32 @@ if [ ! -f "$PROPERTIES_FILE" ]; then
    cp "$PROPERTIES_FILE.template" "$PROPERTIES_FILE"
 fi
 
+# Create an output directory for this run. The latest run is linked so that other scripts can find its output, e.g. the
+# nightly tests.
+OUTPUT_BASE_DIR="$THIS_DIR/output"
+OUTPUT_DIR="$OUTPUT_BASE_DIR/$(recorded_time_str "$START_TIME" "%Y%m%d-%H%M%S")"
+mkdir -p "$OUTPUT_DIR"
+ln -sfn "$OUTPUT_DIR" "$OUTPUT_BASE_DIR/latest"
+
 "$SCRIPTS_DIR/build/buildPython.sh"
 
 pushd "$MAVEN_DIR"
 
+EXIT_CODE=0
 ./mvnw verify -PsystemTest -Drust.skip=true \
   -Dsleeper.system.test.short.id="$SHORT_ID" \
   -Dsleeper.system.test.vpc.id="$VPC" \
   -Dsleeper.system.test.subnet.ids="$SUBNETS" \
   -Dsleeper.system.test.standalone.properties.template="$PROPERTIES_FILE" \
   -Dsleeper.system.test.instance.properties.overrides="$PROPERTIES_FILE" \
-  "$@"
+  -Dsleeper.system.test.output.dir="$OUTPUT_DIR" \
+  "$@" || EXIT_CODE=$?
 
 popd
+
+"$THIS_DIR/generateReport.sh" --history "$OUTPUT_BASE_DIR/history.jsonl" --instance-ids "$OUTPUT_DIR/instanceIds.txt" \
+  "$OUTPUT_DIR" "$OUTPUT_DIR/allure-results" \
+  || echo "Failed generating Allure report"
 
 FINISH_TIME=$(record_time)
 echo "-------------------------------------------------------------------------------"
@@ -59,3 +72,5 @@ echo "--------------------------------------------------------------------------
 echo "Started at $(recorded_time_str "$START_TIME")"
 echo "Finished at $(recorded_time_str "$FINISH_TIME")"
 echo "Took $(elapsed_time_str "$START_TIME" "$FINISH_TIME")"
+
+exit $EXIT_CODE

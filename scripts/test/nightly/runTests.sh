@@ -102,14 +102,12 @@ runMavenSystemTests() {
     local TEST_EXIT_CODE=0
     local EXTRA_MAVEN_PARAMS=("$@")
     local TEST_OUTPUT_DIR="$OUTPUT_DIR/$TEST_NAME"
-    mkdir "$TEST_OUTPUT_DIR"
-    echo "Made output directory: $TEST_OUTPUT_DIR for SHORT_ID: $SHORT_ID"
 
     # Run tests
     local TEST_START=$(record_time)
     echo "[$(recorded_time_str "$TEST_START")] Running Maven test suite with short ID: $SHORT_ID"
     ./maven/deployTest.sh "$SHORT_ID" "$VPC" "$SUBNETS" \
-      -Dsleeper.system.test.output.dir="$TEST_OUTPUT_DIR" \
+      -Dallure.label.systemTestSuite="$TEST_NAME" \
       "${EXTRA_MAVEN_PARAMS[@]}" \
       &> "$OUTPUT_DIR/$TEST_NAME.log"
     RUN_TESTS_EXIT_CODE=$?
@@ -119,6 +117,10 @@ runMavenSystemTests() {
       TEST_EXIT_CODE=$RUN_TESTS_EXIT_CODE
     fi
     local TEST_END=$(record_time)
+
+    # Take the test output from where deployTest.sh wrote it, including an Allure report for just this test suite
+    mv "$(readlink ./maven/output/latest)" "$TEST_OUTPUT_DIR" || mkdir -p "$TEST_OUTPUT_DIR"
+    echo "Moved test output to: $TEST_OUTPUT_DIR for SHORT_ID: $SHORT_ID"
 
     # Generate site HTML
     pushd "$NEW_MAVEN_DIR"
@@ -195,6 +197,21 @@ else
     echo "Running custom test suite. Start time: [$(time_str)]"
     runMavenSystemTests "${DEPLOY_ID}mvn${START_TIME_SHORT}" $MAIN_SUITE_NAME "${SUITE_PARAMS[@]}"
 fi
+
+echo "[$(time_str)] Generating Allure report"
+HISTORY_ARGS=(--history "$OUTPUT_DIR/history.jsonl")
+if ! java -cp "${SYSTEM_TEST_JAR}" \
+ sleeper.systemtest.drivers.nightly.FetchNightlyTestHistory "$RESULTS_BUCKET" "$OUTPUT_DIR"; then
+  # Leave out the history, or we would replace the history in the bucket with just this run
+  echo "Failed fetching test history, generating Allure report without history"
+  rm -f "$OUTPUT_DIR/history.jsonl"
+  HISTORY_ARGS=()
+fi
+# Combine the instances used by each test suite. A suite that failed early may not have used any.
+cat "$OUTPUT_DIR"/*/instanceIds.txt > "$OUTPUT_DIR/instanceIds.txt" || true
+"$SCRIPTS_DIR/test/maven/generateReport.sh" "${HISTORY_ARGS[@]}" --instance-ids "$OUTPUT_DIR/instanceIds.txt" \
+  "$OUTPUT_DIR" "$OUTPUT_DIR"/*/allure-results \
+  || echo "Failed generating Allure report"
 
 echo "[$(time_str)] Uploading test output"
 java -cp "${SYSTEM_TEST_JAR}" \

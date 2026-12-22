@@ -117,6 +117,97 @@ class NightlyTestOutputS3IT extends LocalAwsTestBase {
                         tuple("20230504_094500/test-site.zip", "test data"));
     }
 
+    @Test
+    void shouldUploadReportIntoRunFolder() throws Exception {
+        // Given
+        Instant startTime = Instant.parse("2023-05-04T09:50:00Z");
+        Files.writeString(tempDir.resolve("index.html"), "test report");
+
+        // When
+        uploadFromTempDir(startTime);
+
+        // Then
+        assertThat(streamS3Objects())
+                .contains(tuple("20230504_095000/index.html", "test report"));
+        assertThat(streamS3ObjectKeys())
+                .doesNotContain("index.html", "history.jsonl");
+    }
+
+    @Test
+    void shouldUploadHistoryToBucketRoot() throws Exception {
+        // Given
+        Instant startTime = Instant.parse("2023-05-04T09:50:00Z");
+        Files.writeString(tempDir.resolve("index.html"), "test report");
+        Files.writeString(tempDir.resolve("history.jsonl"), "updated history");
+
+        // When
+        uploadFromTempDir(startTime);
+
+        // Then
+        assertThat(streamS3Objects())
+                .contains(
+                        tuple("history.jsonl", "updated history"),
+                        tuple("20230504_095000/index.html", "test report"));
+        assertThat(streamS3ObjectKeys())
+                .doesNotContain("20230504_095000/history.jsonl");
+    }
+
+    @Test
+    void shouldReplaceHistoryInBucketRoot() throws Exception {
+        // Given
+        setExistingHistory("old history");
+        Instant startTime = Instant.parse("2023-05-04T09:50:00Z");
+        Files.writeString(tempDir.resolve("history.jsonl"), "updated history");
+
+        // When
+        uploadFromTempDir(startTime);
+
+        // Then
+        assertThat(streamS3Objects())
+                .contains(tuple("history.jsonl", "updated history"));
+    }
+
+    @Test
+    void shouldFetchHistoryFromBucketRoot() throws Exception {
+        // Given
+        setExistingHistory("existing history");
+        Path outputDir = tempDir.resolve("output");
+
+        // When
+        FetchNightlyTestHistory.fetchFromS3(s3Client, bucketName, outputDir);
+
+        // Then
+        assertThat(outputDir.resolve("history.jsonl")).hasContent("existing history");
+    }
+
+    @Test
+    void shouldReplaceLocalHistoryWhenFetchingFromBucketRoot() throws Exception {
+        // Given
+        setExistingHistory("existing history");
+        Files.writeString(tempDir.resolve("history.jsonl"), "local history");
+
+        // When
+        FetchNightlyTestHistory.fetchFromS3(s3Client, bucketName, tempDir);
+
+        // Then
+        assertThat(tempDir.resolve("history.jsonl")).hasContent("existing history");
+    }
+
+    @Test
+    void shouldFetchNoHistoryWhenNoneInBucket() throws Exception {
+        // When
+        FetchNightlyTestHistory.fetchFromS3(s3Client, bucketName, tempDir);
+
+        // Then
+        assertThat(tempDir.resolve("history.jsonl")).doesNotExist();
+    }
+
+    private void setExistingHistory(String content) {
+        s3Client.putObject(
+                request -> request.bucket(bucketName).key("history.jsonl"),
+                RequestBody.fromString(content));
+    }
+
     private void setExistingSummary(Instant startTime, Map<String, Integer> statusCodeByTest) {
         NightlyTestSummaryTable summary = NightlyTestSummaryTable.empty().add(
                 NightlyTestTimestamp.from(startTime),

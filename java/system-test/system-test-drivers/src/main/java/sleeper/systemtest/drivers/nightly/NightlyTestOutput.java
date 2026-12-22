@@ -40,9 +40,11 @@ public class NightlyTestOutput {
     private static final PathMatcher SITE_FILE_MATCHER = FileSystems.getDefault().getPathMatcher("glob:**-site.zip");
 
     private final List<TestResult> tests;
+    private final NightlyTestAllureFiles allureFiles;
 
-    public NightlyTestOutput(List<TestResult> tests) {
+    public NightlyTestOutput(List<TestResult> tests, NightlyTestAllureFiles allureFiles) {
         this.tests = Objects.requireNonNull(tests, "tests must not be null");
+        this.allureFiles = Objects.requireNonNull(allureFiles, "allureFiles must not be null");
     }
 
     public void uploadToS3(S3Client s3Client, String bucketName, NightlyTestTimestamp timestamp) {
@@ -53,12 +55,23 @@ public class NightlyTestOutput {
                 .build().upload(this);
     }
 
+    /**
+     * Streams the files to upload to the results bucket.
+     *
+     * @return the files
+     */
     public Stream<NightlyTestUploadFile> uploads() {
-        return tests.stream().flatMap(TestResult::uploads);
+        return Stream.concat(
+                tests.stream().flatMap(TestResult::uploads),
+                allureFiles.uploads());
     }
 
     public List<TestResult> getTests() {
         return tests;
+    }
+
+    public NightlyTestAllureFiles getAllureFiles() {
+        return allureFiles;
     }
 
     public static NightlyTestOutput from(Path directory) throws IOException {
@@ -74,7 +87,8 @@ public class NightlyTestOutput {
                 siteFiles.add(file);
             }
         });
-        return fromLogAndStatusFiles(directory, logFiles, statusFiles, siteFiles);
+        List<TestResult> tests = readTests(directory, logFiles, statusFiles, siteFiles);
+        return new NightlyTestOutput(tests, NightlyTestAllureFiles.from(directory));
     }
 
     private static void forEachFileIn(Path directory, Consumer<Path> action) throws IOException {
@@ -83,7 +97,7 @@ public class NightlyTestOutput {
         }
     }
 
-    private static NightlyTestOutput fromLogAndStatusFiles(
+    private static List<TestResult> readTests(
             Path directory, List<Path> logFiles, List<Path> statusFiles, List<Path> siteFiles) throws IOException {
         Map<String, TestResult.Builder> resultByTestName = new HashMap<>();
         for (Path logFile : logFiles) {
@@ -98,10 +112,10 @@ public class NightlyTestOutput {
                     .siteFile(siteFile);
         }
         loadReportFiles(directory, resultByTestName);
-        return new NightlyTestOutput(resultByTestName.values().stream()
+        return resultByTestName.values().stream()
                 .map(TestResult.Builder::build)
                 .sorted(Comparator.comparing(TestResult::getTestName))
-                .collect(Collectors.toList()));
+                .collect(Collectors.toList());
     }
 
     private static void loadReportFiles(Path directory, Map<String, TestResult.Builder> resultByTestName) throws IOException {
@@ -112,10 +126,16 @@ public class NightlyTestOutput {
             }
             TestResult.Builder result = testEntry.getValue();
             try (Stream<Path> files = Files.list(testDirectory)) {
-                result.outputFiles(files.filter(LOG_FILE_MATCHER::matches)
+                result.outputFiles(files.filter(NightlyTestOutput::isTestOutputFile)
                         .collect(Collectors.toUnmodifiableList()));
             }
         }
+    }
+
+    private static boolean isTestOutputFile(Path file) {
+        // A test suite may also have its own Allure report, separate from the one across all the tests
+        return LOG_FILE_MATCHER.matches(file)
+                || file.endsWith(NightlyTestAllureFiles.REPORT_FILE_NAME);
     }
 
     private static TestResult.Builder getResultBuilder(
@@ -155,18 +175,20 @@ public class NightlyTestOutput {
             return false;
         }
         NightlyTestOutput that = (NightlyTestOutput) object;
-        return Objects.equals(tests, that.tests);
+        return Objects.equals(tests, that.tests)
+                && Objects.equals(allureFiles, that.allureFiles);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(tests);
+        return Objects.hash(tests, allureFiles);
     }
 
     @Override
     public String toString() {
         return "NightlyTestOutput{" +
                 "tests=" + tests +
+                ", allureFiles=" + allureFiles +
                 '}';
     }
 }

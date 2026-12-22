@@ -81,7 +81,7 @@ class NightlyTestSummaryTableTest {
             // Given
             NightlyTestSummaryTable summary = NightlyTestSummaryTable.empty().add(
                     NightlyTestTimestamp.from(Instant.parse("2023-05-22T16:14:00Z")),
-                    new NightlyTestOutput(List.of(TestResult.builder()
+                    NightlyTestOutputTestHelper.outputWithTests(List.of(TestResult.builder()
                             .testName("bulkImportPerformance")
                             .shortId("bulk-import-instance")
                             .exitCode(0)
@@ -170,7 +170,7 @@ class NightlyTestSummaryTableTest {
             NightlyTestSummaryTable summary = NightlyTestSummaryTable.empty()
                     .add(
                             NightlyTestTimestamp.from(Instant.parse("2026-06-17T20:03:00Z")),
-                            new NightlyTestOutput(List.of(
+                            NightlyTestOutputTestHelper.outputWithTests(List.of(
                                     testResultWithShortId("splittingPerformance", "aa06172003sp", 1),
                                     testResultWithShortId("bulkImportPerformance", "aa06172003bp", 0),
                                     testResultWithShortId("compactionPerformance", "aa06172003cp", 0))));
@@ -220,7 +220,7 @@ class NightlyTestSummaryTableTest {
             NightlyTestSummaryTable summary = NightlyTestSummaryTable.empty()
                     .add(
                             NightlyTestTimestamp.from(Instant.parse("2026-06-16T20:03:00Z")),
-                            new NightlyTestOutput(List.of(
+                            NightlyTestOutputTestHelper.outputWithTests(List.of(
                                     testResultWithShortId("splittingPerformance", "aa06172003sp", 0),
                                     testResultWithShortId("bulkImportPerformance", "aa06172003bp", 0),
                                     testResultWithShortId("compactionPerformance", "aa06172003cp", 1))))
@@ -244,7 +244,7 @@ class NightlyTestSummaryTableTest {
             NightlyTestSummaryTable summary = NightlyTestSummaryTable.empty()
                     .add(
                             NightlyTestTimestamp.from(Instant.parse("2026-06-10T20:03:00Z")),
-                            new NightlyTestOutput(List.of(
+                            NightlyTestOutputTestHelper.outputWithTests(List.of(
                                     testResultWithShortId("splittingPerformance", "aa06172003sp", 0),
                                     testResultWithShortId("bulkImportPerformance", "aa06172003bp", 0),
                                     testResultWithShortId("compactionPerformance", "aa06172003cp", 1))))

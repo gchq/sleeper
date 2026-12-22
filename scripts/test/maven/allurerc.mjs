@@ -13,14 +13,30 @@
 // limitations under the License.
 
 // Configuration for the Allure 3 report generator, used by generateReport.sh.
+// That script sets the environment variables read here.
+
 export default {
-  name: "Sleeper system tests",
-  plugins: {
-    awesome: {
-      options: {
-        singleFile: true,
-        reportName: "Sleeper system tests",
-      },
+    name: "Sleeper system tests",
+    // Appended to with the results of each run. Not set if the report is generated without history.
+    historyPath: process.env.SLEEPER_REPORT_HISTORY_FILE || undefined,
+    historyLimit: 60,
+    variables: {
+        "Instance IDs": process.env.SLEEPER_REPORT_INSTANCE_IDS || "unknown",
     },
-  },
+    categories: [
+        // Thrown by PollWithRetries when waiting for something in an instance
+        { name: "Timed out waiting", matchers: { message: /Timed out after \d+ retries waiting for/ } },
+    ],
+    plugins: {
+        awesome: {
+            options: {
+                singleFile: true,
+                reportName: "Sleeper system tests",
+                // systemTestSuite is the nightly test suite (e.g. quick), set by scripts/test/nightly/runTests.sh.
+                // Allure Java sets the others from the test class: suite is the class, and with JUnit @Nested classes,
+                // parentSuite is the outer class and subSuite is any deeper class.
+                groupBy: ["systemTestSuite", "parentSuite", "suite", "subSuite"],
+            },
+        },
+    },
 };
