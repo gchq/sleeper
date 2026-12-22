@@ -8,6 +8,10 @@ on:
         type: boolean
 
 env:
+  # Download from Google's mirror of Maven Central first, as Maven Central rate limits GitHub-hosted runners.
+  # See .github/config/maven-settings.xml
+  MAVEN_ARGS: --settings ${{ github.workspace }}/.github/config/maven-settings.xml
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
   DOCKER_PLATFORMS: linux/amd64,linux/arm64/v8
   BUILD_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
   BASE_IMAGE_LOCAL: localhost:5000/sleeper-rust-builder-base:latest
@@ -25,6 +29,8 @@ jobs:
           - 5000:5000
 
     steps:
+      - name: Mark start of Maven downloads
+        run: touch "$RUNNER_TEMP/maven-downloads-marker"
       - uses: actions/checkout@v7
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -78,3 +84,7 @@ jobs:
           ../mvnw compile exec:java -q -e -Dexec.mainClass=sleeper.build.github.api.containers.DeleteGHCRVersions \
             -Dmaven.repo.local=../.m2/repository \
             -Dexec.args=delete.properties
+      - name: Report Maven downloads
+        if: always()
+        continue-on-error: true
+        run: ./.github/scripts/reportMavenDownloads.py "$RUNNER_TEMP/maven-downloads-marker" java/.m2/repository

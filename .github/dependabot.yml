@@ -1,7 +1,17 @@
 version: 2
+registries:
+  # Maven Central rate limits Dependabot, failing to check for updates with HTTP 429.
+  # This uses Google's mirror of Maven Central instead, as we do in GitHub Actions.
+  # See .github/config/maven-settings.xml
+  google-maven-central:
+    type: maven-repository
+    url: https://maven-central.storage-download.googleapis.com/maven2
+    replaces-base: true
 updates:
   - package-ecosystem: "maven"
     directory: "/java"
+    registries:
+      - google-maven-central
     schedule:
       interval: "daily"
       time: "03:00"

@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/java-status.yaml'
       - '.github/config/chunks.yaml'
+      - '.github/config/maven-settings.xml'
+      - '.github/scripts/reportMavenDownloads.py'
       - 'java/**'
       # Check generated files are not edited directly
       - 'examples/**'
@@ -18,11 +20,19 @@ on:
   schedule:
     - cron: '0 1 * * *'
 
+env:
+  # Download from Google's mirror of Maven Central first, as Maven Central rate limits GitHub-hosted runners.
+  # See .github/config/maven-settings.xml
+  MAVEN_ARGS: --settings ${{ github.workspace }}/.github/config/maven-settings.xml
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Mark start of Maven downloads
+        run: touch "$RUNNER_TEMP/maven-downloads-marker"
       - name: Set Maven wrapper to download into cached directory
         run: echo "MAVEN_USER_HOME=$RUNNER_TEMP/.m2" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
@@ -90,4 +100,7 @@ jobs:
             ${{ runner.temp }}/.m2/repository
             ${{ runner.temp }}/.m2/wrapper
           key: ${{ steps.restore-cache.outputs.cache-primary-key }}
-
+      - name: Report Maven downloads
+        if: always()
+        continue-on-error: true
+        run: ./.github/scripts/reportMavenDownloads.py "$RUNNER_TEMP/maven-downloads-marker" "$RUNNER_TEMP/.m2/repository"

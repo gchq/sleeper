@@ -34,6 +34,10 @@ on:
         type: boolean
 
 env:
+  # Download from Google's mirror of Maven Central first, as Maven Central rate limits GitHub-hosted runners.
+  # See .github/config/maven-settings.xml
+  MAVEN_ARGS: --settings ${{ github.workspace }}/.github/config/maven-settings.xml
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
   DEPENDENCIES_IMAGE: localhost:5000/sleeper-dependencies:current
   TEMP_IMAGE: localhost:5000/sleeper-temp:current
 
@@ -49,6 +53,8 @@ jobs:
           - 5000:5000
 
     steps:
+      - name: Mark start of Maven downloads
+        run: touch "$RUNNER_TEMP/maven-downloads-marker"
       - name: Delete huge unnecessary tools folder
         run: |
           rm -rf /opt/hostedtoolcache
@@ -153,3 +159,7 @@ jobs:
           ../mvnw compile exec:java -q -e -Dexec.mainClass=sleeper.build.github.api.containers.DeleteGHCRVersions \
             -Dmaven.repo.local=../.m2/repository \
             -Dexec.args=delete.properties
+      - name: Report Maven downloads
+        if: always()
+        continue-on-error: true
+        run: ./.github/scripts/reportMavenDownloads.py "$RUNNER_TEMP/maven-downloads-marker" java/.m2/repository .m2/repository
