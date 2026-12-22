@@ -5,13 +5,14 @@ This section documents some of the improvements that we plan to make to Sleeper.
 
 The following improvements are actively being worked on:
 
-- https://github.com/gchq/sleeper/issues/8431 Analysis from Q4 of 2026.
-- https://github.com/gchq/sleeper/issues/8622 Reduce compaction job status report memory usage.
+- https://github.com/gchq/sleeper/issues/8966 State store commits analysis.
+- https://github.com/gchq/sleeper/issues/1392 Filtering of queries and bulk export.
 
 The following are likely to be worked on in the near future:
 
 - https://github.com/gchq/sleeper/issues/6978 Stabilise long running state store committer.
 - https://github.com/gchq/sleeper/issues/7313 Bulk import reliability.
+- https://github.com/gchq/sleeper/issues/8806 REST API and web UI for a Sleeper instance.
 
 The following improvements will be worked on in future (these are in no particular order):
 
@@ -42,7 +43,6 @@ The following improvements will be worked on in future (these are in no particul
     - https://github.com/gchq/sleeper/issues/1328 Unify admin client and related scripts.
     - https://github.com/gchq/sleeper/issues/1786 REST API to standardise Java/Python clients.
     - Python API improvements. This is currently basic and needs further work.
-- https://github.com/gchq/sleeper/issues/1392 Create a predicate language for specifying filters on queries.
 - https://github.com/gchq/sleeper/issues/6606 Apply filters when files are not otherwise compacted.
 - https://github.com/gchq/sleeper/issues/1390 Review and extend the integrations with Athena and Trino.
 - https://github.com/gchq/sleeper/issues/5675 Visibility of long term tracker metrics.
