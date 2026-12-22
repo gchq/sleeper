@@ -16,6 +16,7 @@ The following are likely to be worked on in the near future:
 
 The following improvements will be worked on in future (these are in no particular order):
 
+- https://github.com/gchq/sleeper/issues/8968 State store transaction log follower improvements.
 - https://github.com/gchq/sleeper/issues/4215 Optional long running service for queries.
 - https://github.com/gchq/sleeper/issues/6132 Create a Spark DataFrame from a Sleeper table.
 - https://github.com/gchq/sleeper/issues/5078 Improvements to bulk import.
