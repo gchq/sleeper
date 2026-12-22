@@ -18,14 +18,13 @@ package sleeper.query.lambda;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import sleeper.core.iterator.closeable.CloseableIterator;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TablePropertiesProvider;
-import sleeper.core.row.Row;
 import sleeper.core.util.ObjectFactory;
 import sleeper.query.core.model.LeafPartitionQuery;
 import sleeper.query.core.model.QueryException;
 import sleeper.query.core.model.QueryOrLeafPartitionQuery;
+import sleeper.query.core.output.ResultsOutput;
 import sleeper.query.core.output.ResultsOutputInfo;
 import sleeper.query.core.output.ResultsOutputProvider;
 import sleeper.query.core.rowretrieval.LeafPartitionQueryExecutor;
@@ -68,9 +67,9 @@ public class SqsLeafPartitionQueryProcessor {
             queryTrackers.queryInProgress(leafPartitionQuery);
             LOGGER.info("Finished updating query tracker; beginning query execution (query id {}, subquery id {})",
                     leafPartitionQuery.getQueryId(), leafPartitionQuery.getSubQueryId());
-            try (CloseableIterator<Row> results = getLeafPartitionQueryExecutor(tableProperties).getRows(leafPartitionQuery)) {
-                outputInfo = resultsOutputProvider.getResultsOutput(tableProperties, leafPartitionQuery).publish(query, results);
-            }
+            LeafPartitionQueryExecutor executor = getLeafPartitionQueryExecutor(tableProperties);
+            ResultsOutput resultsOutput = resultsOutputProvider.getResultsOutput(tableProperties, leafPartitionQuery);
+            outputInfo = executor.publishResults(leafPartitionQuery, resultsOutput);
             LOGGER.info("Query completed; about to report it as completed (query id {}, subquery id {})",
                     leafPartitionQuery.getQueryId(), leafPartitionQuery.getSubQueryId());
             query.reportCompleted(queryTrackers, outputInfo);
