@@ -2219,8 +2219,7 @@
                     <artifactId>go-offline-maven-plugin</artifactId>
                     <version>${go-offline.plugin.version}</version>
                     <configuration>
-                        <!-- Resolved by plugins at runtime, so not found by go-offline unless listed here. -->
-                        <!-- Without these, every CI build that runs tests downloads them from Maven Central. -->
+                        <!-- These are resolved by plugins at runtime, so go-offline doesn't find them automatically. -->
                         <dynamicDependencies>
                             <DynamicDependency>
                                 <groupId>org.apache.maven.surefire</groupId>
