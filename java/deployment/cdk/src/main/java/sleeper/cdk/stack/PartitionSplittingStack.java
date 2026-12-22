@@ -212,6 +212,7 @@ public class PartitionSplittingStack extends NestedStack {
         findPartitionsToSplitLambda.addEventSource(SqsEventSource.Builder.create(findPartitionsToSplitQueue)
                 .batchSize(instanceProperties.getInt(FIND_PARTITIONS_TO_SPLIT_BATCH_SIZE))
                 .maxConcurrency(instanceProperties.getIntOrNull(FIND_PARTITIONS_TO_SPLIT_LAMBDA_CONCURRENCY_MAXIMUM))
+                .reportBatchItemFailures(true)
                 .build());
     }
 
@@ -233,7 +234,10 @@ public class PartitionSplittingStack extends NestedStack {
 
         coreStacks.grantSplitPartitions(splitPartitionLambda);
         splitPartitionLambda.addEventSource(SqsEventSource.Builder.create(partitionSplittingJobQueue)
-                .batchSize(1).maxConcurrency(concurrency).build());
+                .batchSize(1)
+                .maxConcurrency(concurrency)
+                .reportBatchItemFailures(true)
+                .build());
     }
 
     public IQueue getJobQueue() {

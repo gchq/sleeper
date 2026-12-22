@@ -34,6 +34,7 @@ import sleeper.core.properties.instance.InstanceProperties;
 import sleeper.core.properties.table.TableProperties;
 import sleeper.core.properties.table.TablePropertiesProvider;
 import sleeper.core.statestore.StateStoreProvider;
+import sleeper.core.table.TableNotFoundException;
 import sleeper.core.table.TableStatus;
 import sleeper.core.util.LoggedDuration;
 import sleeper.splitter.core.find.FindPartitionsToSplit;
@@ -77,6 +78,12 @@ public class FindPartitionsToSplitLambda implements RequestHandler<SQSEvent, SQS
                 new SqsSplitPartitionJobSender(tablePropertiesProvider, instanceProperties, sqsClient)::send);
     }
 
+    public FindPartitionsToSplitLambda(TablePropertiesProvider tablePropertiesProvider, PropertiesReloader propertiesReloader, FindPartitionsToSplit findPartitionsToSplit) {
+        this.tablePropertiesProvider = tablePropertiesProvider;
+        this.propertiesReloader = propertiesReloader;
+        this.findPartitionsToSplit = findPartitionsToSplit;
+    }
+
     @Override
     public SQSBatchResponse handleRequest(SQSEvent event, Context context) {
         Instant startTime = Instant.now();
@@ -117,6 +124,8 @@ public class FindPartitionsToSplitLambda implements RequestHandler<SQSEvent, SQS
                 TableProperties tableProperties = tablePropertiesProvider.getById(tableId);
                 LOGGER.info("Received {} messages for table {}", tableMessages.size(), tableProperties.getStatus());
                 tables.add(tableProperties);
+            } catch (TableNotFoundException e) {
+                LOGGER.warn("Ignoring non-existent table {}", tableId);
             } catch (RuntimeException e) {
                 LOGGER.error("Failed loading properties for table {}", tableId, e);
                 tableMessages.stream()

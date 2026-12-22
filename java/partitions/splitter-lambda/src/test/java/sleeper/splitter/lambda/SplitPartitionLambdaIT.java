@@ -15,6 +15,10 @@
  */
 package sleeper.splitter.lambda;
 
+import com.amazonaws.services.lambda.runtime.events.SQSBatchResponse;
+import com.amazonaws.services.lambda.runtime.events.SQSBatchResponse.BatchItemFailure;
+import com.amazonaws.services.lambda.runtime.events.SQSEvent;
+import com.amazonaws.services.lambda.runtime.events.SQSEvent.SQSMessage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -117,6 +121,48 @@ public class SplitPartitionLambdaIT extends LocalAwsTestBase {
                 StateStoreCommitRequest.create(tableProperties.get(TABLE_ID),
                         new SplitPartitionTransaction(expectedTree.getRootPartition(),
                                 List.of(expectedTree.getPartition("L"), expectedTree.getPartition("R")))));
+    }
+
+    @Test
+    void shouldFailWhenSketchesAreUnreadable() {
+        // Given
+        String filename = "s3a://" + instanceProperties.get(DATA_BUCKET) + "/file-without-sketches.parquet";
+
+        // When
+        SQSBatchResponse response = handleMessageWithJson(
+                serDe.toJson(new SplitPartitionJobDefinition(
+                        tableProperties.get(TABLE_ID),
+                        partitionTree.getRootPartition(), List.of(filename))));
+
+        // Then
+        assertThat(stateStore().getAllPartitions()).containsExactlyElementsOf(partitionTree.getAllPartitions());
+        assertThat(response.getBatchItemFailures()).singleElement()
+                .extracting(BatchItemFailure::getItemIdentifier)
+                .isEqualTo("test-message");
+    }
+
+    @Test
+    void shouldIgnoreJobForTableThatWasDeleted() {
+        // Given
+        String json = serDe.toJson(new SplitPartitionJobDefinition(
+                tableProperties.get(TABLE_ID),
+                partitionTree.getRootPartition(), List.of("file.parquet")));
+        S3TableProperties.createStore(instanceProperties, s3Client, dynamoClient).delete(tableProperties.getStatus());
+
+        // When
+        SQSBatchResponse response = handleMessageWithJson(json);
+
+        // Then
+        assertThat(response.getBatchItemFailures()).isEmpty();
+    }
+
+    private SQSBatchResponse handleMessageWithJson(String json) {
+        SQSMessage message = new SQSMessage();
+        message.setMessageId("test-message");
+        message.setBody(json);
+        SQSEvent event = new SQSEvent();
+        event.setRecords(List.of(message));
+        return lambdaWithNewPartitionIds().handleRequest(event, null);
     }
 
     private InstanceProperties createInstance() {
