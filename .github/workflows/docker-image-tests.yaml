@@ -6,18 +6,22 @@ on:
         type: string
 
 jobs:
+  build-output:
+    uses: ./.github/workflows/docker-image-build.yaml
   compaction-job-execution:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: compaction-job-execution
       testClassNames: CompactionTaskDockerImageST
       dockerOptions: ${{ inputs.dockerOptions }}
-      mavenOptions: -Drust.aarch64.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   query-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: query-lambda
       isLambda: true
       testClassNames: QueryLambdaDockerImageST
       dockerOptions: ${{ inputs.dockerOptions }}
-      mavenOptions: -Drust.aarch64.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}

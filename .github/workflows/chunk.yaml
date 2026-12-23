@@ -57,7 +57,7 @@ jobs:
         working-directory: ./java
       - name: Test
         id: test
-        run: ./mvnw --batch-mode --fail-at-end verify -pl ${{ steps.config.outputs.moduleList }} -Drust.skip -Dmaven.repo.local=${{ runner.temp }}/.m2/repository -e
+        run: ./mvnw --batch-mode --fail-at-end verify -pl ${{ steps.config.outputs.moduleList }} -PskipShade -T 1C -Drust.skip -Dmaven.repo.local=${{ runner.temp }}/.m2/repository -e
         working-directory: ./java
       - name: Check native library version linking
         if: ${{ ! inputs.skipRust }}

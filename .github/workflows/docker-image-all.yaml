@@ -6,125 +6,147 @@ on:
         type: string
 
 jobs:
+  build-output:
+    uses: ./.github/workflows/docker-image-build.yaml
   ingest:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: ingest
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   # Disabled because GitHub Actions gets rate limited on public ECR, where the EMR base image is held
   # bulk-import-runner:
+  #   needs: build-output
   #   uses: ./.github/workflows/docker-image-test.yaml
   #   with:
   #     imageName: bulk-import-runner
   #     enableTrivy: false
-  #     mavenOptions: -Drust.skip
+  #     buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   compaction-job-execution:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: compaction-job-execution
       testClassNames: CompactionTaskDockerImageST
       dockerOptions: ${{ inputs.testsDockerOptions }}
-      mavenOptions: -Drust.aarch64.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   bulk-export-task-execution:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: bulk-export-task-execution
-      mavenOptions: -Drust.aarch64.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   athena-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: athena-lambda
       isLambda: true
-      mavenOptions: -Drust.aarch64.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   bulk-import-starter-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: bulk-import-starter-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   bulk-export-planner:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: bulk-export-planner
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   bulk-export-task-creator:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: bulk-export-task-creator
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   ingest-task-creator-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: ingest-task-creator-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   ingest-batcher-submitter-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: ingest-batcher-submitter-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   ingest-batcher-job-creator-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: ingest-batcher-job-creator-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   garbage-collector-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: garbage-collector-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   compaction-job-creator-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: compaction-job-creator-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   compaction-task-creator-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: compaction-task-creator-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   partition-splitter-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: partition-splitter-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   query-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: query-lambda
       isLambda: true
       testClassNames: QueryLambdaDockerImageST
       dockerOptions: ${{ inputs.testsDockerOptions }}
-      mavenOptions: -Drust.aarch64.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   custom-resources-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: custom-resources-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   vpc-check-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: vpc-check-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   metrics-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: metrics-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
   statestore-lambda:
+    needs: build-output
     uses: ./.github/workflows/docker-image-test.yaml
     with:
       imageName: statestore-lambda
       isLambda: true
-      mavenOptions: -Drust.skip
+      buildOutputArtifact: ${{ needs.build-output.outputs.artifactName }}
