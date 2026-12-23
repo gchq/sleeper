@@ -25,6 +25,15 @@
 <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+    <mirrors>
+        <!-- Some dependencies declare their own repositories, which are also Maven Central under other IDs. -->
+        <mirror>
+            <id>google-maven-central</id>
+            <name>Google mirror of Maven Central</name>
+            <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+            <mirrorOf>maven-central,maven-central-repository,sonatype-maven-org,sonatype-releases</mirrorOf>
+        </mirror>
+    </mirrors>
     <profiles>
         <profile>
             <id>google-maven-central</id>
