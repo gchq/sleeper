@@ -5,6 +5,8 @@ on:
       - '.github/workflows/chunk-ingest.yaml'
       - '.github/workflows/chunk.yaml'
       - '.github/config/chunks.yaml'
+      - '.github/config/maven-settings.xml'
+      - '.github/scripts/reportMavenDownloads.py'
       - 'code-style/checkstyle*.xml'
       - 'code-style/spotbugs*.xml'
       - 'java/.mvn/wrapper/maven-wrapper.properties'

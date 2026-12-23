@@ -10,6 +10,10 @@ on:
         type: boolean
 
 env:
+  # Download from Google's mirror of Maven Central first, as Maven Central rate limits GitHub-hosted runners.
+  # See .github/config/maven-settings.xml
+  MAVEN_ARGS: --settings ${{ github.workspace }}/.github/config/maven-settings.xml
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
   RUST_BUILD_IMAGE: "ghcr.io/gchq/sleeper-rust-builder-sccache:latest"
   SCCACHE_GHA_ENABLED: "true"
   SCCACHE_CACHE_SIZE: "2G"
@@ -19,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Mark start of Maven downloads
+        run: touch "$RUNNER_TEMP/maven-downloads-marker"
       - name: Set Maven wrapper to download into cached directory
         run: echo "MAVEN_USER_HOME=$RUNNER_TEMP/.m2" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
@@ -75,3 +81,7 @@ jobs:
         with:
           name: site
           path: /tmp/sleeper/site
+      - name: Report Maven downloads
+        if: always()
+        continue-on-error: true
+        run: ./.github/scripts/reportMavenDownloads.py "$RUNNER_TEMP/maven-downloads-marker" "$RUNNER_TEMP/.m2/repository"

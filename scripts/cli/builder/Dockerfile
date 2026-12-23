@@ -45,7 +45,9 @@ RUN update-java-alternatives --set java-17-amazon-corretto
 # Requires a maven-wrapper build context set to the directory in the Git repository containing the Maven project.
 # We usually mount ~/.m2 from the host to persist the Maven cache, so we create a separate cache directory for this, and
 # make it writable for when the Maven version changes. MAVEN_USER_HOME is only used by the wrapper.
+# MVNW_REPOURL can be set to download Maven from a different repository, e.g. a mirror of Maven Central.
 ENV MAVEN_USER_HOME=/maven
+ARG MVNW_REPOURL
 RUN --mount=type=bind,from=maven-wrapper,source=mvnw,target=/tmp/maven-wrapper/mvnw \
     --mount=type=bind,from=maven-wrapper,source=.mvn/wrapper,target=/tmp/maven-wrapper/.mvn/wrapper \
     /tmp/maven-wrapper/mvnw --version \

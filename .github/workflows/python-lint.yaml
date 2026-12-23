@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'python/**'
+      - '.github/scripts/*.py'
       - '.github/workflows/python-lint.yaml'
 
 jobs:
@@ -23,3 +24,7 @@ jobs:
       - name: Ruff format check
         run: ruff format --check
         working-directory: ./python
+      - name: Ruff check GitHub Actions scripts
+        run: ruff check --config python/pyproject.toml .github/scripts
+      - name: Ruff format check GitHub Actions scripts
+        run: ruff format --check --config python/pyproject.toml .github/scripts
