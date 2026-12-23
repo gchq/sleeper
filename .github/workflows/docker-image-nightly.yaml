@@ -7,5 +7,3 @@ on:
 jobs:
   build:
     uses: ./.github/workflows/docker-image-all.yaml
-    with:
-      testsDockerOptions: --cache-to type=gha,mode=max
