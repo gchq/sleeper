@@ -68,12 +68,12 @@ public class NightlyTestUploader {
         LOGGER.info("Uploading {}", file);
         try {
             s3Client.putObject(
-                    request -> request.bucket(bucketName).key(prefix + "/" + file.getRelativeS3Key()),
+                    request -> request.bucket(bucketName).key(file.getS3Key(prefix)),
                     file.getFile());
             LOGGER.info("Uploaded {}", file);
             return true;
         } catch (SdkException e) {
-            LOGGER.error("Failed to upload {}", file.getRelativeS3Key(), e);
+            LOGGER.error("Failed to upload {}", file, e);
             return false;
         }
     }

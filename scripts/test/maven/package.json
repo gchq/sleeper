@@ -1,0 +1,11 @@
+{
+  "name": "sleeper-system-test-report",
+  "description": "Allure 3 report generator, used by generateReport.sh to generate a report of system tests",
+  "private": true,
+  "scripts": {
+    "report": "allure generate --config allurerc.mjs"
+  },
+  "devDependencies": {
+    "allure": "3.33.0"
+  }
+}

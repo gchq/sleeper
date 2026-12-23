@@ -185,23 +185,26 @@ You'll get a lot of output and logs from Maven. Performance tests will also outp
 run, and statistics about their performance. Other tests may also output similar reports if they fail.
 
 By default you'll get results on the command line, but there might be too much output to find what you're interested in.
-You could redirect the output to a file to make it a bit easier to navigate, or you can set an output directory where
-the test suite will write reports in separate files. Here are some examples:
+You can redirect the output to a file to make it a bit easier to navigate.
+
+The scripts also create an output directory for each run, where the tests will write reports in separate files. These
+are under `scripts/test/maven/output`, named by the start time, with a `latest` link to the latest run folder.
+
+Here are some examples:
 
 ```bash
-# Set an output directory for reports
-./scripts/test/maven/performanceTest.sh <short-id> <vpc> <subnets> IngestPerformanceST \
-  -Dsleeper.system.test.output.dir=/tmp/sleeper/output
-less /tmp/sleeper/output/IngestPerformanceST.shouldMeetIngestPerformanceStandardsAcrossManyPartitions.report.log
-
 # Redirect output to a file
 ./scripts/test/maven/buildDeployTest.sh <short-id> <vpc> <subnets> &> test.log &
 less -R test.log # The -R option presents colours correctly. When it opens, use shift+F to follow output as it's written to the file.
+
+# Read a report from the output directory
+./scripts/test/maven/performanceTest.sh <short-id> <vpc> <subnets> IngestPerformanceST
+less scripts/test/maven/output/latest/IngestPerformanceST.shouldMeetIngestPerformanceStandardsAcrossManyPartitions.report.log
 ```
 
-We're in the process of including Allure test reports in the output directory described above. These include details of
-steps that ran in each test. If you'd like an example, you could run a local test that also uses the DSL, e.g.
-CompactionTest, and then generate a report by pointing this script to the Maven target directory:
+The output includes Allure HTML test reports, with a history of each test across your local runs. You can also generate
+an Allure report from any tests that use the DSL. For example, you could run a local test that uses the DSL,
+e.g. CompactionTest, and then generate a report by pointing this script to the Maven target directory:
 
 ```bash
 ./scripts/test/maven/generateReport.sh ./scripts/generated/report ./java/system-test/system-test-dsl/target/allure-results

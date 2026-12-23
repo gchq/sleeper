@@ -41,3 +41,5 @@ rust/sleeper_df/include/sleeper_df.h
 rust/.cargo-home-mirror/
 certs/*
 !certs/README.md
+scripts/test/maven/output/
+scripts/test/maven/node_modules/

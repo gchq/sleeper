@@ -108,6 +108,12 @@ You can find a summary of which test suites passed or failed at this S3 key:
 
 You can find Maven output and logs in a folder for the test like `<results-bucket>/<date>`.
 
+You can find an Allure report covering all the test suites in that folder, at `<results-bucket>/<date>/index.html`.
+Download this and open it in a browser. It shows each test as a tree of the steps it took, and the history of each test
+across nightly runs. That history is held in `<results-bucket>/history.jsonl`, and is updated with each run.
+Each test suite also has its own Allure report in its folder, e.g. `<results-bucket>/<date>/quick/index.html`, without
+the history.
+
 The performance reports can be found here:
 
 ```

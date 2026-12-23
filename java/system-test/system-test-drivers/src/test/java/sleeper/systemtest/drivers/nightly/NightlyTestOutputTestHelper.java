@@ -18,6 +18,7 @@ package sleeper.systemtest.drivers.nightly;
 
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -26,11 +27,15 @@ public class NightlyTestOutputTestHelper {
     }
 
     public static NightlyTestOutput emptyOutput() {
-        return new NightlyTestOutput(Collections.emptyList());
+        return outputWithTests(Collections.emptyList());
+    }
+
+    public static NightlyTestOutput outputWithTests(List<TestResult> tests) {
+        return new NightlyTestOutput(tests, NightlyTestAllureFiles.none());
     }
 
     public static NightlyTestOutput outputWithStatusCodeByTest(Map<String, Integer> statusCodeByTest) {
-        return new NightlyTestOutput(statusCodeByTest.entrySet().stream()
+        return outputWithTests(statusCodeByTest.entrySet().stream()
                 .map(entry -> TestResult.builder().testName(entry.getKey()).exitCode(entry.getValue()).build())
                 .sorted(Comparator.comparing(TestResult::getTestName))
                 .collect(Collectors.toList()));

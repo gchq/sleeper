@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static sleeper.systemtest.drivers.nightly.NightlyTestUploadFile.fileInBucketRoot;
 import static sleeper.systemtest.drivers.nightly.NightlyTestUploadFile.fileInS3RelativeDir;
 import static sleeper.systemtest.drivers.nightly.NightlyTestUploadFile.fileInUploadDir;
 
@@ -129,7 +130,7 @@ class NightlyTestOutputFileSystemIT {
 
             // When / Then
             assertThat(NightlyTestOutput.from(tempDir))
-                    .isEqualTo(new NightlyTestOutput(List.of(
+                    .isEqualTo(NightlyTestOutputTestHelper.outputWithTests(List.of(
                             TestResult.builder().testName("bulkImportPerformance")
                                     .shortId("bulk-import-instance").exitCode(0).build(),
                             TestResult.builder().testName("compactionPerformance")
@@ -144,7 +145,7 @@ class NightlyTestOutputFileSystemIT {
 
             // When / Then
             assertThat(NightlyTestOutput.from(tempDir))
-                    .isEqualTo(new NightlyTestOutput(List.of(
+                    .isEqualTo(NightlyTestOutputTestHelper.outputWithTests(List.of(
                             TestResult.builder().testName("bulkImportPerformance").exitCode(0).build(),
                             TestResult.builder().testName("compactionPerformance").exitCode(1).build())));
         }
@@ -185,11 +186,91 @@ class NightlyTestOutputFileSystemIT {
 
             // When / Then
             assertThat(NightlyTestOutput.from(tempDir))
-                    .isEqualTo(new NightlyTestOutput(List.of(
+                    .isEqualTo(NightlyTestOutputTestHelper.outputWithTests(List.of(
                             TestResult.builder().testName("bulkImportPerformance")
                                     .siteFile(siteFile1).build(),
                             TestResult.builder().testName("compactionPerformance")
                                     .siteFile(siteFile2).build())));
+        }
+    }
+
+    @Nested
+    @DisplayName("Read Allure files generated across all tests")
+    class ReadAllureFiles {
+
+        @Test
+        void shouldUploadReportIntoRunFolder() throws Exception {
+            // Given
+            Files.writeString(tempDir.resolve("quick.log"), "test");
+            Files.writeString(tempDir.resolve("index.html"), "<html></html>");
+
+            // When
+            NightlyTestOutput output = NightlyTestOutput.from(tempDir);
+
+            // Then
+            assertThat(output.uploads()).containsExactly(
+                    fileInUploadDir(tempDir.resolve("quick.log")),
+                    fileInUploadDir(tempDir.resolve("index.html")));
+            assertThat(output.getTests())
+                    .extracting(TestResult::getTestName)
+                    .containsExactly("quick");
+        }
+
+        @Test
+        void shouldUploadHistoryToBucketRoot() throws Exception {
+            // Given
+            Files.writeString(tempDir.resolve("index.html"), "<html></html>");
+            Files.writeString(tempDir.resolve("history.jsonl"), "{}");
+
+            // When
+            NightlyTestOutput output = NightlyTestOutput.from(tempDir);
+
+            // Then
+            assertThat(output.uploads()).containsExactly(
+                    fileInUploadDir(tempDir.resolve("index.html")),
+                    fileInBucketRoot(tempDir.resolve("history.jsonl")));
+            assertThat(output.getTests()).isEmpty();
+        }
+
+        @Test
+        void shouldFindNoAllureFilesWhenReportWasNotGenerated() throws Exception {
+            // Given
+            Files.writeString(tempDir.resolve("quick.log"), "test");
+
+            // When / Then
+            assertThat(NightlyTestOutput.from(tempDir).getAllureFiles()).isEqualTo(NightlyTestAllureFiles.none());
+        }
+
+        @Test
+        void shouldUploadReportForOneTestSuiteIntoItsDirectory() throws Exception {
+            // Given
+            Files.writeString(tempDir.resolve("quick.log"), "test");
+            Files.createDirectory(tempDir.resolve("quick"));
+            Files.writeString(tempDir.resolve("quick/index.html"), "<html></html>");
+
+            // When
+            NightlyTestOutput output = NightlyTestOutput.from(tempDir);
+
+            // Then
+            assertThat(output.uploads()).containsExactly(
+                    fileInUploadDir(tempDir.resolve("quick.log")),
+                    fileInS3RelativeDir("quick", tempDir.resolve("quick/index.html")));
+            assertThat(output.getAllureFiles()).isEqualTo(NightlyTestAllureFiles.none());
+        }
+
+        @Test
+        void shouldIgnoreHistoryInsideTestDirectory() throws Exception {
+            // Given
+            Files.writeString(tempDir.resolve("quick.log"), "test");
+            Files.createDirectory(tempDir.resolve("quick"));
+            Files.writeString(tempDir.resolve("quick/history.jsonl"), "{}");
+
+            // When
+            NightlyTestOutput output = NightlyTestOutput.from(tempDir);
+
+            // Then
+            assertThat(output.uploads()).containsExactly(
+                    fileInUploadDir(tempDir.resolve("quick.log")));
         }
     }
 

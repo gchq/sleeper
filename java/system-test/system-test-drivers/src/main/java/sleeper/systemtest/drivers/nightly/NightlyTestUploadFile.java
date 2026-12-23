@@ -22,32 +22,55 @@ import java.util.Objects;
 public class NightlyTestUploadFile {
 
     private final Path file;
-    private final String relativeS3Key;
+    private final String s3Key;
+    private final boolean inUploadDir;
 
-    private NightlyTestUploadFile(Path file, String s3Prefix) {
+    private NightlyTestUploadFile(Path file, String s3Prefix, boolean inUploadDir) {
         this.file = file;
-        this.relativeS3Key = s3Prefix + file.getFileName();
+        this.s3Key = s3Prefix + file.getFileName();
+        this.inUploadDir = inUploadDir;
     }
 
     public static NightlyTestUploadFile fileInUploadDir(Path file) {
-        return new NightlyTestUploadFile(file, "");
+        return new NightlyTestUploadFile(file, "", true);
     }
 
     public static NightlyTestUploadFile fileInS3RelativeDir(String s3RelativeDir, Path file) {
-        return new NightlyTestUploadFile(file, s3RelativeDir + "/");
+        return new NightlyTestUploadFile(file, s3RelativeDir + "/", true);
+    }
+
+    /**
+     * Creates a file to upload to the root of the results bucket, rather than the folder for this run. This is for
+     * files that are updated with each run.
+     *
+     * @param  file the file
+     * @return      the file to upload
+     */
+    public static NightlyTestUploadFile fileInBucketRoot(Path file) {
+        return new NightlyTestUploadFile(file, "", false);
     }
 
     public Path getFile() {
         return file;
     }
 
-    public String getRelativeS3Key() {
-        return relativeS3Key;
+    /**
+     * Retrieves the key to upload this file to in the results bucket.
+     *
+     * @param  uploadDir the folder for this run in the results bucket
+     * @return           the S3 key
+     */
+    public String getS3Key(String uploadDir) {
+        if (inUploadDir) {
+            return uploadDir + "/" + s3Key;
+        } else {
+            return s3Key;
+        }
     }
 
     @Override
     public String toString() {
-        return relativeS3Key + " from " + file;
+        return (inUploadDir ? "" : "bucket root ") + s3Key + " from " + file;
     }
 
     @Override
@@ -59,11 +82,11 @@ public class NightlyTestUploadFile {
             return false;
         }
         NightlyTestUploadFile that = (NightlyTestUploadFile) object;
-        return Objects.equals(file, that.file) && Objects.equals(relativeS3Key, that.relativeS3Key);
+        return inUploadDir == that.inUploadDir && Objects.equals(file, that.file) && Objects.equals(s3Key, that.s3Key);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(file, relativeS3Key);
+        return Objects.hash(file, s3Key, inUploadDir);
     }
 }
