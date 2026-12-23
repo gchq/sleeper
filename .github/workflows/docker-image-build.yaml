@@ -42,21 +42,22 @@ jobs:
       - name: Copy build output
         working-directory: ./scripts/build
         run: ./copyBuildOutput.sh
-      # The CDK and system test jars are not used in any Docker image tested here, so we leave them out to keep the
-      # artifact smaller. Jars are already compressed, so we skip compression to speed up the upload.
+      # We use a tarball because artifacts do not keep file permissions, e.g. for scripts in a Docker context.
+      # We exclude files not used in builds to keep the upload smaller.
+      - name: Package build output
+        working-directory: ./scripts
+        run: |
+          tar -cf "$RUNNER_TEMP/docker-build-output.tar" \
+            --exclude='jars/cdk-[0-9]*.jar' \
+            --exclude='jars/system-test-*.jar' \
+            --exclude='docker/system-test' \
+            jars docker templates/version.txt
       - name: Upload build output
         uses: actions/upload-artifact@v7
         with:
-          name: docker-build-output
-          path: |
-            scripts/jars
-            scripts/docker
-            scripts/templates/version.txt
-            !scripts/jars/cdk-[0-9]*.jar
-            !scripts/jars/system-test-*.jar
-            !scripts/docker/system-test
+          path: ${{ runner.temp }}/docker-build-output.tar
+          archive: false
           if-no-files-found: error
-          compression-level: 0
           retention-days: 1
     outputs:
-      artifactName: docker-build-output
+      artifactName: docker-build-output.tar

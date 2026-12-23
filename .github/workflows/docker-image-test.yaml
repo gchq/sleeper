@@ -65,7 +65,11 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.buildOutputArtifact }}
-          path: ./scripts
+          path: ${{ runner.temp }}
+      - name: Extract build output
+        run: |
+          tar -xf "$RUNNER_TEMP/${{ inputs.buildOutputArtifact }}" -C ./scripts
+          rm "$RUNNER_TEMP/${{ inputs.buildOutputArtifact }}"
       - name: Build base image
         run: ./scripts/dev/buildDockerImage.sh base ${{ env.BASE_IMAGE }} ${{ inputs.dockerOptions }} --builder sleeper --push
       - name: Build Docker image ${{ inputs.imageName }}
