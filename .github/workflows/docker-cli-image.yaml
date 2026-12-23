@@ -111,7 +111,9 @@ jobs:
           provenance: false
           tags: ${{ env.TEMP_IMAGE }}
           platforms: ${{ inputs.platforms }}
-          build-args: DEPENDENCIES_IMAGE=${{ env.DEPENDENCIES_IMAGE }}
+          build-args: |
+            DEPENDENCIES_IMAGE=${{ env.DEPENDENCIES_IMAGE }}
+            MVNW_REPOURL=${{ env.MVNW_REPOURL }}
           build-contexts: ${{ inputs.buildContexts }}
           labels: |
             git-commit=${{ github.sha }}
@@ -142,7 +144,9 @@ jobs:
           provenance: false
           tags: ${{ inputs.pushTag }}
           platforms: ${{ inputs.platforms }}
-          build-args: DEPENDENCIES_IMAGE=${{ env.DEPENDENCIES_IMAGE }}
+          build-args: |
+            DEPENDENCIES_IMAGE=${{ env.DEPENDENCIES_IMAGE }}
+            MVNW_REPOURL=${{ env.MVNW_REPOURL }}
           build-contexts: ${{ inputs.buildContexts }}
           labels: |
             git-commit=${{ github.sha }}
