@@ -6,6 +6,7 @@ on:
       - 'java/**/BuildDockerImage.java'
       - '.github/workflows/docker-image-all.yaml'
       - '.github/workflows/docker-image-test.yaml'
+      - '.github/workflows/docker-image-build.yaml'
       - 'code-style/.trivyignore.yaml'
 
 jobs:

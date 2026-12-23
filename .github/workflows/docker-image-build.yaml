@@ -1,0 +1,63 @@
+on:
+  workflow_call:
+    outputs:
+      artifactName:
+        description: Name of the artifact holding the build output for the Docker images
+        value: ${{ jobs.build.outputs.artifactName }}
+
+env:
+  RUST_BUILD_IMAGE: "ghcr.io/gchq/sleeper-rust-builder-sccache:latest"
+  SCCACHE_GHA_ENABLED: "true"
+  SCCACHE_CACHE_SIZE: "2G"
+
+jobs:
+  build:
+    name: Build output for Docker images
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set Maven wrapper to download into cached directory
+        run: echo "MAVEN_USER_HOME=$RUNNER_TEMP/.m2" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'corretto'
+      - uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Cache dependencies
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/.m2/repository
+            ${{ runner.temp }}/.m2/wrapper
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml', '**/maven-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+      - name: Resolve dependencies
+        run: ./mvnw de.qaware.maven:go-offline-maven-plugin:resolve-dependencies -Dmaven.repo.local=${{ runner.temp }}/.m2/repository
+        working-directory: ./java
+      - name: Build with Maven
+        run: ./mvnw --batch-mode install -Pquick -T 1C -Drust.aarch64.skip -Dmaven.repo.local=${{ runner.temp }}/.m2/repository
+        working-directory: ./java
+      - name: Copy build output
+        working-directory: ./scripts/build
+        run: ./copyBuildOutput.sh
+      # We use a tarball because artifacts do not keep file permissions, e.g. for scripts in a Docker context.
+      # We exclude files not used in builds to keep the upload smaller.
+      - name: Package build output
+        working-directory: ./scripts
+        run: |
+          tar -cf "$RUNNER_TEMP/docker-build-output.tar" \
+            --exclude='jars/cdk-[0-9]*.jar' \
+            --exclude='jars/system-test-*.jar' \
+            --exclude='docker/system-test' \
+            jars docker templates/version.txt
+      - name: Upload build output
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/docker-build-output.tar
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+    outputs:
+      artifactName: docker-build-output.tar

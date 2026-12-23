@@ -14,5 +14,3 @@ on:
 jobs:
   build:
     uses: ./.github/workflows/docker-image-tests.yaml
-    with:
-      dockerOptions: --cache-from type=gha
