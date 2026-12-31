@@ -205,6 +205,16 @@ public class DataFusionLeafPartitionRowRetriever implements LeafPartitionRowRetr
         }
     }
 
+    @Override
+    public boolean supportsDirectFileOutput() {
+        return true;
+    }
+
+    @Override
+    public RowsProcessed writeRowsToFile(LeafPartitionQuery leafPartitionQuery, String outputFile, Schema dataReadSchema, TableProperties tableProperties) throws RowRetrievalException {
+        return queryToFile(leafPartitionQuery, outputFile, dataReadSchema, tableProperties);
+    }
+
     /**
      * Returns true since DataFusion query path supports native filtering and aggregations.
      */
