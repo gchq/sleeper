@@ -58,6 +58,12 @@ public class WaitForJobs {
         this.pollDriver = pollDriver;
     }
 
+    public WaitForJobsStatus getAllJobsStatus() {
+        InstanceProperties properties = getInstanceProperties.get();
+        JobTracker jobTracker = getJobTracker.apply(properties);
+        return jobTracker.getAllJobsStatus();
+    }
+
     public static WaitForJobs forIngest(
             SystemTestInstanceContext instance,
             Function<InstanceProperties, IngestJobTracker> getJobTracker,

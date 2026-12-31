@@ -17,6 +17,7 @@ package sleeper.systemtest.dsl.statestore;
 
 import sleeper.core.statestore.commit.StateStoreCommitRequest;
 
+import java.util.Map;
 import java.util.stream.Stream;
 
 public interface StateStoreCommitterDriver {
@@ -28,4 +29,6 @@ public interface StateStoreCommitterDriver {
     void pauseReceivingMessages();
 
     void resumeReceivingMessages();
+
+    Map<String, Integer> getQueueMessageCount();
 }
